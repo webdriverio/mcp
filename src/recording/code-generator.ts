@@ -1,12 +1,16 @@
 // src/recording/code-generator.ts
 import type { RecordedStep, SessionHistory } from '../types/recording';
-import { isSelectorArg } from '../tools/execute-script.tool';
 import { normalizeBrowserMethod, respondParams } from '../utils/browser-mock';
+import { isSelectorArg } from '../utils/selector-arg';
 import { hoistRunCodeSteps } from './run-code-hoist';
 
-/** Escape single quotes so generated JS string literals are valid. */
+/** Escape backslashes, single quotes, and line breaks so generated JS string literals are valid. */
 function escapeStr(value: unknown): string {
-  return String(value).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+  return String(value)
+    .replace(/\\/g, '\\\\')
+    .replace(/'/g, "\\'")
+    .replace(/\r/g, '\\r')
+    .replace(/\n/g, '\\n');
 }
 
 /** Every line gets its own `// `, so a multiline error cannot end the comment early and leave code behind. */
@@ -372,8 +376,7 @@ function generateStep(step: RecordedStep, history: SessionHistory, hasDeviceRese
       }
       const formattedArgs = rawArgs.map((arg) => {
         if (!isMobile && isSelectorArg(arg)) {
-          const escapedSelector = escapeStr(arg.selector).replace(/\r/g, '\\r').replace(/\n/g, '\\n');
-          return `await browser.$('${escapedSelector}')`;
+          return `await browser.$('${escapeStr(arg.selector)}')`;
         }
         return arg === undefined ? 'undefined' : indentJson(arg);
       });

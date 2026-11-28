@@ -544,6 +544,18 @@ describe('generateCode - tool mappings', () => {
     expect(code).toContain("await browser.execute('return document.querySelector(\\'[data-\\\\\\\\x]\\')');");
   });
 
+  it('execute_script escapes CR/LF in multi-line scripts and selectors', () => {
+    const code = generateCode(makeHistory([{
+      tool: 'execute_script',
+      params: {
+        script: 'const el = arguments[0];\r\nreturn el.textContent;',
+        args: [{ selector: 'div\n.item' }],
+      },
+    }]));
+    expect(code).toContain("await browser.execute('const el = arguments[0];\\r\\nreturn el.textContent;', await browser.$('div\\n.item'));");
+    expect(code).not.toContain("'const el = arguments[0];\n");
+  });
+
   it('execute_script with args → browser.execute with args array', () => {
     const code = generateCode(makeHistory([{
       tool: 'execute_script',
