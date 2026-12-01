@@ -58,8 +58,8 @@ function assertListsAndCallsGetCookies(frames: Frame[], clientName: string, outp
   expect(called, `tools/call names: ${JSON.stringify(called)}\nclient output: ${output.slice(-800)}`).toContain('get_cookies');
 }
 
-function proxyCommand(logPath: string, extraEnv: Record<string, string> = {}) {
-  return { command: TSX, args: [PROXY, '--', TSX, SERVER], env: { MCP_FRAME_LOG: logPath, ...extraEnv } };
+function proxyCommand(logPath: string, extraEnv: Record<string, string> = {}, serverArgs: string[] = []) {
+  return { command: TSX, args: [PROXY, '--', TSX, SERVER, ...serverArgs], env: { MCP_FRAME_LOG: logPath, ...extraEnv } };
 }
 
 type CliResult = { stdout: string; stderr: string; exitCode: number | string | null };
@@ -97,9 +97,9 @@ describe.skipIf(requested.size === 0)('real MCP clients through the frame-log pr
   }, CASE_TIMEOUT_MS);
 
   describe.skipIf(!requested.has('codex') || !codexAuthAvailable)('codex', () => {
-    function codexArgs(dir: string, logPath: string, prompt: string, extraEnv: Record<string, string> = {}): string[] {
-      const { command, args, env } = proxyCommand(logPath);
-      const inlineEnv = Object.entries({ ...env, ...extraEnv }).map(([key, value]) => `${key}=${JSON.stringify(value)}`).join(', ');
+    function codexArgs(dir: string, logPath: string, prompt: string, serverArgs: string[] = []): string[] {
+      const { command, args, env } = proxyCommand(logPath, {}, serverArgs);
+      const inlineEnv = Object.entries(env).map(([key, value]) => `${key}=${JSON.stringify(value)}`).join(', ');
       return ['-y', '@openai/codex', 'exec', '--skip-git-repo-check', '--dangerously-bypass-approvals-and-sandbox', '--cd', dir,
         '-c', `mcp_servers.wdio.command=${JSON.stringify(command)}`,
         '-c', `mcp_servers.wdio.args=${JSON.stringify(args)}`,
@@ -110,7 +110,7 @@ describe.skipIf(requested.size === 0)('real MCP clients through the frame-log pr
     it('codex-mcp-client calls get_cookies', async () => {
       const dir = tempDir();
       const logPath = join(dir, 'frames.ndjson');
-      const result = await runCli('npx', codexArgs(dir, logPath, PROMPT, ALL_TOOLS_ENV), { cwd: dir, env: process.env });
+      const result = await runCli('npx', codexArgs(dir, logPath, PROMPT, ['--all-tools']), { cwd: dir, env: process.env });
 
       expectCliExitedCleanly(result);
       const frames = readFrames(logPath);
@@ -121,7 +121,7 @@ describe.skipIf(requested.size === 0)('real MCP clients through the frame-log pr
     it('codex-gated: enable_tools is not followed by a re-list', async () => {
       const dir = tempDir();
       const logPath = join(dir, 'frames.ndjson');
-      const result = await runCli('npx', codexArgs(dir, logPath, GATED_PROMPT, { WDIO_MCP_TOOLS: 'gated' }), { cwd: dir, env: process.env });
+      const result = await runCli('npx', codexArgs(dir, logPath, GATED_PROMPT), { cwd: dir, env: process.env });
 
       expectCliExitedCleanly(result);
       const frames = readFrames(logPath);
