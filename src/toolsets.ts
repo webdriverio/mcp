@@ -41,12 +41,24 @@ export const GROUPS = {
   attach: { tools: ['launch_chrome', 'attach_session'], desc: 'launch Chrome with remote debugging, attach to a running WebDriver or Appium session' },
   elements: { tools: ['get_elements'], desc: 'accessibility tree with selectors' },
   'cloud-apps': { tools: ['list_apps', 'upload_app'], desc: 'upload and list mobile apps on BrowserStack, Sauce Labs, TestMu, TestingBot, Digital.ai' },
+  traces: {
+    tools: ['trace_open', 'trace_errors', 'trace_actions', 'trace_action', 'trace_console', 'trace_network', 'trace_network_request', 'trace_snapshot', 'trace_screenshot', 'trace_transcript'],
+    desc: 'debug a failed test run from its devtools trace.zip, no browser needed',
+  },
 } as const;
 
 export type ToolGroup = keyof typeof GROUPS;
 
 export function groupOf(name: string): ToolGroup | undefined {
   return (Object.keys(GROUPS) as ToolGroup[]).find((group) => (GROUPS[group].tools as readonly string[]).includes(name));
+}
+
+const OFF_VALUES: readonly string[] = ['', '0', 'false', 'no', 'off'];
+
+/** Groups listed from the start: `WDIO_MCP_TRACING_TOOLS` turns on the trace tools for every client; the rest wait for `enable_tools`. */
+export function groupsOnFromStart(env = process.env): ToolGroup[] {
+  const tracing = env.WDIO_MCP_TRACING_TOOLS?.trim().toLowerCase();
+  return tracing !== undefined && !OFF_VALUES.includes(tracing) ? ['traces'] : [];
 }
 
 /** these clients run their own tool search */
