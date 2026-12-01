@@ -1,7 +1,7 @@
 import type { RegisteredTool, ToolCallback } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { ToolDefinition } from './types/tool';
 import { getState, getToolSettings, onSessionsChanged, platformOf } from './session/state';
-import { groupOf, GROUPS, toolAppliesTo, type ToolGroup } from './toolsets';
+import { groupOf, groupsOnFromStart, GROUPS, toolAppliesTo, type ToolGroup } from './toolsets';
 import { enableToolsToolDefinition } from './tools/enable-tools.tool';
 
 const refreshers = new Set<() => void>();
@@ -32,6 +32,7 @@ export function setupToolVisibility(
   showingAll: boolean,
 ): { dispose: () => void; showAll: () => void } {
   let showing = showingAll;
+  for (const group of groupsOnFromStart()) getToolSettings().enabledGroups.add(group);
   const refresh = () => {
     const { platform, enabledGroups } = getToolSettings();
     const live = [...getState().sessionMetadata.values()].map(platformOf);

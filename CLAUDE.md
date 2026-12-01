@@ -260,6 +260,7 @@ catch (e) {
 | `TESTINGBOT_SECRET` | TestingBot sessions + tools |
 | `DIGITALAI_CLOUD_URL` | Digital.ai sessions + tools (cloud host, e.g. `https://cloud.example.com`) |
 | `DIGITALAI_ACCESS_KEY` | Digital.ai sessions + tools |
+| `WDIO_MCP_TRACING_TOOLS` | Any value but `0`, `false`, `no` or `off` lists the `traces` group from the start for every client; otherwise it waits for `enable_tools` |
 | `WDIO_MCP_TRACE_ROOTS` | Comma-separated folders `trace_open` may read; the working directory when unset |
 | `WDIO_MCP_TRACE_HOSTS` | Hosts `trace_open` may fetch an https trace URL from; none when unset |
 | `WDIO_MCP_TRACE_REDACT` | `off` returns typed passwords and credential headers from traces |

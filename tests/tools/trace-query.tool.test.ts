@@ -197,6 +197,20 @@ describe('the traces group', () => {
     }
   });
 
+  it('lists the trace tools from the start when WDIO_MCP_TRACING_TOOLS is on', async () => {
+    vi.stubEnv('WDIO_MCP_TOOLS', 'gated');
+    vi.stubEnv('WDIO_MCP_TRACING_TOOLS', '1');
+    const { getToolSettings } = await import('../../src/session/state');
+    getToolSettings().enabledGroups.delete('traces');
+    const { client, close } = await connect('cursor');
+    try {
+      const listed = (await client.listTools()).tools.map((tool) => tool.name);
+      expect(listed.filter((name) => name.startsWith('trace_')).sort()).toEqual([...GROUPS.traces.tools].sort());
+    } finally {
+      await close();
+    }
+  });
+
   it('takes no session argument, since the tools need no browser', async () => {
     const { client, close } = await connect();
     try {

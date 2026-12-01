@@ -53,6 +53,14 @@ export function groupOf(name: string): ToolGroup | undefined {
   return (Object.keys(GROUPS) as ToolGroup[]).find((group) => (GROUPS[group].tools as readonly string[]).includes(name));
 }
 
+const OFF_VALUES: readonly string[] = ['', '0', 'false', 'no', 'off'];
+
+/** Groups listed from the start: `WDIO_MCP_TRACING_TOOLS` turns on the trace tools for every client; the rest wait for `enable_tools`. */
+export function groupsOnFromStart(env = process.env): ToolGroup[] {
+  const tracing = env.WDIO_MCP_TRACING_TOOLS?.trim().toLowerCase();
+  return tracing !== undefined && !OFF_VALUES.includes(tracing) ? ['traces'] : [];
+}
+
 /** these clients run their own tool search */
 export const TOOL_SEARCH_CLIENTS: readonly string[] = ['claude-code'];
 
