@@ -91,6 +91,31 @@ import { mockTool, mockToolDefinition, getMockCallsTool, getMockCallsToolDefinit
 import { triggerElectronDeeplinkTool, triggerElectronDeeplinkToolDefinition } from './tools/electron-deeplink.tool';
 import { withSessionTarget, withSessionlessContext } from './session/routing';
 import { saveCodeTool, saveCodeToolDefinition } from './tools/save-code.tool';
+import {
+  traceActionTool,
+  traceActionToolDefinition,
+  traceActionsTool,
+  traceActionsToolDefinition,
+  traceErrorsTool,
+  traceErrorsToolDefinition,
+  traceOpenTool,
+  traceOpenToolDefinition,
+  traceTranscriptTool,
+  traceTranscriptToolDefinition,
+} from './tools/trace-run.tool';
+import {
+  traceConsoleTool,
+  traceConsoleToolDefinition,
+  traceNetworkRequestTool,
+  traceNetworkRequestToolDefinition,
+  traceNetworkTool,
+  traceNetworkToolDefinition,
+  traceScreenshotTool,
+  traceScreenshotToolDefinition,
+  traceSnapshotTool,
+  traceSnapshotToolDefinition,
+} from './tools/trace-page.tool';
+import { TRACE_DATA_NOTE } from '@wdio/devtools-trace-query';
 
 const SESSION_TARGET_SCHEMA = z.string().optional().describe('Target session: map name or sessionId. Omit to use the default session.');
 
@@ -102,6 +127,7 @@ const GROUP_KEYWORDS: Record<ToolGroup, string> = {
   attach: 'Chrome, remote debugging, CDP, attach, running session',
   elements: 'accessibility tree, selectors, element list',
   'cloud-apps': 'app upload, APK, IPA, BrowserStack, Sauce Labs, TestMu, TestingBot, Digital.ai',
+  traces: 'trace.zip, failed test, CI failure, root cause, OpenTelemetry span',
 };
 
 const TOOL_FAMILIES = [
@@ -129,6 +155,9 @@ export const SERVER_INSTRUCTIONS = 'MCP server for browser, local Electron appli
   'Tool families. Groups below are hidden by default; if enable_tools is listed, call it with the group name:',
   ...TOOL_FAMILIES,
   ...HIDDEN_FAMILIES,
+  '',
+  'Read a devtools trace.zip with `trace_open` and the other tools of group `traces`, never by unzipping it: they keep each result small and mask passwords.',
+  TRACE_DATA_NOTE,
 ].join('\n');
 
 type InitializeHandler = (request: unknown, extra: unknown) => Promise<ServerResult>;
@@ -248,6 +277,17 @@ export function createServer(
   registerTool(appStateToolDefinition, appStateTool);
   registerTool(getCookiesToolDefinition, getCookiesTool);
   registerTool(saveCodeToolDefinition, saveCodeTool);
+
+  registerTool(traceOpenToolDefinition, traceOpenTool);
+  registerTool(traceErrorsToolDefinition, traceErrorsTool);
+  registerTool(traceActionsToolDefinition, traceActionsTool);
+  registerTool(traceActionToolDefinition, traceActionTool);
+  registerTool(traceConsoleToolDefinition, traceConsoleTool);
+  registerTool(traceNetworkToolDefinition, traceNetworkTool);
+  registerTool(traceNetworkRequestToolDefinition, traceNetworkRequestTool);
+  registerTool(traceSnapshotToolDefinition, traceSnapshotTool);
+  registerTool(traceScreenshotToolDefinition, traceScreenshotTool);
+  registerTool(traceTranscriptToolDefinition, traceTranscriptTool);
 
   const visibility = setupToolVisibility(tools, registerTool, showAllTools(undefined));
   server.server.onclose = visibility.dispose;

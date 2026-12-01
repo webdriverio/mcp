@@ -44,6 +44,7 @@ src/
 │       ├── testingbot.provider.ts    # TestingBot (browser + mobile + Storage)
 │       └── digitalai.provider.ts     # Digital.ai Testing (browser + mobile; accessKey cap, deviceQuery)
 ├── trace/             # Playwright-compatible trace recording (recorder.ts, tool-mapping.ts, zip-writer.ts)
+├── trace-query/       # trace_* tools' config (allowed roots/hosts, redaction), open-trace ids, shared schema and result helpers
 ├── tools/             # One file per tool family (some define several tools; see Tool Pattern below); includes the Electron
 │                       #   surface (electron-execute, electron-deeplink), mocking, and web extensions
 ├── resources/         # One file per resource family (see Recording below)
@@ -189,6 +190,7 @@ Only files whose purpose is not evident from the tree above.
 | `src/utils/docs-client.ts` | Boundary layer for the docs corpus — resolves the cache dir and loads the index |
 | `src/resources/docs.resource.ts` | `wdio://docs/index` + `wdio://docs/page/{slug}` |
 | `src/recording/code-generator.ts` | Generates runnable WebdriverIO JS from `SessionHistory` |
+| `src/tools/trace-run.tool.ts`, `src/tools/trace-page.tool.ts` | The `traces` group: thin `sessionless` wrappers over `@wdio/devtools-trace-query`, which owns the queries, size budgets, path guard and redaction. Every result goes out through `asTraceData` (the `<trace-data-ID>` envelope); `TRACE_DATA_NOTE` sits once in `SERVER_INSTRUCTIONS` |
 
 ## Gotchas
 
@@ -258,6 +260,9 @@ catch (e) {
 | `TESTINGBOT_SECRET` | TestingBot sessions + tools |
 | `DIGITALAI_CLOUD_URL` | Digital.ai sessions + tools (cloud host, e.g. `https://cloud.example.com`) |
 | `DIGITALAI_ACCESS_KEY` | Digital.ai sessions + tools |
+| `WDIO_MCP_TRACE_ROOTS` | Comma-separated folders `trace_open` may read; the working directory when unset |
+| `WDIO_MCP_TRACE_HOSTS` | Hosts `trace_open` may fetch an https trace URL from; none when unset |
+| `WDIO_MCP_TRACE_REDACT` | `off` returns typed passwords and credential headers from traces |
 
 ## Planned Improvements
 

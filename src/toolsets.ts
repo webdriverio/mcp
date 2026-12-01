@@ -41,6 +41,10 @@ export const GROUPS = {
   attach: { tools: ['launch_chrome', 'attach_session'], desc: 'launch Chrome with remote debugging, attach to a running WebDriver or Appium session' },
   elements: { tools: ['get_elements'], desc: 'accessibility tree with selectors' },
   'cloud-apps': { tools: ['list_apps', 'upload_app'], desc: 'upload and list mobile apps on BrowserStack, Sauce Labs, TestMu, TestingBot, Digital.ai' },
+  traces: {
+    tools: ['trace_open', 'trace_errors', 'trace_actions', 'trace_action', 'trace_console', 'trace_network', 'trace_network_request', 'trace_snapshot', 'trace_screenshot', 'trace_transcript'],
+    desc: 'debug a failed test run from its devtools trace.zip, no browser needed',
+  },
 } as const;
 
 export type ToolGroup = keyof typeof GROUPS;
