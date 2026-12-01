@@ -711,7 +711,7 @@ Both tools require a `provider` parameter (`'browserstack'`, `'saucelabs'`, `'te
 
 ## Available Tools
 
-Tools are gated by default: the rarely used groups (mocks, cookies, device emulation, extensions, attaching, the raw element list, cloud app uploads) stay hidden until the agent calls `enable_tools` (`groups: ['all']` adds every group), and platform-only tools stay hidden until a session of that platform starts (mobile gestures and `get_elements` for iOS/Android; `execute_electron_script`, `trigger_electron_deeplink`, `get_elements` and the deprecated `get_accessibility_tree` for Electron). `select_option` and `press_key` are browser-only: they stay listed before any session starts and are hidden only during mobile and Electron sessions. With several live sessions, tools are listed for the union of their platforms. Gating needs a client that re-fetches the tool list on `tools/list_changed`.
+Tools are gated by default: the rarely used groups (mocks, cookies, device emulation, extensions, attaching, the raw element list, cloud app uploads) stay hidden until the agent calls `enable_tools` (`groups: ['all']` adds every group), and platform-only tools stay hidden until a session of that platform starts (gestures, contexts, `get_app_state`, `rotate_device`, `hide_keyboard` and `get_elements` for iOS/Android; `execute_electron_script`, `trigger_electron_deeplink`, `get_elements` and the deprecated `get_accessibility_tree` for Electron). `select_option` and `press_key` are browser-only: they stay listed before any session starts and are hidden only during mobile and Electron sessions. With several live sessions, tools are listed for the union of their platforms. Gating needs a client that re-fetches the tool list on `tools/list_changed`.
 Set `WDIO_MCP_TOOLS=all`, or start the server with `--all-tools`, to list every tool from the start. Use it for clients that do not re-fetch the tool list on `tools/list_changed`, such as Codex:
 
 ```toml
@@ -754,7 +754,7 @@ navigate({ url: "https://example.com", session: "bob" })
 |--------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `navigate`               | Navigate to a URL. In browsers the result shows the new page's interactive elements with refs                                                                                                         |
 | `snapshot`               | The page as an accessibility tree with refs (`button "Save" [ref=e3]`), interactive elements by default (plain text is dropped, `full: true` shows it); pass refs to `perform_actions` for several steps; `find` returns only the parts containing a text (link targets included), `full: true` adds all text, `viewport: true` keeps only what is on screen, `selectors: true` ends each ref with a selector for test code. Works for apps too (the screen's accessibility tree). |
-| `get_elements`           | Accessibility tree with refs and a ready-to-use selector on each actionable line. Supports `inViewportOnly` (default: false); output is capped at 12000 characters. Mobile and Electron sessions only (on web, `snapshot` with `selectors: true`); in gated mode, listed after `enable_tools({ groups: ['elements'] })`, use `snapshot` first                                                          |
+| `get_elements`           | Accessibility tree with refs and a ready-to-use selector on each actionable line. Supports `inViewportOnly` (default: false); output is capped at 12000 characters. Mobile and Electron sessions only (on web, `snapshot` with `selectors: true`); by default, listed after `enable_tools({ groups: ['elements'] })`, use `snapshot` first                                                          |
 | `get_accessibility_tree` | Deprecated, removed in v5; use `snapshot`. Get the accessibility tree with roles, names, and selectors. Electron-only; browsers use `snapshot`                                                                                                    |
 | `get_screenshot`         | Take a screenshot of the current page or screen (base64-encoded, auto-resized to max 2000px / 1MB)                                                                                                     |
 | `get_tabs`               | List all open browser tabs with handle, title, URL, and active status. Browser-only.                                                                                                                   |
@@ -924,7 +924,7 @@ start_session({
 
 ### Mocking
 
-Mocking is available through `mock`, `get_mock_calls`, and `manage_mock` (in gated mode, listed after `enable_tools({ groups: ['mocks'] })`), for both Electron main-process API functions and browser network requests.
+Mocking is available through `mock`, `get_mock_calls`, and `manage_mock` (by default, listed after `enable_tools({ groups: ['mocks'] })`), for both Electron main-process API functions and browser network requests.
 
 `mockType` accepts `'electron'` or `'browser'`. Browser mocks are the default in WebDriver sessions when `mockType` is omitted. Electron sessions require an explicit selection because they can target both kinds of mocks. iOS/Android Appium sessions do not support mocking.
 
