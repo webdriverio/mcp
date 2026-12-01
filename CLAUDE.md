@@ -8,6 +8,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 npm run bundle      # Build: clean + tsup + make executable + create .tgz
 npm run lint        # ESLint (--fix) + TypeScript type-checking (tsc --noEmit)
 npm test            # Run all unit tests (vitest run; env: happy-dom)
+npm run test:e2e    # e2e: spawns the real server over stdio and HTTP; real CLI clients opt-in via WDIO_MCP_E2E_CLIENTS=claude,codex
 npm run dev         # Development server (tsx --watch) — picks up code changes automatically; rebundle only needed for npm package changes
 npm run dev:http    # Dev server with HTTP transport (for browser-based MCP clients)
 npm start           # Run built server from lib/server.js
@@ -63,6 +64,7 @@ Multiple live sessions: `state.ts` holds the session maps plus the default (`cur
 the definition is `sessionless`; `withSessionTarget` resolves the target via `resolveSession()`, queues calls per session and prefixes results with `[session: name (id8)]` only when a target is passed or more than one session is live.
 `src/session/context.ts` — AsyncLocalStorage; `activeSessionId()` is what `getBrowser()` reads. Tools use `getBrowser()`/`activeSessionId()`; only the session start/attach tools read `currentSession` directly.
 `registerSession()` takes `{ keep, name }`: `keep` leaves the existing default in place.
+Tool listing is gated by default (`gateTools` in `src/toolsets.ts`, `setupToolVisibility` in `src/tool-visibility.ts`); `--all-tools` or `WDIO_MCP_TOOLS=all` lists everything.
 
 Session lifecycle managed via `src/session/lifecycle.ts`:
 - `registerSession()` — registers browser + metadata + history, handles transition sentinel; calls `provider.onSessionClose()` on orphaned sessions

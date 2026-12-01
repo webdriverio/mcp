@@ -1,0 +1,95 @@
+// @vitest-environment node
+import { afterEach, describe, expect, it } from 'vitest';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+import { ToolListChangedNotificationSchema } from '@modelcontextprotocol/sdk/types.js';
+import { BOOT_TIMEOUT_MS, POLL_MS, ROOT, SERVER, TSX, baseEnv } from './harness';
+
+const CLIENT_NAMES = ['codex-mcp-client', 'some-unknown-client'];
+
+async function connect(clientName: string, env: Record<string, string> = {}) {
+  const transport = new StdioClientTransport({ command: TSX, args: [SERVER], cwd: ROOT, env: baseEnv(env), stderr: 'pipe' });
+  let stderr = '';
+  transport.stderr?.on('data', (chunk: Buffer) => { stderr += chunk.toString(); });
+  const client = new Client({ name: clientName, version: '1.0.0' });
+  try {
+    await client.connect(transport);
+  } catch (error) {
+    await transport.close();
+    throw error;
+  }
+  const waitForStderr = async (text: string) => {
+    const deadline = Date.now() + BOOT_TIMEOUT_MS;
+    while (!stderr.includes(text) && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, POLL_MS));
+    return stderr;
+  };
+  return { client, waitForStderr };
+}
+
+async function listToolNames(client: Client): Promise<string[]> {
+  const { tools } = await client.listTools();
+  return tools.map((tool) => tool.name);
+}
+
+describe('stdio server, default tool visibility', () => {
+  const clients: Client[] = [];
+
+  afterEach(async () => {
+    await Promise.all(clients.splice(0).map((client) => client.close()));
+  });
+
+  it('hides groups behind enable_tools, identically for each client name', async () => {
+    const listings: string[][] = [];
+    for (const clientName of CLIENT_NAMES) {
+      const { client, waitForStderr } = await connect(clientName);
+      clients.push(client);
+
+      const log = await waitForStderr(`MCP client: ${clientName}`);
+      expect(log).toContain(`MCP client: ${clientName}`);
+      listings.push(await listToolNames(client));
+    }
+
+    const [first, ...rest] = listings;
+    for (const names of rest) expect(names).toEqual(first);
+    expect(first).toEqual(expect.arrayContaining(['enable_tools', 'select_option']));
+    expect(first).not.toContain('get_cookies');
+  }, BOOT_TIMEOUT_MS * 2 * CLIENT_NAMES.length);
+});
+
+describe('stdio server, WDIO_MCP_TOOLS=all', () => {
+  it('lists get_cookies and no enable_tools', async () => {
+    const { client } = await connect('claude-code', { WDIO_MCP_TOOLS: 'all' });
+    try {
+      const names = await listToolNames(client);
+      expect(names).toContain('get_cookies');
+      expect(names).not.toContain('enable_tools');
+    } finally {
+      await client.close();
+    }
+  }, BOOT_TIMEOUT_MS * 2);
+});
+
+describe('stdio server, WDIO_MCP_TOOLS=gated', () => {
+  const clients: Client[] = [];
+
+  afterEach(async () => {
+    await Promise.all(clients.splice(0).map((client) => client.close()));
+  });
+
+  it('hides groups behind enable_tools and announces the group on enable', async () => {
+    const { client } = await connect('claude-code', { WDIO_MCP_TOOLS: 'gated' });
+    clients.push(client);
+
+    const before = await listToolNames(client);
+    expect(before).toContain('enable_tools');
+    expect(before).not.toContain('get_cookies');
+
+    const changed = new Promise<void>((resolve) => {
+      client.setNotificationHandler(ToolListChangedNotificationSchema, () => resolve());
+    });
+    await client.callTool({ name: 'enable_tools', arguments: { groups: ['cookies'] } });
+    await changed;
+
+    expect(await listToolNames(client)).toContain('get_cookies');
+  }, BOOT_TIMEOUT_MS * 2);
+});

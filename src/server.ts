@@ -10,6 +10,7 @@ import { clientLine, initializeClientInfo } from './utils/client-info';
 import { closeAllSessions, killAllDriverTrees } from './session/lifecycle';
 import { parseNetworkLogsMode } from './tools/session.tool';
 import { createServer } from './create-server';
+import { gateTools } from './toolsets';
 
 console.log = (...args) => console.error('[LOG]', ...args);
 console.info = (...args) => console.error('[INFO]', ...args);
@@ -28,6 +29,7 @@ async function main() {
     console.error(`Error: ${e instanceof Error ? e.message : String(e)}`);
     process.exit(1);
   }
+  const gated = gateTools(process.env, args.allTools);
 
   if (args.http) {
     const handle: http.RequestListener = (req, res) => {
@@ -87,7 +89,7 @@ async function main() {
           const clientInfo = initializeClientInfo(body);
           if (clientInfo) console.info(clientLine(clientInfo));
           const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
-          const server = createServer(defaultNetworkLogs);
+          const server = createServer(defaultNetworkLogs, { gated });
           res.on('close', () => void server.close());
           await server.connect(transport);
           await transport.handleRequest(req, res, body);
@@ -114,7 +116,7 @@ async function main() {
 
   } else {
     const transport = new StdioServerTransport();
-    const server = createServer(defaultNetworkLogs, { detectClient: true });
+    const server = createServer(defaultNetworkLogs, { gated });
     server.server.oninitialized = () => console.info(clientLine(server.server.getClientVersion()));
     await server.connect(transport);
     console.error('WebdriverIO MCP Server running on stdio');
