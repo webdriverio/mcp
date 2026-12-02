@@ -709,15 +709,21 @@ Both tools require a `provider` parameter (`'browserstack'`, `'saucelabs'`, `'te
 - **Device Control**: Rotate, lock/unlock, geolocation, keyboard control, notifications
 - **Cross-Platform Selectors**: Accessibility IDs, XPath, UiAutomator (Android), Predicates (iOS)
 
+### Trace Debugging
+
+- **Debug a failed test from its trace**: Read a WebdriverIO DevTools `trace.zip` from WebdriverIO, Selenium, Nightwatch or Python runs, a small piece at a time, with no browser
+- **Small answers**: Each result is capped at 8000 characters unless the agent asks for more
+- **Masked secrets**: Typed passwords and credential headers come back as `••••`
+
 ## Available Tools
 
-The server lists only the tools that fit the current session: browser sessions get the page tools below, mobile sessions the gestures and device tools, Electron sessions the Electron tools. Rarely used groups (mocks, cookies, device emulation, extensions, attaching, the raw element list, cloud app uploads) are listed after the agent calls `enable_tools`, so their definitions aren't sent with every request. With several live sessions, tools are listed for the union of their platforms. Set `WDIO_MCP_TOOLS=all` to list everything up front, or `WDIO_MCP_TOOLS=gated` to keep the hidden groups for every client. On stdio, clients that run their own tool search (`claude-code`) get everything up front without it; detection by client name does not apply over `--http`, so set `WDIO_MCP_TOOLS=all` there.
+The server lists only the tools that fit the current session: browser sessions get the page tools below, mobile sessions the gestures and device tools, Electron sessions the Electron tools. Rarely used groups (mocks, cookies, device emulation, extensions, attaching, the raw element list, cloud app uploads, trace debugging) are listed after the agent calls `enable_tools`, so their definitions aren't sent with every request. With several live sessions, tools are listed for the union of their platforms. Set `WDIO_MCP_TOOLS=all` to list everything up front, or `WDIO_MCP_TOOLS=gated` to keep the hidden groups for every client. On stdio, clients that run their own tool search (`claude-code`) get everything up front without it; detection by client name does not apply over `--http`, so set `WDIO_MCP_TOOLS=all` there.
 
 Set `WDIO_MCP_NETWORK_LOGS` to configure the default Chromium network/performance log capture mode for `start_session`: `none` (default, off), `failures` (`Network.loadingFailed` and `Network.responseReceived` entries with HTTP status `>= 400`), or `all` (every Chromium `performance` log entry). Individual sessions can override this default via `start_session({ networkLogs: 'none' | 'failures' | 'all' })`.
 
 | Tool           | Description                                                                                                       |
 |----------------|-------------------------------------------------------------------------------------------------------------------|
-| `enable_tools` | Add a group of tools: `mocks`, `cookies`, `device`, `extensions`, `attach`, `elements`, `cloud-apps`                          |
+| `enable_tools` | Add a group of tools: `mocks`, `cookies`, `device`, `extensions`, `attach`, `elements`, `cloud-apps`, `traces`                          |
 
 ### Session Management
 
@@ -817,6 +823,32 @@ Recommended workflow (also sent to clients as server instructions):
 | Tool         | Description                                                                                                                     |
 |--------------|---------------------------------------------------------------------------------------------------------------------------------|
 | `query_docs` | Search the official WebdriverIO documentation and return the most relevant excerpts with page, section and source URL. `query` is required (2-3 distinctive keywords — a sentence dilutes the ranking); `limit` defaults to 5 (max 20); `fullPage` (default: false) returns the full matched pages instead of excerpts. Session-independent |
+
+### Trace Debugging (after `enable_tools`, or with `WDIO_MCP_TRACING_TOOLS`)
+
+These tools read a trace that a WebdriverIO DevTools adapter wrote (WebdriverIO, Selenium, Nightwatch or Python), or that this server recorded, so an agent can find why a test failed without loading the whole zip. They need no session. Each result is at most 8000 characters unless the agent passes a larger `maxChars`, lists come a page at a time with a `nextCursor`, and every result is wrapped in a `<trace-data-ID>` block that marks it as recorded data, not instructions. Setup for Claude Code and Cursor: [Debug with a Coding Agent](https://webdriver.io/docs/devtools/debug-with-an-agent).
+
+| Tool                    | Description                                                                                                                                                   |
+|-------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `trace_open`            | Open a zip, a run's output folder (pick the test with `uid` and `specFile`), or an https URL such as an OpenTelemetry span's `devtools.artifact.url`. Returns the trace id the other tools take and a summary: outcome, first error, failed tests |
+| `trace_errors`          | Every error by time: failed actions and steps, console errors, failed requests, each with the `callId` to inspect                                            |
+| `trace_actions`         | The actions in order; filter by status, by a test or step `callId`, or by time                                                                               |
+| `trace_action`          | One action in full: arguments, result, the error with expected and actual, and the test source around its call site                                        |
+| `trace_console`         | Console and test output, errors only unless `levels` says otherwise (`[]` for all), with counts per level; filter by text, source, or around an action      |
+| `trace_network`         | Requests with status and timing, no headers or bodies; filter by status kind, URL, or around an action                                                       |
+| `trace_network_request` | One request: headers, timings, and its response body when `body` is set                                                                                      |
+| `trace_snapshot`        | The accessibility tree with locators at an action, as the page was then; scope it to a locator or text                                                      |
+| `trace_screenshot`      | The screenshot at an action as an image, longest side at most `maxEdge` (1024 by default)                                                                    |
+| `trace_transcript`      | The trace's `transcript.md`, a page of lines at a time                                                                                                       |
+
+| Variable                 | Default               | Description                                                                                         |
+|--------------------------|-----------------------|-----------------------------------------------------------------------------------------------------|
+| `WDIO_MCP_TRACING_TOOLS` | unset                 | Any value but `0`, `false`, `no` or `off` lists the trace tools from the start for every client     |
+| `WDIO_MCP_TRACE_ROOTS`   | the working directory | Comma-separated folders `trace_open` may read                                                       |
+| `WDIO_MCP_TRACE_HOSTS`   | none                  | Comma-separated hosts `trace_open` may fetch an https trace from                                    |
+| `WDIO_MCP_TRACE_REDACT`  | on                    | `off` returns typed passwords and credential headers as recorded                                    |
+
+Whatever a tool returns is sent to your model provider. Typed passwords and the `Authorization`, `Proxy-Authorization`, `Cookie` and `Set-Cookie` headers are masked as the tools read the trace, but the file itself is unchanged and screenshots are not masked; mask values when the run is recorded (`maskInputs`, on by default in every adapter) to keep them out of the file. `trace_open` also reads the zips this server records with `start_session({ trace: true })` (see [Trace Recording](#trace-recording)).
 
 ### MCP Resources (read-only, no tool call needed)
 
