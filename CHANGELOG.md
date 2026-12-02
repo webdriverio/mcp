@@ -1,5 +1,28 @@
 # Changelog
 
+## [4.3.0](https://github.com/webdriverio/mcp/compare/v4.2.0...v4.3.0) (2026-12-02)
+
+### Features
+
+* add save_code tool to write generated session code to a file ([9c0dd21](https://github.com/webdriverio/mcp/commit/9c0dd2155201539bd97e71db3f6e312a78c0bb44)), closes [#206](https://github.com/webdriverio/mcp/issues/206)
+* gate tool listing by default, add --all-tools ([#240](https://github.com/webdriverio/mcp/issues/240)) ([0fdde0c](https://github.com/webdriverio/mcp/commit/0fdde0c0ac92627c5c0822cd7b9e27239f67a7e0))
+* list every tool for tool-search clients and map tool families in instructions ([32489f4](https://github.com/webdriverio/mcp/commit/32489f44d0fcb884037d95e5946e5af1bbd5bae5)), closes [#203](https://github.com/webdriverio/mcp/issues/203) [#204](https://github.com/webdriverio/mcp/issues/204)
+* log the connecting MCP client at the handshake ([116543d](https://github.com/webdriverio/mcp/commit/116543d95afd1d83d8097d8e62c39d0456254d07))
+
+### Bug Fixes
+
+* abandon agent actions that time out ([23af591](https://github.com/webdriverio/mcp/commit/23af5916eaabedb4bcd042de880d624747aaf3f5)), closes [#201](https://github.com/webdriverio/mcp/issues/201)
+* **client-info:** strip line and paragraph separators from client name ([2cf0895](https://github.com/webdriverio/mcp/commit/2cf08951bf27b786fc937938c2eed9e5408375eb))
+* **deps:** move pnpm overrides to pnpm-workspace.yaml and refresh lockfile for alerts ([#235](https://github.com/webdriverio/mcp/issues/235)) ([95a2811](https://github.com/webdriverio/mcp/commit/95a281185899f891b63d3175f91b20d023fe8265))
+* **http:** listen on loopback only unless --host is given ([67f15be](https://github.com/webdriverio/mcp/commit/67f15be383a2d7bd56cbe1c9c7861fcddc119fa5))
+* **recording:** drop tool-side tab index lookup and scope test cleanup ([bb44924](https://github.com/webdriverio/mcp/commit/bb449243697d1a55b7d31c6b816d83d61e002099))
+* **recording:** preserve handle replay for attach_session and handle precedence in switch_tab ([4985159](https://github.com/webdriverio/mcp/commit/4985159dd0cfc80b58c92c0d02a0a7bc0a6f62d0))
+* **recording:** record and generate code for switch_context, rotate_device, hide_keyboard, switch_tab and emulate_device ([cbb9783](https://github.com/webdriverio/mcp/commit/cbb9783a559bc3a633faef0b62d9304dbfd63e7b))
+* **recording:** record tab index for handle-based switch_tab replay and test server registrations ([fdf3bb6](https://github.com/webdriverio/mcp/commit/fdf3bb6058fd10c4ef213bce5b408993b42c0ec7))
+* show the real listen address in the HTTP banner and ask for client name in issue forms ([7250c87](https://github.com/webdriverio/mcp/commit/7250c87a699d0f69b2aa8a54e2c34a252afa72cd))
+* stop data: popups from wedging get_tabs, switch_tab and snapshot ([#233](https://github.com/webdriverio/mcp/issues/233)) ([a99e82a](https://github.com/webdriverio/mcp/commit/a99e82a6ffbacf5456aa05bd561ee3a362dd056a))
+* trim start_session descriptions to cut its tools/list payload ([#230](https://github.com/webdriverio/mcp/issues/230)) ([642a5eb](https://github.com/webdriverio/mcp/commit/642a5ebbab2dfd5cb672b41862fbdfdfad08eb76)), closes [#205](https://github.com/webdriverio/mcp/issues/205)
+
 ## [4.2.0](https://github.com/webdriverio/mcp/compare/v4.1.0...v4.2.0) (2026-11-24)
 
 ### Features
