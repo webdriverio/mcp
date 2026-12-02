@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GROUPS, groupOf, showAllTools, toolAppliesTo } from '../src/toolsets';
+import { GROUPS, gateTools, groupOf, toolAppliesTo } from '../src/toolsets';
 
 describe('toolAppliesTo', () => {
   it('lists general tools everywhere', () => {
@@ -51,19 +51,14 @@ describe('groupOf', () => {
   });
 });
 
-describe('showAllTools', () => {
+describe('gateTools', () => {
   it.each([
-    [{ WDIO_MCP_TOOLS: 'all' }, 'claude-code', true],
-    [{ WDIO_MCP_TOOLS: 'all' }, 'cursor', true],
-    [{ WDIO_MCP_TOOLS: 'gated' }, 'claude-code', false],
-    [{ WDIO_MCP_TOOLS: 'gated' }, 'cursor', false],
-    [{}, 'claude-code', true],
-    [{}, 'cursor', false],
-  ])('env %o, client %s: %s', (env, clientName, expected) => {
-    expect(showAllTools(clientName, env)).toBe(expected);
-  });
-
-  it('stays gated for a client without a name', () => {
-    expect(showAllTools(undefined, {})).toBe(false);
+    [{}, false, true],
+    [{ WDIO_MCP_TOOLS: 'gated' }, false, true],
+    [{ WDIO_MCP_TOOLS: 'foo' }, false, true],
+    [{ WDIO_MCP_TOOLS: 'all' }, false, false],
+    [{}, true, false],
+  ])('env %o, allTools %s: gated %s', (env, allTools, expected) => {
+    expect(gateTools(env, allTools)).toBe(expected);
   });
 });

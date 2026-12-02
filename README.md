@@ -711,13 +711,19 @@ Both tools require a `provider` parameter (`'browserstack'`, `'saucelabs'`, `'te
 
 ## Available Tools
 
-The server lists only the tools that fit the current session: browser sessions get the page tools below, mobile sessions the gestures and device tools, Electron sessions the Electron tools. Rarely used groups (mocks, cookies, device emulation, extensions, attaching, the raw element list, cloud app uploads) are listed after the agent calls `enable_tools`, so their definitions aren't sent with every request. With several live sessions, tools are listed for the union of their platforms. Set `WDIO_MCP_TOOLS=all` to list everything up front, or `WDIO_MCP_TOOLS=gated` to keep the hidden groups for every client. On stdio, clients that run their own tool search (`claude-code`) get everything up front without it; detection by client name does not apply over `--http`, so set `WDIO_MCP_TOOLS=all` there.
+Tools are gated by default: the rarely used groups (mocks, cookies, device emulation, extensions, attaching, the raw element list, cloud app uploads) stay hidden until the agent calls `enable_tools` (`groups: ['all']` adds every group), and platform-only tools stay hidden until a session of that platform starts (gestures, contexts, `get_app_state`, `rotate_device`, `hide_keyboard` and `get_elements` for iOS/Android; `execute_electron_script`, `trigger_electron_deeplink`, `get_elements` and the deprecated `get_accessibility_tree` for Electron). `select_option` and `press_key` are browser-only: they stay listed before any session starts and are hidden only during mobile and Electron sessions. With several live sessions, tools are listed for the union of their platforms. Gating needs a client that re-fetches the tool list on `tools/list_changed`.
+Set `WDIO_MCP_TOOLS=all`, or start the server with `--all-tools`, to list every tool from the start. Use it for clients that do not re-fetch the tool list on `tools/list_changed`, such as Codex:
 
+```toml
+[mcp_servers.wdio-mcp]
+command = "npx"
+args = ["@wdio/mcp@latest", "--all-tools"]
+```
 Set `WDIO_MCP_NETWORK_LOGS` to configure the default Chromium network/performance log capture mode for `start_session`: `none` (default, off), `failures` (`Network.loadingFailed` and `Network.responseReceived` entries with HTTP status `>= 400`), or `all` (every Chromium `performance` log entry). Individual sessions can override this default via `start_session({ networkLogs: 'none' | 'failures' | 'all' })`.
 
 | Tool           | Description                                                                                                       |
 |----------------|-------------------------------------------------------------------------------------------------------------------|
-| `enable_tools` | Add a group of tools: `mocks`, `cookies`, `device`, `extensions`, `attach`, `elements`, `cloud-apps`                          |
+| `enable_tools` | Add a group of tools, or every group with `all`: `mocks`, `cookies`, `device`, `extensions`, `attach`, `elements`, `cloud-apps`                          |
 
 ### Session Management
 
@@ -748,7 +754,7 @@ navigate({ url: "https://example.com", session: "bob" })
 |--------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `navigate`               | Navigate to a URL. In browsers the result shows the new page's interactive elements with refs                                                                                                         |
 | `snapshot`               | The page as an accessibility tree with refs (`button "Save" [ref=e3]`), interactive elements by default (plain text is dropped, `full: true` shows it); pass refs to `perform_actions` for several steps; `find` returns only the parts containing a text (link targets included), `full: true` adds all text, `viewport: true` keeps only what is on screen, `selectors: true` ends each ref with a selector for test code. Works for apps too (the screen's accessibility tree). |
-| `get_elements`           | Accessibility tree with refs and a ready-to-use selector on each actionable line. Supports `inViewportOnly` (default: false); output is capped at 12000 characters. Mobile and Electron sessions only (on web, `snapshot` with `selectors: true`); listed after `enable_tools({ groups: ['elements'] })`, use `snapshot` first                                                          |
+| `get_elements`           | Accessibility tree with refs and a ready-to-use selector on each actionable line. Supports `inViewportOnly` (default: false); output is capped at 12000 characters. Mobile and Electron sessions only (on web, `snapshot` with `selectors: true`); by default, listed after `enable_tools({ groups: ['elements'] })`, use `snapshot` first                                                          |
 | `get_accessibility_tree` | Deprecated, removed in v5; use `snapshot`. Get the accessibility tree with roles, names, and selectors. Electron-only; browsers use `snapshot`                                                                                                    |
 | `get_screenshot`         | Take a screenshot of the current page or screen (base64-encoded, auto-resized to max 2000px / 1MB)                                                                                                     |
 | `get_tabs`               | List all open browser tabs with handle, title, URL, and active status. Browser-only.                                                                                                                   |
@@ -780,7 +786,7 @@ Recommended workflow (also sent to clients as server instructions):
 - Several steps in a row (fill a form, then submit): one `perform_actions` call.
 - Refs from the latest result stay valid until the page changes.
 
-### Cookie Management (Web, after `enable_tools`)
+### Cookie Management (Web)
 
 | Tool             | Description                                                         |
 |------------------|---------------------------------------------------------------------|
@@ -918,7 +924,7 @@ start_session({
 
 ### Mocking
 
-Mocking is available through `mock`, `get_mock_calls`, and `manage_mock` (listed after `enable_tools({ groups: ['mocks'] })`), for both Electron main-process API functions and browser network requests.
+Mocking is available through `mock`, `get_mock_calls`, and `manage_mock` (by default, listed after `enable_tools({ groups: ['mocks'] })`), for both Electron main-process API functions and browser network requests.
 
 `mockType` accepts `'electron'` or `'browser'`. Browser mocks are the default in WebDriver sessions when `mockType` is omitted. Electron sessions require an explicit selection because they can target both kinds of mocks. iOS/Android Appium sessions do not support mocking.
 
