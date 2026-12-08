@@ -9,12 +9,12 @@ function listOf(value: string | undefined): string[] {
 }
 
 /**
- * Where the trace tools may read from, from the environment:
+ * Where the trace tools may read from, from the environment the caller passes:
  * `WDIO_MCP_TRACE_ROOTS` (comma-separated folders; the working directory unless set),
  * `WDIO_MCP_TRACE_HOSTS` (hosts a trace URL may be fetched from; none unless set),
  * `WDIO_MCP_TRACE_REDACT=off` (return typed passwords and credential headers).
  */
-export function traceOpenOptions(env = process.env, cwd = process.cwd()): OpenTraceOptions {
+export function traceOpenOptions(env: Record<string, string | undefined>, cwd: string): OpenTraceOptions {
   const roots = listOf(env.WDIO_MCP_TRACE_ROOTS);
   return {
     allowedRoots: (roots.length ? roots : [cwd]).map((root) => path.resolve(cwd, root)),

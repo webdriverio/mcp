@@ -43,7 +43,7 @@ type OpenArgs = { location: string; uid?: string; specFile?: string; attempt?: n
 export const traceOpenTool: ToolCallback = async ({ location, uid, specFile, attempt, sessionId, maxChars }: OpenArgs) => {
   try {
     const target = uid === undefined ? undefined : { uid, specFile, attempt, sessionId };
-    const { handle, source, test } = await openTrace(location, traceOpenOptions(), target);
+    const { handle, source, test } = await openTrace(location, traceOpenOptions(process.env, process.cwd()), target);
     const summary = traceSummary(handle, { maxChars: budget(maxChars) });
     return traceResult({ trace: keepTrace(handle), source, ...(test ? { test } : {}), summary });
   } catch (e) {
