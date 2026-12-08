@@ -69,7 +69,7 @@ Multiple live sessions: `state.ts` holds the session maps plus the default (`cur
 the definition is `sessionless`; `withSessionTarget` resolves the target via `resolveSession()`, queues calls per session and prefixes results with `[session: name (id8)]` only when a target is passed or more than one session is live.
 `src/session/context.ts` — AsyncLocalStorage; `activeSessionId()` is what `getBrowser()` reads. Tools use `getBrowser()`/`activeSessionId()`; only the session start/attach tools read `currentSession` directly.
 `registerSession()` takes `{ keep, name }`: `keep` leaves the existing default in place.
-Tool listing is gated by default (`gateTools` in `src/toolsets.ts`, `setupToolVisibility` in `src/tool-visibility.ts`); `--all-tools` or `WDIO_MCP_TOOLS=all` lists everything.
+Tool listing is gated by default (`gateTools` in `src/toolsets.ts`, `setupToolVisibility` in `src/tool-visibility.ts`); `--all-tools` or `WDIO_MCP_TOOLS=all` lists everything, and a list such as `WDIO_MCP_TOOLS=traces,mocks` lists those groups from the start (`groupsListedFromStart`, read once in `src/server.ts`).
 
 Session lifecycle managed via `src/session/lifecycle.ts`:
 - `registerSession()` — registers browser + metadata + history, handles transition sentinel; calls `provider.onSessionClose()` on orphaned sessions
