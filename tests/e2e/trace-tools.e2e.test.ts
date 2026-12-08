@@ -1,38 +1,38 @@
 // @vitest-environment node
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { type CallToolResult, ToolListChangedNotificationSchema } from '@modelcontextprotocol/sdk/types.js';
 import { GROUPS } from '../../src/toolsets';
 import { TRACE_TOOL_MAX_CHARS } from '../../src/trace-query/config';
+import { BOOT_TIMEOUT_MS, ROOT, SERVER, TSX, baseEnv } from './harness';
 
-// These tests start the server as its own process and talk to it over stdio
-// with the SDK's client, the way any MCP client does, rather than linking the
-// two in memory. The client is named neither claude-code nor anything else the
-// server recognises, so they show what an agent other than Claude Code gets.
+// The server runs as its own process and is driven over stdio by the SDK's
+// client, the way any MCP client does. The client name is one the server does
+// not recognise, so this is what an agent other than Claude Code gets.
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const FIXTURES = path.join(ROOT, 'tests/fixtures/trace-query');
-const SERVER = path.join(ROOT, 'src/server.ts');
-const CLIENT_NAME = 'generic-agent';
-const STARTUP_MS = 30_000;
+const FIXTURES = join(ROOT, 'tests/fixtures/trace-query');
+const CLIENT_NAME = 'some-unknown-client';
 
 /** A login run per adapter from devtools' examples smoke job, with its images shrunk to 1x1 (devtools' trace-format fixtures). */
 const ADAPTER_TRACES = ['wdio-login.zip', 'selenium-login.zip', 'nightwatch-login.zip', 'python-login.zip'];
 
-/** The transport's env replaces the parent's apart from PATH and HOME, so no WDIO_MCP_* setting leaks in from the machine. */
 async function connect(env: Record<string, string> = {}): Promise<Client> {
   const transport = new StdioClientTransport({
-    command: process.execPath,
-    args: ['--import', 'tsx', SERVER],
+    command: TSX,
+    args: [SERVER],
     cwd: ROOT,
-    env: { WDIO_MCP_TRACE_ROOTS: FIXTURES, ...env },
+    env: baseEnv({ WDIO_MCP_TRACE_ROOTS: FIXTURES, ...env }),
     stderr: 'ignore',
   });
   const client = new Client({ name: CLIENT_NAME, version: '1.0.0' });
-  await client.connect(transport);
+  try {
+    await client.connect(transport);
+  } catch (error) {
+    await transport.close();
+    throw error;
+  }
   return client;
 }
 
@@ -57,7 +57,7 @@ function data<T = Record<string, unknown>>(result: CallToolResult, label: string
   return JSON.parse(json) as T;
 }
 
-describe('trace tools over stdio, for a client that is not Claude Code', () => {
+describe('stdio server, trace tools', () => {
   it('hides the traces group until enable_tools, then lists it with one tools/list_changed', async () => {
     const client = await connect();
     try {
@@ -72,14 +72,14 @@ describe('trace tools over stdio, for a client that is not Claude Code', () => {
     } finally {
       await client.close();
     }
-  }, STARTUP_MS);
+  }, BOOT_TIMEOUT_MS);
 
-  describe('every trace tool, on a trace from each adapter', () => {
+  describe('with WDIO_MCP_TOOLS=traces, every trace tool on a trace from each adapter', () => {
     let client: Client;
 
     beforeAll(async () => {
-      client = await connect({ WDIO_MCP_TOOLS: 'all' });
-    }, STARTUP_MS);
+      client = await connect({ WDIO_MCP_TOOLS: 'traces' });
+    }, BOOT_TIMEOUT_MS);
 
     afterAll(async () => {
       await client?.close();
@@ -87,7 +87,7 @@ describe('trace tools over stdio, for a client that is not Claude Code', () => {
 
     it.each(ADAPTER_TRACES)('%s', async (zip) => {
       const opened = data<{ trace: string; summary: { firstError?: { callId?: string } } }>(
-        await call(client, 'trace_open', { location: path.join(FIXTURES, zip) }),
+        await call(client, 'trace_open', { location: join(FIXTURES, zip) }),
         'trace_open',
       );
       const { trace } = opened;
@@ -105,6 +105,6 @@ describe('trace tools over stdio, for a client that is not Claude Code', () => {
       const shot = await call(client, 'trace_screenshot', { trace, callId });
       expect(shot.isError, 'trace_screenshot').toBeFalsy();
       data(await call(client, 'trace_transcript', { trace }), 'trace_transcript');
-    }, STARTUP_MS);
+    }, BOOT_TIMEOUT_MS);
   });
 });
