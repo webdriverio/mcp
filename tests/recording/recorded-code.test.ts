@@ -85,7 +85,6 @@ describe('recording the code the agent ran', () => {
     afterEach(() => {
       const settings = getToolSettings();
       settings.enabledGroups.clear();
-      settings.platform = undefined;
     });
 
     it('records switch_tab (by handle and index) and emulate_device through real server registrations', async () => {
@@ -104,7 +103,6 @@ describe('recording the code the agent ran', () => {
       await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
 
       try {
-        await client.callTool({ name: 'enable_tools', arguments: { groups: ['device'] } });
         await client.callTool({ name: 'switch_tab', arguments: { handle: 'CDwindow-1' } });
         await client.callTool({ name: 'switch_tab', arguments: { index: 0 } });
         await client.callTool({ name: 'emulate_device', arguments: { device: 'iPhone 15' } });

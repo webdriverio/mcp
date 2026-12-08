@@ -74,20 +74,11 @@ describe('trace tools over stdio, for a client that is not Claude Code', () => {
     }
   }, STARTUP_MS);
 
-  it('lists the trace tools from the start with WDIO_MCP_TRACING_TOOLS=1', async () => {
-    const client = await connect({ WDIO_MCP_TRACING_TOOLS: '1' });
-    try {
-      expect(await traceToolNames(client)).toEqual([...GROUPS.traces.tools].sort());
-    } finally {
-      await client.close();
-    }
-  }, STARTUP_MS);
-
   describe('every trace tool, on a trace from each adapter', () => {
     let client: Client;
 
     beforeAll(async () => {
-      client = await connect({ WDIO_MCP_TRACING_TOOLS: '1' });
+      client = await connect({ WDIO_MCP_TOOLS: 'all' });
     }, STARTUP_MS);
 
     afterAll(async () => {

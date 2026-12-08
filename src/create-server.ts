@@ -2,7 +2,6 @@ import { z } from 'zod';
 import pkg from '../package.json' with { type: 'json' };
 import type { RegisteredTool, ToolCallback } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { InitializeRequestSchema, type ServerResult } from '@modelcontextprotocol/sdk/types.js';
 import type { ToolDefinition } from './types/tool';
 import type { ResourceDefinition } from './types/resource';
 import { navigateTool, navigateToolDefinition } from './tools/navigate.tool';
@@ -38,7 +37,7 @@ import { launchChromeTool, launchChromeToolDefinition } from './tools/launch-chr
 import { emulateDeviceTool, emulateDeviceToolDefinition } from './tools/emulate-device.tool';
 import { withRecording } from './recording/step-recorder';
 import { setupToolVisibility } from './tool-visibility';
-import { GROUPS, showAllTools, type ToolGroup } from './toolsets';
+import { GROUPS, type ToolGroup } from './toolsets';
 import { withTrace } from './trace/recorder.js';
 import {
   accessibilityResource,
@@ -140,43 +139,33 @@ const TOOL_FAMILIES = [
   '- Recording and code: `wdio://session/current/steps`, `wdio://session/current/code` (generated WebdriverIO JS).',
 ];
 
-const HIDDEN_FAMILIES = (Object.keys(GROUPS) as ToolGroup[]).map((group) => {
+const GROUP_FAMILIES = (Object.keys(GROUPS) as ToolGroup[]).map((group) => {
   const { tools, desc } = GROUPS[group];
   return `- Group \`${group}\`: ${desc}. Tools: ${tools.map((tool) => `\`${tool}\``).join(', ')}. Keywords: ${GROUP_KEYWORDS[group]}.`;
 });
 
-export const SERVER_INSTRUCTIONS = 'MCP server for browser, local Electron application, and mobile app automation using WebdriverIO. Supports Chrome, Firefox, Edge, Safari, Electron renderer automation and main-process scripts, plus iOS/Android native app testing via Appium.' + [
-  '',
-  'Workflow:',
-  '- snapshot, then act with refs.',
-  '- Several steps in a row (fill a form, then submit): ONE perform_actions call.',
-  '- Refs from the latest result stay valid until the page changes.',
-  '',
-  'Tool families. Groups below are hidden by default; if enable_tools is listed, call it with the group name:',
-  ...TOOL_FAMILIES,
-  ...HIDDEN_FAMILIES,
-  '',
-  'Read a devtools trace.zip with `trace_open` and the other tools of group `traces`, never by unzipping it: they keep each result small and mask passwords.',
-  TRACE_DATA_NOTE,
-].join('\n');
-
-type InitializeHandler = (request: unknown, extra: unknown) => Promise<ServerResult>;
-
-/** the SDK keeps its initialize handler private, so it is wrapped: the first tools/list follows this response, so tools must already be enabled */
-function onClientInitialize(server: McpServer, onClient: (clientName: string | undefined) => void): void {
-  const handlers = (server.server as unknown as { _requestHandlers: Map<string, InitializeHandler> })._requestHandlers;
-  const initialize = handlers.get(InitializeRequestSchema.shape.method.value);
-  if (!initialize) throw new Error('MCP SDK initialize handler not found; onClientInitialize needs updating for this SDK version');
-  server.server.setRequestHandler(InitializeRequestSchema, async (request, extra) => {
-    const result = await initialize(request, extra);
-    onClient(request.params.clientInfo?.name);
-    return result;
-  });
+export function serverInstructions(gated: boolean): string {
+  return 'MCP server for browser, local Electron application, and mobile app automation using WebdriverIO. Supports Chrome, Firefox, Edge, Safari, Electron renderer automation and main-process scripts, plus iOS/Android native app testing via Appium.' + [
+    '',
+    'Workflow:',
+    '- snapshot, then act with refs.',
+    '- Several steps in a row (fill a form, then submit): ONE perform_actions call.',
+    '- Refs from the latest result stay valid until the page changes.',
+    '',
+    gated
+      ? 'Tool families. The Group lines below are hidden by default; if enable_tools is listed, call it with a group name or "all":'
+      : 'Tool families:',
+    ...TOOL_FAMILIES,
+    ...GROUP_FAMILIES,
+    '',
+    'Read a devtools trace.zip with `trace_open` and the other tools of group `traces`, never by unzipping it: they keep each result small and mask passwords.',
+    TRACE_DATA_NOTE,
+  ].join('\n');
 }
 
 export function createServer(
   defaultNetworkLogs = parseNetworkLogsMode(process.env.WDIO_MCP_NETWORK_LOGS),
-  { detectClient = false }: { detectClient?: boolean } = {},
+  { gated = false }: { gated?: boolean } = {},
 ): McpServer {
   const server = new McpServer({
     title: 'WebdriverIO MCP Server',
@@ -185,7 +174,7 @@ export function createServer(
     description: pkg.description,
     websiteUrl: 'https://github.com/webdriverio/mcp',
   }, {
-    instructions: SERVER_INSTRUCTIONS,
+    instructions: serverInstructions(gated),
     capabilities: {
       tools: {},
       resources: {},
@@ -289,12 +278,9 @@ export function createServer(
   registerTool(traceScreenshotToolDefinition, traceScreenshotTool);
   registerTool(traceTranscriptToolDefinition, traceTranscriptTool);
 
-  const visibility = setupToolVisibility(tools, registerTool, showAllTools(undefined), () => server.sendToolListChanged());
-  server.server.onclose = visibility.dispose;
-  if (detectClient) {
-    onClientInitialize(server, (clientName) => {
-      if (showAllTools(clientName)) visibility.showAll();
-    });
+  if (gated) {
+    const visibility = setupToolVisibility(tools, registerTool, { notify: () => server.sendToolListChanged() });
+    server.server.onclose = visibility.dispose;
   }
 
   registerResource(sessionsIndexResource);

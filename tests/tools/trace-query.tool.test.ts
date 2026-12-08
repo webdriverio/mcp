@@ -28,9 +28,9 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-async function connect(clientName = 'claude-code') {
-  const server = createServer('none', { detectClient: true });
-  const client = new Client({ name: clientName, version: '1.0.0' });
+async function connect({ gated = false } = {}) {
+  const server = createServer('none', { gated });
+  const client = new Client({ name: 'test-client', version: '1.0.0' });
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
   await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
   return { client, close: () => Promise.all([client.close(), server.close()]) };
@@ -184,28 +184,15 @@ describe('trace tools', () => {
 });
 
 describe('the traces group', () => {
-  it('stays hidden from a client without tool search until enable_tools asks for it', async () => {
-    vi.stubEnv('WDIO_MCP_TOOLS', 'gated');
-    const { client, close } = await connect('cursor');
+  it('stays hidden until enable_tools asks for it', async () => {
+    const { getToolSettings } = await import('../../src/session/state');
+    getToolSettings().enabledGroups.clear();
+    const { client, close } = await connect({ gated: true });
     try {
       const names = async () => (await client.listTools()).tools.map((tool) => tool.name);
       expect((await names()).filter((name) => name.startsWith('trace_'))).toEqual([]);
       await call(client, 'enable_tools', { groups: ['traces'] });
       expect((await names()).filter((name) => name.startsWith('trace_')).sort()).toEqual([...GROUPS.traces.tools].sort());
-    } finally {
-      await close();
-    }
-  });
-
-  it('lists the trace tools from the start when WDIO_MCP_TRACING_TOOLS is on', async () => {
-    vi.stubEnv('WDIO_MCP_TOOLS', 'gated');
-    vi.stubEnv('WDIO_MCP_TRACING_TOOLS', '1');
-    const { getToolSettings } = await import('../../src/session/state');
-    getToolSettings().enabledGroups.delete('traces');
-    const { client, close } = await connect('cursor');
-    try {
-      const listed = (await client.listTools()).tools.map((tool) => tool.name);
-      expect(listed.filter((name) => name.startsWith('trace_')).sort()).toEqual([...GROUPS.traces.tools].sort());
     } finally {
       await close();
     }

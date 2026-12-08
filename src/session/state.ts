@@ -40,21 +40,20 @@ export function getBrowser(): WebdriverIO.Browser {
   return browser;
 }
 
-type SessionListener = (registered?: SessionMetadata) => void;
+type SessionListener = () => void;
 const sessionListeners = new Set<SessionListener>();
 
-/** Called whenever sessions are registered or closed. `registered` is set only on registration. */
+/** Called whenever sessions are registered or closed. */
 export function onSessionsChanged(listener: SessionListener): () => void {
   sessionListeners.add(listener);
   return () => sessionListeners.delete(listener);
 }
 
-export function notifySessionsChanged(registered?: SessionMetadata): void {
-  for (const listener of sessionListeners) listener(registered);
+export function notifySessionsChanged(): void {
+  for (const listener of sessionListeners) listener();
 }
 
 export interface ToolSettings {
-  platform?: ToolPlatform;
   enabledGroups: Set<ToolGroup>;
 }
 
@@ -65,13 +64,7 @@ export function platformOf(metadata: SessionMetadata): ToolPlatform {
   return metadata.runtime === 'electron' ? 'electron' : metadata.type;
 }
 
-/** the platform falls back to the active session when no registration was seen yet */
 export function getToolSettings(): ToolSettings {
-  const activeId = activeSessionId();
-  if (toolSettings.platform === undefined && activeId) {
-    const metadata = state.sessionMetadata.get(activeId);
-    if (metadata) toolSettings.platform = platformOf(metadata);
-  }
   return toolSettings;
 }
 

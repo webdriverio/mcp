@@ -6,7 +6,7 @@
     "type": "git",
     "url": "git://github.com/webdriverio/mcp.git"
   },
-  "version": "4.2.0",
+  "version": "4.3.0",
   "description": "MCP server with WebdriverIO for browser and mobile app automation (iOS/Android via Appium)",
   "main": "./lib/server.js",
   "module": "./lib/server.js",
@@ -52,7 +52,8 @@
     "dev": "tsx --watch src/server.ts",
     "dev:http": "tsx --watch src/server.ts --http --allowedOrigins http://localhost:8080",
     "prepare": "husky",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:e2e": "vitest run --dir tests/e2e"
   },
   "dependencies": {
     "@lambdatest/node-tunnel": "^4.0.11",

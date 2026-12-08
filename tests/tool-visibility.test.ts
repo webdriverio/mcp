@@ -4,6 +4,7 @@ import type { RegisteredTool, ToolCallback } from '@modelcontextprotocol/sdk/ser
 import type { ToolDefinition } from '../src/types/tool';
 import type { SessionHistory } from '../src/types/recording';
 import type { SessionMetadata, onSessionsChanged } from '../src/session/state';
+import { GROUPS } from '../src/toolsets';
 
 const registered = vi.fn();
 vi.mock('../src/session/state', async (importOriginal) => {
@@ -30,21 +31,17 @@ function createServer() {
     tools.set(definition.name, tool);
     return tool;
   };
-  for (const name of ['click_element', 'tap_element', 'select_option', 'get_cookies', 'set_cookie', 'delete_cookies']) {
+  for (const name of ['click_element', 'tap_element', 'select_option', 'get_cookies', 'get_elements', 'execute_electron_script']) {
     registerTool({ name, description: name, inputSchema: {} }, noop);
   }
-  const notified = vi.fn();
-  const { dispose } = setupToolVisibility(tools, registerTool, false, notified);
+  const notify = vi.fn();
+  const { dispose } = setupToolVisibility(tools, registerTool, { notify });
   const listed = () => [...tools].filter(([, tool]) => tool.enabled).map(([name]) => name);
-  return { tools, listed, dispose, notified };
+  return { tools, listed, dispose, notify };
 }
-
-const enableTools = (tools: Map<string, RegisteredTool>, groups: string[]) =>
-  (tools.get('enable_tools') as unknown as { handler: (a: unknown, e: unknown) => Promise<unknown> }).handler({ groups }, {});
 
 beforeEach(() => {
   const settings = getToolSettings();
-  settings.platform = undefined;
   settings.enabledGroups.clear();
   const state = getState();
   state.currentSession = null;
@@ -53,29 +50,12 @@ beforeEach(() => {
   state.sessionHistory.clear();
 });
 
-describe('tools/list_changed', () => {
-  it('sends one notification for a whole group, however many tools it adds', async () => {
-    const server = createServer();
-    server.notified.mockClear();
-    await enableTools(server.tools, ['cookies']);
-    expect(server.listed()).toEqual(expect.arrayContaining(['get_cookies', 'set_cookie', 'delete_cookies']));
-    expect(server.notified).toHaveBeenCalledTimes(1);
-  });
-
-  it('sends none when the listed tools do not change', async () => {
-    const server = createServer();
-    await enableTools(server.tools, ['cookies']);
-    server.notified.mockClear();
-    await enableTools(server.tools, ['cookies']);
-    expect(server.notified).not.toHaveBeenCalled();
-  });
-});
-
 describe('tool visibility across servers', () => {
   it('a later server lists the tools of the platform an earlier one started', () => {
     const first = createServer();
     expect(first.listed()).toContain('select_option');
-    notifySessionsChanged({ type: 'android', capabilities: {}, isAttached: false });
+    getState().sessionMetadata.set('a1', sessionOf('android'));
+    notifySessionsChanged();
     expect(first.listed()).toContain('tap_element');
 
     const second = createServer();
@@ -90,19 +70,12 @@ describe('tool visibility across servers', () => {
     expect(createServer().listed()).toContain('get_cookies');
   });
 
-  it('seeds the platform from the active session', () => {
-    const state = getState();
-    state.sessionMetadata.set('s1', { type: 'browser', runtime: 'electron', capabilities: {}, isAttached: false });
-    state.currentSession = 's1';
-    expect(getToolSettings().platform).toBe('electron');
-  });
-
   it('lists the tools of every live session platform', () => {
     const server = createServer();
     const state = getState();
     state.sessionMetadata.set('b1', { type: 'browser', capabilities: {}, isAttached: false });
     state.sessionMetadata.set('a1', { type: 'android', capabilities: {}, isAttached: false });
-    notifySessionsChanged(state.sessionMetadata.get('a1')!);
+    notifySessionsChanged();
     expect(server.listed()).toContain('select_option');
     expect(server.listed()).toContain('tap_element');
   });
@@ -145,10 +118,26 @@ describe('tool visibility across servers', () => {
     expect(servers).toHaveLength(5);
   });
 
+  it('notifies exactly once when a session transition changes the listed tools', () => {
+    const server = createServer();
+    registerSession('b1', browserMock(), sessionOf('browser'), historyOf('b1'));
+    server.notify.mockClear();
+    registerSession('a1', browserMock(), sessionOf('android'), historyOf('a1'));
+    expect(server.notify).toHaveBeenCalledTimes(1);
+  });
+
+  it('enable_tools with all adds every group', async () => {
+    const server = createServer();
+    await (server.tools.get('enable_tools') as unknown as { handler: (a: unknown, e: unknown) => Promise<unknown> }).handler({ groups: ['all'] }, {});
+    expect(getToolSettings().enabledGroups).toEqual(new Set(Object.keys(GROUPS)));
+    expect(server.listed()).toContain('get_cookies');
+  });
+
   it('stops refreshing a server once it is disposed', () => {
     const server = createServer();
     server.dispose();
-    notifySessionsChanged({ type: 'ios', capabilities: {}, isAttached: false });
+    notifySessionsChanged();
     expect(server.listed()).not.toContain('tap_element');
   });
 });
+

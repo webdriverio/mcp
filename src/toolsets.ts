@@ -29,9 +29,8 @@ export function toolAppliesTo(name: string, platform: ToolPlatform | undefined):
 }
 
 /**
- * Tools most sessions never call. Their definitions would still be sent with
- * every model request, so they are listed once an agent asks for their
- * group through `enable_tools`.
+ * Tools most sessions never call. Groups are hidden until an agent asks for
+ * them through `enable_tools`.
  */
 export const GROUPS = {
   mocks: { tools: ['mock', 'get_mock_calls', 'manage_mock'], desc: 'mock network requests or Electron APIs' },
@@ -49,26 +48,13 @@ export const GROUPS = {
 
 export type ToolGroup = keyof typeof GROUPS;
 
+export const ALL_GROUPS_KEYWORD = 'all';
+
 export function groupOf(name: string): ToolGroup | undefined {
   return (Object.keys(GROUPS) as ToolGroup[]).find((group) => (GROUPS[group].tools as readonly string[]).includes(name));
 }
 
-const OFF_VALUES: readonly string[] = ['', '0', 'false', 'no', 'off'];
-
-/** Groups listed from the start: `WDIO_MCP_TRACING_TOOLS` turns on the trace tools for every client; the rest wait for `enable_tools`. */
-export function groupsOnFromStart(env = process.env): ToolGroup[] {
-  const tracing = env.WDIO_MCP_TRACING_TOOLS?.trim().toLowerCase();
-  return tracing !== undefined && !OFF_VALUES.includes(tracing) ? ['traces'] : [];
-}
-
-/** these clients run their own tool search */
-export const TOOL_SEARCH_CLIENTS: readonly string[] = ['claude-code'];
-
-/**
- * `WDIO_MCP_TOOLS=all` lists every tool from the start, for clients that ignore tool list changes;
- * `gated` keeps the hidden groups for every client
- */
-export function showAllTools(clientName: string | undefined, env = process.env): boolean {
-  if (env.WDIO_MCP_TOOLS === 'gated') return false;
-  return env.WDIO_MCP_TOOLS === 'all' || (clientName !== undefined && TOOL_SEARCH_CLIENTS.includes(clientName));
+/** Tool listing is gated unless `WDIO_MCP_TOOLS=all` or `--all-tools` lists every tool. */
+export function gateTools(env: Record<string, string | undefined>, allTools = false): boolean {
+  return !allTools && env.WDIO_MCP_TOOLS !== 'all';
 }
