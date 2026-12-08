@@ -15,7 +15,7 @@ function escapeStr(value: unknown): string {
 
 /** Every line gets its own `// `, so a multiline error cannot end the comment early and leave code behind. */
 function commentLines(text: string): string {
-  return text.split('\n').map((line) => `// ${line}`).join('\n');
+  return text.split(/\r\n|\r|\n|\u2028|\u2029/).map((line) => `// ${line}`).join('\n');
 }
 
 function formatParams(params: Record<string, unknown>): string {
@@ -141,7 +141,7 @@ function isSnapshotRef(selector: unknown): boolean {
 
 /** refs only exist in the live page model, so they cannot be replayed as selectors */
 function unreplayableRef(step: RecordedStep): string {
-  return `// [not replayable: snapshot ref] ${step.tool}: ${formatParams(step.params)}`;
+  return commentLines(`[not replayable: snapshot ref] ${step.tool}: ${formatParams(step.params)}`);
 }
 
 /** the agent's code calls the bare `$` and `$$` globals */

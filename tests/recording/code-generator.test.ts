@@ -596,6 +596,27 @@ describe('generateCode - tool mappings', () => {
     expect(code).toContain('// [not replayable: snapshot ref] execute_script:');
   });
 
+  it('execute_script comments every line of multiline unreplayable snapshot-ref scripts', () => {
+    const code = generateCode(makeHistory([{
+      tool: 'execute_script',
+      params: {
+        script: 'const el = arguments[0];\nel.focus();\r\nel.click();\rel.blur();\u2028el.remove();',
+        args: [{ selector: 'e12' }],
+      },
+    }]));
+    const lines = code.split('\n');
+    expect(lines.some((line) => line.trim().startsWith('// [not replayable: snapshot ref] execute_script:'))).toBe(true);
+    expect(lines.some((line) => line.trim() === '// el.focus();')).toBe(true);
+    expect(lines.some((line) => line.trim() === '// el.click();')).toBe(true);
+    expect(lines.some((line) => line.trim() === '// el.blur();')).toBe(true);
+    expect(lines.some((line) => line.trim().startsWith('// el.remove();'))).toBe(true);
+    expect(lines.some((line) => line.trim().startsWith('el.focus()'))).toBe(false);
+    expect(lines.some((line) => line.trim().startsWith('el.click()'))).toBe(false);
+    expect(lines.some((line) => line.trim().startsWith('el.blur()'))).toBe(false);
+    expect(lines.some((line) => line.trim().startsWith('el.remove()'))).toBe(false);
+    expect(() => parse(code, { ecmaVersion: 'latest', sourceType: 'module', allowAwaitOutsideFunction: true })).not.toThrow();
+  });
+
   it('drag_and_drop (selector form) → $().dragAndDrop($())', () => {
     const code = generateCode(makeHistory([{
       tool: 'drag_and_drop',
