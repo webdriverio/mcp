@@ -30,13 +30,17 @@ function createServer() {
     tools.set(definition.name, tool);
     return tool;
   };
-  for (const name of ['click_element', 'tap_element', 'select_option', 'get_cookies']) {
+  for (const name of ['click_element', 'tap_element', 'select_option', 'get_cookies', 'set_cookie', 'delete_cookies']) {
     registerTool({ name, description: name, inputSchema: {} }, noop);
   }
-  const { dispose } = setupToolVisibility(tools, registerTool, false);
+  const notified = vi.fn();
+  const { dispose } = setupToolVisibility(tools, registerTool, false, notified);
   const listed = () => [...tools].filter(([, tool]) => tool.enabled).map(([name]) => name);
-  return { tools, listed, dispose };
+  return { tools, listed, dispose, notified };
 }
+
+const enableTools = (tools: Map<string, RegisteredTool>, groups: string[]) =>
+  (tools.get('enable_tools') as unknown as { handler: (a: unknown, e: unknown) => Promise<unknown> }).handler({ groups }, {});
 
 beforeEach(() => {
   const settings = getToolSettings();
@@ -47,6 +51,24 @@ beforeEach(() => {
   state.browsers.clear();
   state.sessionMetadata.clear();
   state.sessionHistory.clear();
+});
+
+describe('tools/list_changed', () => {
+  it('sends one notification for a whole group, however many tools it adds', async () => {
+    const server = createServer();
+    server.notified.mockClear();
+    await enableTools(server.tools, ['cookies']);
+    expect(server.listed()).toEqual(expect.arrayContaining(['get_cookies', 'set_cookie', 'delete_cookies']));
+    expect(server.notified).toHaveBeenCalledTimes(1);
+  });
+
+  it('sends none when the listed tools do not change', async () => {
+    const server = createServer();
+    await enableTools(server.tools, ['cookies']);
+    server.notified.mockClear();
+    await enableTools(server.tools, ['cookies']);
+    expect(server.notified).not.toHaveBeenCalled();
+  });
 });
 
 describe('tool visibility across servers', () => {

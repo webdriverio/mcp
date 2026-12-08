@@ -289,7 +289,7 @@ export function createServer(
   registerTool(traceScreenshotToolDefinition, traceScreenshotTool);
   registerTool(traceTranscriptToolDefinition, traceTranscriptTool);
 
-  const visibility = setupToolVisibility(tools, registerTool, showAllTools(undefined));
+  const visibility = setupToolVisibility(tools, registerTool, showAllTools(undefined), () => server.sendToolListChanged());
   server.server.onclose = visibility.dispose;
   if (detectClient) {
     onClientInitialize(server, (clientName) => {
