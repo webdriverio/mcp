@@ -65,7 +65,7 @@
     "@wdio/session": "10.2.0",
     "acorn": "^8.16.0",
     "browserstack-local": "^1.5.12",
-    "puppeteer-core": "^25.16.0",
+    "puppeteer-core": "^26.0.0",
     "saucelabs": "^9.0.2",
     "sharp": "^0.35.3",
     "testingbot-tunnel-launcher": "^1.1.18",
