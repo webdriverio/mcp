@@ -8,6 +8,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 npm run bundle      # Build: clean + tsup + make executable + create .tgz
 npm run lint        # ESLint (--fix) + TypeScript type-checking (tsc --noEmit)
 npm test            # Run all unit tests (vitest run; env: happy-dom)
+npm run test:e2e    # e2e (excluded from npm test / npx vitest run): spawns the real server over stdio and HTTP; real CLI clients opt-in via WDIO_MCP_E2E_CLIENTS=claude,codex
 npm run dev         # Development server (tsx --watch) — picks up code changes automatically; rebundle only needed for npm package changes
 npm run dev:http    # Dev server with HTTP transport (for browser-based MCP clients)
 npm start           # Run built server from lib/server.js
@@ -31,7 +32,11 @@ that is not in the repo, so `tsc --noEmit` — which covers `tests/` via the roo
 
 ```
 src/
-├── server.ts          # MCP server entry — registers all tools + resources
+├── server.ts          # Entry: console redirect, parseArgs, stdio/HTTP transport
+├── create-server.ts   # createServer(): registers all tools + resources, gated listing
+├── toolsets.ts        # GROUPS, platform-only tools, gateTools()
+├── tool-visibility.ts # setupToolVisibility(): enables/hides tools, one list_changed per change
+├── electron/          # Electron runtime helpers
 ├── session/           # Session state (state.ts) + lifecycle (lifecycle.ts)
 ├── providers/         # SessionProvider implementations
 │   ├── registry.ts    # getProvider() — routes to local or cloud provider
@@ -44,25 +49,26 @@ src/
 │       ├── testingbot.provider.ts    # TestingBot (browser + mobile + Storage)
 │       └── digitalai.provider.ts     # Digital.ai Testing (browser + mobile; accessKey cap, deviceQuery)
 ├── trace/             # Playwright-compatible trace recording (recorder.ts, tool-mapping.ts, zip-writer.ts)
-├── tools/             # One file per MCP tool (see Tool Pattern below); includes the Electron
+├── tools/             # One file per tool family (some define several tools; see Tool Pattern below); includes the Electron
 │                       #   surface (electron-execute, electron-deeplink), mocking, and web extensions
-├── resources/         # One file per MCP resource (see Recording below)
+├── resources/         # One file per resource family (see Recording below)
 ├── recording/         # step-recorder.ts (withRecording HOF) + code-generator.ts
-├── scripts/           # Browser/mobile scripts executed via browser.execute() — no try/catch, raw data only
-├── locators/          # Element detection, selector generation, XML parsing (mobile)
+├── scripts/           # Browser script run via browser.execute() (get-browser-accessibility-tree.ts) — no try/catch, raw data only; element collection comes from @wdio/elements
 ├── config/            # appium.config.ts — iOS/Android capability builders
 ├── utils/             # auth.ts, parse-args.ts, http-helpers.ts, zod-helpers.ts (coerceBoolean),
 │                       #   docs-index.ts + docs-client.ts (docs corpus)
+│                       #   client-info.ts (logs the connecting MCP client to stderr at the handshake)
 └── types/             # ToolDefinition, ResourceDefinition, RecordedStep interfaces
 ```
 
 ### Session State
 
 Multiple live sessions: `state.ts` holds the session maps plus the default (`currentSession`); read `SessionMetadata` there.
-`src/session/routing.ts` — `registerTool` wraps every tool in `withSessionTarget` (adds the optional `session` arg) unless
-`sessionless`; it resolves the target via `resolveSession()`, queues calls per session and prefixes results with `[session: name (id8)]` only when a target is passed or more than one session is live.
-`src/session/context.ts` — AsyncLocalStorage; `activeSessionId()` is what `getBrowser()` reads. Never read `currentSession` directly in tools.
+`registerTool` (in `src/create-server.ts`) wraps every tool in `withSessionTarget` from `src/session/routing.ts` (adds the optional `session` arg) unless
+the definition is `sessionless`; `withSessionTarget` resolves the target via `resolveSession()`, queues calls per session and prefixes results with `[session: name (id8)]` only when a target is passed or more than one session is live.
+`src/session/context.ts` — AsyncLocalStorage; `activeSessionId()` is what `getBrowser()` reads. Tools use `getBrowser()`/`activeSessionId()`; only the session start/attach tools read `currentSession` directly.
 `registerSession()` takes `{ keep, name }`: `keep` leaves the existing default in place.
+Tool listing is gated by default (`gateTools` in `src/toolsets.ts`, `setupToolVisibility` in `src/tool-visibility.ts`); `--all-tools` or `WDIO_MCP_TOOLS=all` lists everything.
 
 Session lifecycle managed via `src/session/lifecycle.ts`:
 - `registerSession()` — registers browser + metadata + history, handles transition sentinel; calls `provider.onSessionClose()` on orphaned sessions
@@ -71,8 +77,9 @@ Session lifecycle managed via `src/session/lifecycle.ts`:
 
 ### Tool Pattern
 
-All tools follow this structure — one file per tool under `src/tools/`, registered in `server.ts`
-with `registerTool(myToolDefinition, myTool)`, or `withRecording('my_tool', myTool)` to record steps:
+All tools follow this structure — defined under `src/tools/` and registered in `src/create-server.ts` with
+`registerTool(myToolDefinition, myTool)`; wrap the callback in `instrument('my_tool', myTool)`
+(`withTrace` + `withRecording`) to record steps and trace:
 
 ```typescript
 // 1. Definition with Zod schema
@@ -95,27 +102,29 @@ export const myTool: ToolCallback = async ({ param }: { param: string }) => {
   }
 };
 
-// 3. Register in server.ts via the registerTool helper
+// 3. Register in create-server.ts via the registerTool helper
 registerTool(myToolDefinition, myTool);
 ```
 
 ### Recording
 
-Selected tools are wrapped with `withRecording()` in `server.ts`. Steps accumulate in `state.sessionHistory` (keyed by sessionId).
+Selected tools are wrapped with `instrument()` (`withTrace` + `withRecording`) in `src/create-server.ts`; `start_session` uses `withRecording` directly. Steps accumulate in `state.sessionHistory` (keyed by sessionId).
 
-MCP resources expose live session data — all at fixed URIs discoverable via ListResources:
+MCP resources expose live session data. Fixed URIs appear in ListResources; template URIs (`{param}` path segments) are not listed and must be read by constructing the URI:
 
 **Session history:**
+
 - `wdio://sessions` — index of all sessions
 - `wdio://session/current/steps` — current session step log
 - `wdio://session/current/code` — generated WebdriverIO JS for current session
 - `wdio://session/{sessionId}/steps` — step log for any session (URI template)
 - `wdio://session/{sessionId}/code` — generated JS for any session (URI template)
 
-**Live page state (current session):** `wdio://session/current/` + `elements`, `accessibility`,
-`screenshot`, `cookies`, `tabs`, `contexts`, `context`, `app-state`, `geolocation`, `capabilities`, `logs`.
+**Live page state (current session):** `wdio://session/current/` + `elements`, `accessibility` (deprecated, removed in v5; use the snapshot tool),
+`screenshot`, `cookies`, `tabs`, `contexts`, `context`, `geolocation`, `capabilities`, `logs`, and the
+template `app-state/{bundleId}`.
 
-- `elements` is viewport-only — use the `get_elements` tool with `inViewportOnly: false` for all
+- `elements` is viewport-only; `get_elements` (mobile and Electron sessions only; on web use `snapshot` with `selectors: true`) covers the whole page unless `inViewportOnly: true`; both cut output past `SNAPSHOT_MAX_CHARS` (`src/utils/snapshot-text.ts`)
 - `capabilities` are the *resolved* values the driver accepted, including provider defaults
 - `logs` mixes crash logs with console output for the current session
 - `contexts` / `context` / `app-state` are mobile-only
@@ -179,13 +188,12 @@ Only files whose purpose is not evident from the tree above.
 | `src/providers/cloud/testingbot.provider.ts` | `tb:options` caps, single hub, form-encoded `test[success]` result marking, JAR tunnel via `testingbot-tunnel-launcher` |
 | `src/providers/cloud/digitalai.provider.ts` | `digitalai:accessKey` (web) / `digitalai:options.accessKey` (mobile) caps, `<DIGITALAI_CLOUD_URL>/wd/hub`, mobile `deviceQuery`, `cloud:<name>` app refs; REST API via Bearer accessKey |
 | `src/tools/session.tool.ts` | `start_session` (browser + mobile), `close_session` |
-| `src/tools/get-elements.tool.ts` | `get_elements` — all elements with filtering + pagination |
+| `src/tools/get-elements.tool.ts` | `get_elements` (mobile and Electron only) — `getSnapshot` accessibility tree text with selectors |
 | `src/tools/cloud-provider.tool.ts` | `list_apps`, `upload_app` — generalized across BrowserStack / Sauce Labs / TestMu / TestingBot and Digital.ai (Bearer auth) |
 | `src/tools/query-docs.tool.ts` | `query_docs` — BM25 search over the WebdriverIO docs corpus |
 | `src/utils/docs-index.ts` | Docs corpus fetch/cache, fence-aware chunking, path alignment, 3-field BM25 index + search |
 | `src/utils/docs-client.ts` | Boundary layer for the docs corpus — resolves the cache dir and loads the index |
 | `src/resources/docs.resource.ts` | `wdio://docs/index` + `wdio://docs/page/{slug}` |
-| `src/scripts/get-interactable-browser-elements.ts` | Browser-context element detection |
 | `src/recording/code-generator.ts` | Generates runnable WebdriverIO JS from `SessionHistory` |
 
 ## Gotchas
@@ -196,7 +204,7 @@ Only files whose purpose is not evident from the tree above.
 
 ### Package Manager Is pnpm
 
-`packageManager: pnpm@10.32.1` and only `pnpm-lock.yaml` at the root. The `npm run` scripts below work,
+`packageManager: pnpm@10.32.1` and only `pnpm-lock.yaml` at the root. The `npm run` scripts above work,
 but installing a dependency with `npm install` forks the lockfile — use `pnpm add`.
 
 ### Console Output
@@ -206,17 +214,16 @@ stdout, which corrupts the MCP stdio protocol. Do not remove those reassignments
 
 ### Browser Scripts Must Be Self-Contained
 
-`get-interactable-browser-elements.ts` executes in browser context via `browser.execute()`. Cannot use Node.js APIs or
+`get-browser-accessibility-tree.ts` executes in browser context via `browser.execute()`. Cannot use Node.js APIs or
 external imports.
 
-### Auto-Detach Behavior
+### Close vs Detach
 
-Sessions created with `noReset: true` or without `appPath` automatically detach on close (don't terminate on Appium
-server).
+`close_session` ends the session unless it came from `attach_session` or `provider: 'external'` — those detach by default and keep running. Appium `noReset` sessions are closed (app data kept). `detach: true` detaches any non-Electron session.
 
 ### MCP Resource URI Templates
 
-The MCP SDK only supports path-segment templates `{param}` in resource URIs — NOT RFC 6570 query param syntax `{?param}`. Resources using `{?param}` silently return "Resource not found". Keep resources at fixed URIs; expose parameterised access via tools instead.
+The MCP SDK only supports path-segment templates `{param}` in resource URIs — NOT RFC 6570 query param syntax `{?param}`. Resources using `{?param}` silently return "Resource not found". Use path-segment templates or fixed URIs; expose query-style parameters via tools instead.
 
 ### Scripts vs Tools vs Resources
 

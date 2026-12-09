@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const snapshotFn = vi.fn();
 const runFn = vi.fn();
-const mockGetElements = vi.fn();
+const mockGetSnapshot = vi.fn();
 
 const fakeAgent = {
   snapshot: snapshotFn,
@@ -19,8 +19,8 @@ vi.mock('../../src/session/agent', async (importOriginal) => ({
   agentFor: vi.fn(async () => fakeAgent),
 }));
 
-vi.mock('../../src/scripts/get-elements', () => ({
-  getElements: (...args: unknown[]) => mockGetElements(...args),
+vi.mock('@wdio/elements', () => ({
+  getSnapshot: (...args: unknown[]) => mockGetSnapshot(...args),
 }));
 
 const { createSnapshotTool, snapshotTool } = await import('../../src/tools/snapshot.tool');
@@ -102,6 +102,7 @@ describe('snapshot & get_elements file output mode (#178)', () => {
       interactive: true,
       scope: undefined,
       viewport: false,
+      selectors: undefined,
       maxChars: 12000,
     });
     expect(result.content[0].text).toContain('button "Save" [ref=e1]');
@@ -126,6 +127,7 @@ describe('snapshot & get_elements file output mode (#178)', () => {
       interactive: true,
       scope: undefined,
       viewport: false,
+      selectors: undefined,
     });
     const message = result.content[0].text;
     expect(message).toContain('Snapshot written to ');
@@ -184,14 +186,12 @@ describe('snapshot & get_elements file output mode (#178)', () => {
   });
 
   it('writes get_elements output to a file when outputMode is "file"', async () => {
-    mockGetElements.mockResolvedValue({
-      total: 2,
-      showing: 2,
-      hasMore: false,
-      elements: [
-        { name: 'Save', selector: '#save' },
-        { name: 'Cancel', selector: '#cancel' },
-      ],
+    mockGetSnapshot.mockResolvedValue({
+      text: [
+        '- main',
+        '  - button "Save" [ref=e1] -> #save',
+        '  - button "Cancel" [ref=e2] -> #cancel',
+      ].join('\n'),
     });
 
     const result = await sessionContext.run({ sessionId: 'sess-11112222-3333' }, () =>
@@ -199,7 +199,7 @@ describe('snapshot & get_elements file output mode (#178)', () => {
     );
 
     expect(result.content[0].text).toContain('Elements written to ');
-    expect(result.content[0].text).toContain('(2 of 2 elements,');
+    expect(result.content[0].text).toContain('root: main, 2 refs, 3 lines,');
     const match = result.content[0].text.match(/Elements written to ([^\s]+) \(/);
     expect(match).not.toBeNull();
     expect(readFileSync(match![1], 'utf8')).toContain('#save');

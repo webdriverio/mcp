@@ -10,9 +10,8 @@ import {
   writeSessionOutputFile,
   type OutputMode,
 } from '../utils/file-output';
+import { SNAPSHOT_MAX_CHARS } from '../utils/snapshot-text';
 
-/** larger snapshots are not returned inline; `find` narrows them down or `outputMode: 'file'` writes them to disk */
-const MAX_CHARS = 12000;
 const outputModeEnum = z.enum(['inline', 'file']);
 
 export const snapshotToolDefinition: ToolDefinition = {
@@ -24,6 +23,7 @@ export const snapshotToolDefinition: ToolDefinition = {
     full: coerceBoolean.optional().default(false).describe('Include text, not just interactive elements'),
     scope: z.string().optional().describe('Only below this ref or selector'),
     viewport: coerceBoolean.optional().default(false).describe('Only what is on screen'),
+    selectors: coerceBoolean.optional().default(false).describe('End each ref line with a selector for test code'),
     outputMode: outputModeEnum.optional().describe('Return snapshot inline (default, or WDIO_MCP_OUTPUT_MODE) or write to a temp file and return its path + summary'),
     outputDir: z.string().min(1).optional().describe('Directory for outputMode: "file" (defaults to WDIO_MCP_OUTPUT_DIR or OS temp dir; creates a private 0700 wdio-mcp-outputs-* subdirectory when pointing at a shared directory)'),
   },
@@ -34,6 +34,7 @@ type SnapshotToolArgs = {
   full?: boolean;
   scope?: string;
   viewport?: boolean;
+  selectors?: boolean;
   outputMode?: OutputMode;
   outputDir?: string;
 };
@@ -44,6 +45,7 @@ export function createSnapshotTool(defaultOutputMode?: OutputMode): ToolCallback
     full = false,
     scope,
     viewport = false,
+    selectors,
     outputMode,
     outputDir,
   }: SnapshotToolArgs): Promise<CallToolResult> => {
@@ -95,9 +97,11 @@ export function createSnapshotTool(defaultOutputMode?: OutputMode): ToolCallback
           interactive: !full,
           scope,
           viewport,
-          ...(effectiveOutputMode === 'inline' && { maxChars: MAX_CHARS }),
+          selectors,
+          ...(effectiveOutputMode === 'inline' && { maxChars: SNAPSHOT_MAX_CHARS }),
         }),
         'snapshot',
+        agent,
       );
       const text = [snapshot.text, ...(snapshot.notes ?? [])].join('\n');
       if (effectiveOutputMode === 'file') {

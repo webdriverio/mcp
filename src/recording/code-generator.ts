@@ -33,6 +33,9 @@ function getElectronDeeplinkScheme(history: SessionHistory): string | undefined 
 
 const MOCK_TOOLS = new Set(['mock', 'get_mock_calls', 'manage_mock']);
 
+// Only the leading session-start declaration; recorded script text may contain the same string.
+const assignSessionStart = (steps: string): string => steps.replace('const browser = await remote(', 'browser = await remote(');
+
 export function browserMockKey(p: Record<string, unknown>): string {
   return JSON.stringify(JSON.stringify([p.url, normalizeBrowserMethod(p.method)]));
 }
@@ -133,7 +136,7 @@ function unreplayableRef(step: RecordedStep): string {
 /** the agent's code calls the bare `$` and `$$` globals */
 const BARE_SELECTOR_GLOBAL = /(?<![.\w$])\$\$?\(/;
 
-function generateStep(step: RecordedStep, history: SessionHistory): string {
+function generateStep(step: RecordedStep, history: SessionHistory, hasDeviceReset = false): string {
   if (step.tool === '__session_transition__') {
     const newId = (step.params.newSessionId as string) ?? 'unknown';
     return `// --- new session: ${newId} started at ${step.timestamp} ---`;
@@ -294,6 +297,46 @@ function generateStep(step: RecordedStep, history: SessionHistory): string {
     case 'set_value':
       if (isSnapshotRef(p.selector)) return unreplayableRef(step);
       return `await browser.$('${escapeStr(p.selector)}').setValue('${escapeStr(p.value)}');`;
+    case 'switch_tab':
+      if (p.handle) {
+        if (history.steps.some(s => s.tool === 'attach_session')) {
+          return `await browser.switchToWindow('${escapeStr(p.handle)}');`;
+        }
+        return `// [not replayable: session-specific window handle] switch_tab: '${escapeStr(p.handle)}'`;
+      }
+      if (p.index !== undefined) {
+        return `await browser.switchToWindow((await browser.getWindowHandles())[${p.index}]);`;
+      }
+      return '// [not replayable] switch_tab: missing handle and index';
+    // BiDi sessions reject browser.switchFrame; the agent's frame code is variable-based and back-to-top needs none
+    case 'switch_frame':
+      if (!p.selector) return '// switch_frame: back to the top document';
+      if (isSnapshotRef(p.selector)) return unreplayableRef(step);
+      return `// [not replayable: no recorded code] switch_frame: '${escapeStr(p.selector)}'`;
+    case 'emulate_device': {
+      if (!p.device) return '// emulate_device: listed available devices';
+      if (p.device === 'reset') {
+        return 'await restoreDeviceEmulation?.();\nrestoreDeviceEmulation = undefined;';
+      }
+      const call = `await browser.emulate('device', '${escapeStr(p.device)}');`;
+      return hasDeviceReset ? `restoreDeviceEmulation = ${call}` : call;
+    }
+    case 'switch_context': {
+      const ctx = String(p.context);
+      if (/^\d+$/.test(ctx)) {
+        const index = Number.parseInt(ctx, 10) - 1;
+        if (index >= 0) {
+          return `await browser.switchContext((await browser.getContexts())[${index}]);`;
+        }
+      }
+      return `await browser.switchContext('${escapeStr(ctx)}');`;
+    }
+    case 'rotate_device':
+      return `await browser.setOrientation('${escapeStr(p.orientation)}');`;
+    case 'hide_keyboard':
+      return 'await browser.hideKeyboard();';
+    case 'set_geolocation':
+      return `await browser.setGeoLocation({ latitude: ${p.latitude}, longitude: ${p.longitude}${p.altitude !== undefined ? `, altitude: ${p.altitude}` : ''} });`;
     case 'scroll': {
       const scrollAmount = (p.direction as string) === 'down' ? (p.pixels as number) : -(p.pixels as number);
       return `await browser.execute(() => window.scrollBy(0, ${scrollAmount}));`;
@@ -409,9 +452,16 @@ export function generateCode(history: SessionHistory): string {
       : isLambdaTest ? (ltOptions?.tunnel === true)
         : (tbOptions?.tunnel === true);
 
-  const stepLines = history.steps.map(step => generateStep(step, history));
+  const hasDeviceReset = history.steps.some(
+    step => step.tool === 'emulate_device' && step.params.device === 'reset' && step.status !== 'error' && !step.code?.length,
+  );
+
+  const stepLines = history.steps.map(step => generateStep(step, history, hasDeviceReset));
   if (history.steps.some(step => step.code?.some(line => BARE_SELECTOR_GLOBAL.test(line)))) {
     stepLines.unshift('const $ = (...args) => browser.$(...args);', 'const $$ = (...args) => browser.$$(...args);');
+  }
+  if (hasDeviceReset) {
+    stepLines.unshift('let restoreDeviceEmulation;');
   }
   // Failed mock steps emit only an error comment, so they must not pull in the declaration either.
   if (history.steps.some(step => MOCK_TOOLS.has(step.tool) && step.params.mockType !== 'electron' && step.status !== 'error')) {
@@ -455,7 +505,7 @@ export function generateCode(history: SessionHistory): string {
   }
 
   if (isBrowserStack) {
-    const bsSteps = steps.replace(/const browser = await remote\(/g, 'browser = await remote(');
+    const bsSteps = assignSessionStart(steps);
     const statusUpdate = bsStatusUpdateLines(history.type).join('\n');
     const preamble = 'let browser;\nlet bsStatus = \'passed\';\nlet bsReason;';
     const catchBlock = '} catch (e) {\n  bsStatus = \'failed\';\n  bsReason = String(e);\n  throw e;';
@@ -501,7 +551,7 @@ export function generateCode(history: SessionHistory): string {
   }
 
   if (isSauceLabs) {
-    const slSteps = steps.replace(/const browser = await remote\(/g, 'browser = await remote(');
+    const slSteps = assignSessionStart(steps);
     const preamble = 'let browser;\nlet slStatus = \'passed\';\nlet slReason;';
     const catchBlock = '} catch (e) {\n  slStatus = \'failed\';\n  slReason = String(e);\n  throw e;';
     const slRegion = (sauceOptions?.region as string) ?? 'eu-central-1';
@@ -563,7 +613,7 @@ export function generateCode(history: SessionHistory): string {
   }
 
   if (isLambdaTest) {
-    const ltSteps = steps.replace(/const browser = await remote\(/g, 'browser = await remote(');
+    const ltSteps = assignSessionStart(steps);
     const preamble = 'let browser;\nlet ltStatus = \'passed\';';
     const catchBlock = '} catch (e) {\n  ltStatus = \'failed\';\n  throw e;';
     const isMobile = history.type !== 'browser';
@@ -624,7 +674,7 @@ export function generateCode(history: SessionHistory): string {
   }
 
   if (isTestingBot) {
-    const tbSteps = steps.replace(/const browser = await remote\(/g, 'browser = await remote(');
+    const tbSteps = assignSessionStart(steps);
     const preamble = 'let browser;\nlet tbStatus = \'passed\';';
     const catchBlock = '} catch (e) {\n  tbStatus = \'failed\';\n  throw e;';
     const statusUpdate = [
@@ -681,7 +731,7 @@ export function generateCode(history: SessionHistory): string {
   }
 
   if (isDigitalAi) {
-    const daiSteps = steps.replace(/const browser = await remote\(/g, 'browser = await remote(');
+    const daiSteps = assignSessionStart(steps);
     const preamble = 'let browser;\nlet daiStatus = \'passed\';';
     const catchBlock = '} catch (e) {\n  daiStatus = \'failed\';\n  throw e;';
     // seetest:client.setReportStatus(status, message) — marks the cloud report pass/fail.
@@ -706,5 +756,17 @@ export function generateCode(history: SessionHistory): string {
     ].join('\n');
   }
 
-  return `import { remote } from 'webdriverio';\n\ntry {\n${steps}\n} finally {\n  await browser.deleteSession();\n}`;
+  const localSteps = assignSessionStart(steps);
+  return [
+    "import { remote } from 'webdriverio';",
+    '',
+    'let browser;',
+    'try {',
+    localSteps,
+    '} finally {',
+    '  if (browser) {',
+    '    await browser.deleteSession();',
+    '  }',
+    '}',
+  ].join('\n');
 }

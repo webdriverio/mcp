@@ -6,16 +6,19 @@ import { z } from 'zod';
 import type { NetworkLogsMode, SessionMetadata } from '../session/state';
 import { getBrowser, getState } from '../session/state';
 import { closeSession, registerSession } from '../session/lifecycle';
-import { captureDriverRoots } from '../session/driver-tree';
+import { captureDriverRoots, driverTree, killPids } from '../session/driver-tree';
 import { activeSessionId, assertNameAvailable, resolveSession, runInSessionQueue, sessionLabel } from '../session/routing';
 import { withRecording } from '../recording/step-recorder';
 import { getProvider } from '../providers/registry';
+import { hasAppCapability } from '../config/appium.config';
 import { matchHeadedUserAgent, tracksDriverTree } from '../providers/local-browser.provider';
 import { coerceBoolean } from '../utils/zod-helpers';
 import { startTrace, recordInitialNavigation } from '../trace/recorder.js';
 import { cleanupSessionRuntime, getElectronService } from '../electron/runtime.js';
 import { SessionError } from '@wdio/session/agent';
 import { pageReport, agentFor, withActionTimeout, errorResult } from '../session/agent';
+
+const TRACE_V5_NOTE = ' Format, location, player change in v5.';
 
 const platformEnum = z.enum(['browser', 'electron', 'ios', 'android']);
 const attachPlatformEnum = z.enum(['browser', 'ios', 'android']);
@@ -26,20 +29,20 @@ const uriScheme = z.string().regex(/^[A-Za-z][A-Za-z0-9+.-]*$/, 'Must be a URI s
 
 export const startSessionToolDefinition: ToolDefinition = {
   name: 'start_session',
-  description: 'Starts a browser, Electron app or mobile app session (closes the active one unless onExisting: "keep"). Browsers run headless at 1280x800 by default; pass navigationUrl to open a page right away. attach: true connects to a running Chrome via CDP.',
+  description: 'Starts a browser, Electron or mobile session. Browsers run headless at 1280x800 by default; attach: true connects to a running Chrome via CDP.',
   annotations: { title: 'Start Session', destructiveHint: false },
   sessionless: true,
   inputSchema: {
-    name: z.string().min(1).optional().describe('Name for this session, unique among live sessions. Target it from other tools with session: <name>.'),
-    onExisting: z.enum(['close', 'keep']).optional().default('close').describe('close (default) replaces the active session. keep is an explicit opt-in to run this session alongside the existing ones; the new session is NOT made the default when one exists, so target it with session: <name>.'),
-    provider: z.enum(['local', 'browserstack', 'saucelabs', 'testmu', 'testingbot', 'digitalai', 'external']).optional().default('local').describe('Default local. Cloud providers read credentials from env. external: a W3C WebDriver endpoint (webdriverConfig).'),
+    name: z.string().min(1).optional().describe('Unique name for this live session; target it with session: <name>.'),
+    onExisting: z.enum(['close', 'keep']).optional().default('close').describe('close (default) replaces the active session. keep runs alongside it, not made the default; target it with session: <name>.'),
+    provider: z.enum(['local', 'browserstack', 'saucelabs', 'testmu', 'testingbot', 'digitalai', 'external']).optional().default('local').describe('Default local; cloud providers read credentials from env; external connects to a W3C WebDriver endpoint in webdriverConfig.'),
     platform: platformEnum,
     browser: browserEnum.optional().describe('Required for platform browser'),
     browserVersion: z.string().optional().describe('Cloud only'),
     electronRootDir: z.string().min(1).optional().describe('Electron: project root for Builder/Forge discovery'),
-    electronDeeplinkScheme: uriScheme.optional().describe('Electron: URI scheme (no ":") allowed for trigger_electron_deeplink'),
-    os: z.string().optional().describe('Cloud browser OS, provider-native, passed as-is: BrowserStack "OS X"/"Windows", Sauce Labs and TestMu "macOS"/"Windows", TestingBot "SEQUOIA"/"WIN11"'),
-    osVersion: z.string().optional().describe('Cloud browser OS version, provider-native: BrowserStack and TestMu "Sequoia", Sauce Labs "15", Windows "11"; omit for TestingBot'),
+    electronDeeplinkScheme: uriScheme.optional().describe('Electron: URI scheme without ":", for trigger_electron_deeplink.'),
+    os: z.string().optional().describe('Cloud browser OS, provider-native, as-is: BrowserStack "OS X"/"Windows", Sauce/TestMu "macOS"/"Windows", TestingBot "SEQUOIA"/"WIN11".'),
+    osVersion: z.string().optional().describe('Cloud OS version, provider-native: BrowserStack/TestMu "Sequoia", Sauce "15", Windows "11"; omit for TestingBot.'),
     app: z.string().optional().describe('Cloud app URL from upload_app (bs://, storage:filename=, lt://, tb://, cloud:<name>)'),
     reporting: z.object({
       project: z.string().optional(),
@@ -62,7 +65,7 @@ export const startSessionToolDefinition: ToolDefinition = {
     noReset: coerceBoolean.optional(),
     fullReset: coerceBoolean.optional(),
     newCommandTimeout: z.number().min(0).optional().default(300).describe('Appium, seconds'),
-    trace: coerceBoolean.optional().default(false).describe('Save a Playwright-compatible trace zip to .trace/ on close_session'),
+    trace: coerceBoolean.optional().default(false).describe('Playwright-compatible trace zip saved to .trace/ on close_session.' + TRACE_V5_NOTE),
     attach: coerceBoolean.optional().default(false).describe('Attach to a running Chrome (attachConfig, default localhost:9222)'),
     attachConfig: z.object({
       port: z.number().optional().default(9222),
@@ -81,14 +84,11 @@ export const startSessionToolDefinition: ToolDefinition = {
       protocol: z.string().optional(),
     }).optional().describe('Local Appium server'),
     region: z.enum(['us-west-1', 'eu-central-1', 'apac-southeast-1']).optional().default('eu-central-1').describe('Sauce Labs only'),
-    tunnel: z.union([z.literal('external'), coerceBoolean]).optional().default(false).describe('Cloud: true starts a tunnel, "external" uses a running one'),
+    tunnel: z.union([z.literal('external'), coerceBoolean]).optional().default(false).describe('Cloud: true starts a tunnel; "external" uses a running one.'),
     tunnelName: z.string().optional(),
-    browserstackLocal: z.union([z.literal('external'), coerceBoolean]).optional().describe('Deprecated: tunnel'),
-    saucelabsLocal: z.union([z.literal('external'), coerceBoolean]).optional().describe('Deprecated: tunnel'),
-    testmuLocal: z.union([z.literal('external'), coerceBoolean]).optional().describe('Deprecated: tunnel'),
     navigationUrl: z.string().optional().describe('URL to open after starting'),
-    networkLogs: networkLogsEnum.optional().describe('Local Chromium performance log capture (default from WDIO_MCP_NETWORK_LOGS or "none")'),
-    capabilities: z.record(z.string(), z.unknown()).optional().describe('Extra capabilities to merge, e.g. "wdio:electronServiceOptions"'),
+    networkLogs: networkLogsEnum.optional().describe('Local Chromium perf-log capture; default from WDIO_MCP_NETWORK_LOGS, else "none".'),
+    capabilities: z.record(z.string(), z.unknown()).optional().describe('Capabilities to merge, e.g. "wdio:electronServiceOptions".'),
   },
 };
 
@@ -118,7 +118,7 @@ export const attachSessionToolDefinition: ToolDefinition = {
       protocol: z.string().optional(),
     }).optional().describe('Appium server connection (local provider only)'),
     region: z.enum(['us-west-1', 'eu-central-1', 'apac-southeast-1']).optional().default('eu-central-1').describe('Sauce Labs region (default: eu-central-1). Only used with provider: "saucelabs".'),
-    trace: coerceBoolean.optional().default(false).describe('Enable trace recording for subsequent commands — produces a Playwright-compatible zip saved to .trace/ on close_session.'),
+    trace: coerceBoolean.optional().default(false).describe('Enable trace recording for subsequent commands — produces a Playwright-compatible zip saved to .trace/ on close_session.' + TRACE_V5_NOTE),
     capabilities: z.record(z.string(), z.unknown()).optional().describe('Capabilities used to register the correct browser or Appium command surface locally; they are not sent to the remote endpoint'),
   },
 };
@@ -160,9 +160,6 @@ type StartSessionArgs = {
   region?: 'us-west-1' | 'eu-central-1' | 'apac-southeast-1';
   tunnel?: boolean | 'external';
   tunnelName?: string;
-  browserstackLocal?: boolean | 'external';
-  saucelabsLocal?: boolean | 'external';
-  testmuLocal?: boolean | 'external';
   navigationUrl?: string;
   networkLogs?: NetworkLogsMode;
   capabilities?: Record<string, unknown>;
@@ -185,7 +182,7 @@ type AttachSessionArgs = {
 
 export const closeSessionToolDefinition: ToolDefinition = {
   name: 'close_session',
-  description: 'Closes the session, or with detach: true disconnects and leaves it running. Attached sessions and Appium sessions with noReset are detached unless detach: false.',
+  description: 'Closes the session, or with detach: true disconnects and leaves it running. Sessions from attach_session or provider "external" are detached unless detach: false; every other session, including Appium sessions with noReset, is closed.',
   annotations: { title: 'Close Session', destructiveHint: true },
   unqueued: true,
   inputSchema: {
@@ -310,10 +307,8 @@ async function startBrowserSession(args: StartSessionArgs, defaultNetworkLogs: N
   const provider = getProvider(args.provider ?? 'local', 'browser');
   const connectionConfig = provider.getConnectionConfig(args as Record<string, unknown>);
 
-  // Normalize tunnel flag — support legacy browserstackLocal/saucelabsLocal/testmuLocal params
   // MUST compute tunnelName BEFORE buildCapabilities so it is available in the capabilities
-  const effectiveTunnel = args.tunnel ?? args.browserstackLocal ?? args.saucelabsLocal ?? args.testmuLocal ?? false;
-  const tunnelEnabled = effectiveTunnel === true;
+  const tunnelEnabled = args.tunnel === true;
   const tunnelName = tunnelEnabled && !args.tunnelName ? `wdio-mcp-${Date.now()}` : args.tunnelName;
 
   const mergedCapabilities = provider.buildCapabilities({
@@ -480,13 +475,23 @@ async function startElectronSession(args: StartSessionArgs): Promise<CallToolRes
   const metadata: SessionMetadata = {
     type: 'browser', runtime: 'electron', capabilities: recordedCapabilities, isAttached: false,
     provider: 'local', trace: args.trace ?? false,
+    driverRoots: captureDriverRoots((browser.capabilities as Record<string, unknown>)['wdio:driverPID'] as number | undefined),
     ...(args.electronDeeplinkScheme ? { electronDeeplinkScheme: args.electronDeeplinkScheme } : {}),
   };
   await registerOrDispose(sessionId, () => registerSession(sessionId, browser, metadata, {
     sessionId, type: 'browser', runtime: 'electron', startedAt: new Date().toISOString(), capabilities: recordedCapabilities, steps: [],
   }, { keep: args.onExisting === 'keep', name: args.name }), [
-    () => cleanupSessionRuntime('electron', browser),
-    () => browser.deleteSession(),
+    async () => {
+      const ended = await cleanupSessionRuntime('electron', browser).catch((e) => {
+        console.error('[WARN] Failed to clean up session runtime:', e);
+        return false;
+      });
+      if (ended) {
+        killPids(driverTree(metadata.driverRoots));
+      } else {
+        await browser.deleteSession();
+      }
+    },
   ]);
   if (args.trace) startTrace(sessionId, recordedCapabilities, 'browser', { width: args.windowWidth ?? 1280, height: args.windowHeight ?? 800 });
 
@@ -503,11 +508,11 @@ async function startMobileSession(args: StartSessionArgs): Promise<CallToolResul
   // Mobile browser/emulator mode (e.g. Chrome on Android emulator) — no app required
   const isMobileBrowser = args.browser !== undefined;
 
-  if (!isMobileBrowser && !appPath && !app && noReset !== true) {
+  if (!isMobileBrowser && !appPath && !app && noReset !== true && !hasAppCapability(args.capabilities)) {
     return {
       content: [{
         type: 'text',
-        text: 'Error: Either "appPath" must be provided to install an app, or "noReset: true" must be set to connect to an already-running app.',
+        text: 'Error: Provide "appPath" or "app" (or capabilities["appium:app"]) to install an app, or set "noReset: true" to connect to an already-running app.',
       }],
     };
   }
@@ -515,10 +520,8 @@ async function startMobileSession(args: StartSessionArgs): Promise<CallToolResul
   const provider = getProvider(args.provider ?? 'local', args.platform);
   const serverConfig = provider.getConnectionConfig(args as Record<string, unknown>);
 
-  // Normalize tunnel flag — support legacy browserstackLocal/saucelabsLocal/testmuLocal params
   // MUST compute tunnelName BEFORE buildCapabilities so it is available in the capabilities
-  const effectiveTunnel = args.tunnel ?? args.browserstackLocal ?? args.saucelabsLocal ?? args.testmuLocal ?? false;
-  const tunnelEnabled = effectiveTunnel === true;
+  const tunnelEnabled = args.tunnel === true;
   const tunnelName = tunnelEnabled && !args.tunnelName ? `wdio-mcp-${Date.now()}` : args.tunnelName;
 
   const mergedCapabilities = provider.buildCapabilities({ ...args as Record<string, unknown>, tunnelName });
@@ -561,13 +564,12 @@ async function startMobileSession(args: StartSessionArgs): Promise<CallToolResul
   }
 
   const sessionKind = isMobileBrowser ? 'mobile browser' : 'app';
+  const appSource = appPath ?? app ?? args.capabilities?.['appium:app'] ?? args.capabilities?.app ?? (args.capabilities?.['appium:options'] as { app?: unknown } | undefined)?.app;
   const appInfo = isMobileBrowser
     ? `\nBrowser: ${args.browser}`
-    : appPath
-      ? `\nApp: ${appPath}`
-      : '\nApp: (connected to running app)';
-  const detachNote = shouldAutoDetach
-    ? '\n\n(Auto-detach enabled: session will be preserved on close. Use close_session({ detach: false }) to force terminate.)'
+    : `\nApp: ${appSource ?? '(connected to running app)'}`;
+  const detachNote = noReset === true
+    ? '\n\n(noReset: app data is kept. close_session ends the Appium session; close_session({ detach: true }) leaves it running.)'
     : '';
 
   const reportNote = provider.getStartNote?.(browser) ?? '';
@@ -668,8 +670,6 @@ async function attachBrowserSession(args: StartSessionArgs): Promise<CallToolRes
 
   const capabilities = {
     browserName: 'chrome',
-    unhandledPromptBehavior: 'dismiss',
-    webSocketUrl: false,
     'goog:chromeOptions': {
       debuggerAddress: `${host}:${port}`,
     },

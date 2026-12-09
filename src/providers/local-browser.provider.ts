@@ -1,5 +1,6 @@
 import type { SessionProvider, ConnectionConfig } from './types';
 import type { NetworkLogsMode } from '../session/state';
+import { ACTION_TIMEOUT_MS } from '../session/agent';
 
 const BIDI_RESPONSE_TIMEOUT_MS = 30_000;
 // Aborts hung classic commands natively and never replays a timed-out command; longer than the 30s action/BiDi timeouts.
@@ -46,7 +47,6 @@ export class LocalBrowserProvider implements SessionProvider {
       '--no-sandbox',
       '--disable-search-engine-choice-screen',
       '--disable-infobars',
-      '--disable-blink-features=AutomationControlled',
       '--log-level=3',
       '--use-fake-device-for-media-stream',
       '--use-fake-ui-for-media-stream',
@@ -56,6 +56,8 @@ export class LocalBrowserProvider implements SessionProvider {
 
     if (effectiveHeadless) {
       chromiumArgs.push('--headless=new');
+      // Headless only: a headed session should still report navigator.webdriver = true
+      chromiumArgs.push('--disable-blink-features=AutomationControlled');
       chromiumArgs.push('--disable-gpu');
       chromiumArgs.push('--disable-dev-shm-usage');
     }
@@ -108,6 +110,8 @@ export class LocalBrowserProvider implements SessionProvider {
       'ms:edgeOptions': this.mergeCapabilityOptions(capabilities['ms:edgeOptions'], userCapabilities['ms:edgeOptions']),
       'ms:loggingPrefs': this.mergeCapabilityOptions(capabilities['ms:loggingPrefs'], userCapabilities['ms:loggingPrefs']),
       'moz:firefoxOptions': this.mergeCapabilityOptions(capabilities['moz:firefoxOptions'], userCapabilities['moz:firefoxOptions']),
+      // Chromedriver holds every command on a page whose navigation never completes (a popup Chrome blocks) until this expires.
+      timeouts: this.mergeCapabilityOptions({ pageLoad: ACTION_TIMEOUT_MS }, userCapabilities.timeouts),
     };
 
     for (const [key, value] of Object.entries(mergedCapabilities)) {

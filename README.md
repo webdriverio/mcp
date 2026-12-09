@@ -235,6 +235,7 @@ npx @wdio/mcp --http --port 3000
 |--------------------|------------------------------------|---------------------------------------------------------|
 | `--http`           | —                                  | Enable HTTP transport mode                              |
 | `--port`           | `3000`                             | Port to listen on                                       |
+| `--host`           | `127.0.0.1` and `::1`              | Address to listen on. Loopback only by default; `--host 0.0.0.0` exposes the server to the network (add its host name to `--allowedHosts`) |
 | `--allowedHosts`   | `localhost,127.0.0.1,::1`          | Allowed `Host` header values (DNS rebinding protection) |
 | `--allowedOrigins` | _(none — browser clients blocked)_ | Allowed `Origin` values for CORS. Use `*` to allow all. |
 
@@ -659,7 +660,7 @@ start_session({
 })
 ```
 
-The `tunnel` parameter replaces the deprecated `browserstackLocal`, `saucelabsLocal`, and `testmuLocal` params. Set it to `true` to auto-start the tunnel (stopped automatically after the session), or `'external'` to use a tunnel already running on your machine.
+Set `tunnel` to `true` to auto-start the tunnel (stopped automatically after the session), or `'external'` to use a tunnel already running on your machine.
 
 > **Note**: With `tunnel: true` the provider downloads and manages the tunnel binary for you. For `tunnel: 'external'` you run it yourself — the `wdio://saucelabs/local-binary`, `wdio://testmu/local-binary`, and `wdio://testingbot/local-binary` resources provide download URLs and setup instructions. The TestingBot Tunnel is a single cross-platform Java JAR (requires Java 11+) rather than a per-platform binary.
 
@@ -688,7 +689,7 @@ Both tools require a `provider` parameter (`'browserstack'`, `'saucelabs'`, `'te
 
 - **Session Management**: Start and close browser sessions (Chrome, Firefox, Edge, Safari) with headless/headed modes
 - **Navigation & Interaction**: Navigate URLs, click elements, fill forms, and retrieve content
-- **Page Analysis**: Get visible elements, accessibility trees, take screenshots
+- **Page Analysis**: Accessibility snapshots with refs and selectors (`snapshot`), take screenshots
 - **Cookie Management**: Get, set, and delete cookies
 - **Scrolling**: Smooth scrolling with configurable distances
 - **Attach to running Chrome**: Connect to an existing Chrome window via `--remote-debugging-port` — ideal for testing
@@ -710,15 +711,21 @@ Both tools require a `provider` parameter (`'browserstack'`, `'saucelabs'`, `'te
 
 ## Available Tools
 
-The server lists only the tools that fit the current session: browser sessions get the page tools below, mobile sessions the gestures and device tools, Electron sessions the Electron tools. Rarely used groups (mocks, cookies, device emulation, extensions, attaching, the raw element list, cloud app uploads) are listed after the agent calls `enable_tools`, so their definitions aren't sent with every request. With several live sessions, tools are listed for the union of their platforms. Set `WDIO_MCP_TOOLS=all` to list everything up front.
+Tools are gated by default: the rarely used groups (mocks, cookies, device emulation, extensions, attaching, the raw element list, cloud app uploads) stay hidden until the agent calls `enable_tools` (`groups: ['all']` adds every group), and platform-only tools stay hidden until a session of that platform starts (gestures, contexts, `get_app_state`, `rotate_device`, `hide_keyboard` and `get_elements` for iOS/Android; `execute_electron_script`, `trigger_electron_deeplink`, `get_elements` and the deprecated `get_accessibility_tree` for Electron). `select_option` and `press_key` are browser-only: they stay listed before any session starts and are hidden only during mobile and Electron sessions. With several live sessions, tools are listed for the union of their platforms. Gating needs a client that re-fetches the tool list on `tools/list_changed`.
+Set `WDIO_MCP_TOOLS=all`, or start the server with `--all-tools`, to list every tool from the start. Use it for clients that do not re-fetch the tool list on `tools/list_changed`, such as Codex:
 
+```toml
+[mcp_servers.wdio-mcp]
+command = "npx"
+args = ["@wdio/mcp@latest", "--all-tools"]
+```
 Set `WDIO_MCP_NETWORK_LOGS` to configure the default Chromium network/performance log capture mode for `start_session`: `none` (default, off), `failures` (`Network.loadingFailed` and `Network.responseReceived` entries with HTTP status `>= 400`), or `all` (every Chromium `performance` log entry). Individual sessions can override this default via `start_session({ networkLogs: 'none' | 'failures' | 'all' })`.
 
 Set `WDIO_MCP_OUTPUT_MODE` (`inline` default, or `file`) and `WDIO_MCP_OUTPUT_DIR` to configure the default output mode and output directory for `snapshot` and `get_elements`. Individual calls can override either via `outputMode: 'inline' | 'file'` and `outputDir`.
 
 | Tool           | Description                                                                                                       |
 |----------------|-------------------------------------------------------------------------------------------------------------------|
-| `enable_tools` | Add a group of tools: `mocks`, `cookies`, `device`, `extensions`, `attach`, `elements`, `cloud-apps`                          |
+| `enable_tools` | Add a group of tools, or every group with `all`: `mocks`, `cookies`, `device`, `extensions`, `attach`, `elements`, `cloud-apps`                          |
 
 ### Session Management
 
@@ -748,9 +755,9 @@ navigate({ url: "https://example.com", session: "bob" })
 | Tool                     | Description                                                                                                                                                                                            |
 |--------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `navigate`               | Navigate to a URL. In browsers the result shows the new page's interactive elements with refs                                                                                                         |
-| `snapshot`               | The page as an accessibility tree with refs (`button "Save" [ref=e3]`), interactive elements by default (plain text is dropped, `full: true` shows it); pass refs to `perform_actions` for several steps; `find` returns only the parts containing a text (link targets included), `full: true` adds all text, `viewport: true` keeps only what is on screen. Supports `outputMode: "inline" \| "file"` and `outputDir`. Works for apps too (the screen's accessibility tree). |
-| `get_elements`           | Get visible, interactable elements with bounds. Supports `inViewportOnly` (default: false), `includeContainers` (default: false), `outputMode: "inline" \| "file"`, and `outputDir`. Mobile and Electron; listed after `enable_tools({ groups: ['elements'] })`, use `snapshot` first                                                          |
-| `get_accessibility_tree` | Get the accessibility tree with roles, names, and selectors. Electron-only; browsers use `snapshot`                                                                                                    |
+| `snapshot`               | The page as an accessibility tree with refs (`button "Save" [ref=e3]`), interactive elements by default (plain text is dropped, `full: true` shows it); pass refs to `perform_actions` for several steps; `find` returns only the parts containing a text (link targets included), `full: true` adds all text, `viewport: true` keeps only what is on screen, `selectors: true` ends each ref with a selector for test code. Supports `outputMode: "inline" \| "file"` and `outputDir`. Works for apps too (the screen's accessibility tree). |
+| `get_elements`           | Accessibility tree with refs and a ready-to-use selector on each actionable line. Supports `inViewportOnly` (default: false), `outputMode: "inline" \| "file"`, and `outputDir`; inline output is capped at 12000 characters. Mobile and Electron sessions only (on web, `snapshot` with `selectors: true`); by default, listed after `enable_tools({ groups: ['elements'] })`, use `snapshot` first                                                          |
+| `get_accessibility_tree` | Deprecated, removed in v5; use `snapshot`. Get the accessibility tree with roles, names, and selectors. Electron-only; browsers use `snapshot`                                                                                                    |
 | `get_screenshot`         | Take a screenshot of the current page or screen (base64-encoded, auto-resized to max 2000px / 1MB)                                                                                                     |
 | `get_tabs`               | List all open browser tabs with handle, title, URL, and active status. Browser-only.                                                                                                                   |
 | `scroll`                 | Scroll in a direction (up/down) by specified pixels. Browser-only.                                                                                                                                     |
@@ -768,7 +775,7 @@ navigate({ url: "https://example.com", session: "bob" })
 Both `snapshot` (including `find` queries) and `get_elements` support writing large outputs to disk instead of returning the full payload inline in context:
 
 - **Parameters & environment defaults:**
-  - `outputMode`: `"inline"` (default) returns the output directly in the tool response (`snapshot` truncates at 12,000 characters in inline mode). `"file"` skips the inline character cap, writes the full output to a session-scoped file (`.txt` for `snapshot`, `.toon` for `get_elements`), and returns a compact summary with the file path, root/element counts, line count, and byte size.
+  - `outputMode`: `"inline"` (default) returns the output directly in the tool response (truncated at 12,000 characters in inline mode). `"file"` skips the inline character cap, writes the full output to a session-scoped `.txt` file, and returns a compact summary with the file path, root/ref counts, line count, and byte size.
   - `outputDir`: Optional directory for `outputMode: "file"`.
   - `WDIO_MCP_OUTPUT_MODE`: Set to `"file"` or `"inline"` to configure the server-wide default when `outputMode` is omitted on a tool call.
   - `WDIO_MCP_OUTPUT_DIR`: Default base directory for file output when `outputDir` is omitted on a tool call.
@@ -799,7 +806,7 @@ Recommended workflow (also sent to clients as server instructions):
 - Several steps in a row (fill a form, then submit): one `perform_actions` call.
 - Refs from the latest result stay valid until the page changes.
 
-### Cookie Management (Web, after `enable_tools`)
+### Cookie Management (Web)
 
 | Tool             | Description                                                         |
 |------------------|---------------------------------------------------------------------|
@@ -846,8 +853,8 @@ Recommended workflow (also sent to clients as server instructions):
 | `wdio://session/current/code`                 | Generated runnable WebdriverIO JS for the default session |
 | `wdio://session/{id}/steps`                   | Step log for any past session by ID                      |
 | `wdio://session/{id}/code`                    | Generated JS for any past session by ID                  |
-| `wdio://session/current/elements`             | Interactable elements (viewport-only by default)         |
-| `wdio://session/current/accessibility`        | Accessibility tree                                       |
+| `wdio://session/current/elements`             | Accessibility tree with selectors (viewport-only, capped at 12000 characters) |
+| `wdio://session/current/accessibility`        | Accessibility tree (deprecated, removed in v5; use `snapshot`) |
 | `wdio://session/current/screenshot`           | Screenshot (base64)                                      |
 | `wdio://session/current/cookies`              | Browser cookies                                          |
 | `wdio://session/current/tabs`                 | Open browser tabs                                        |
@@ -884,7 +891,7 @@ Test the Demo Android app at C:\Users\demo-liveApiGbRegionNonMinifiedRelease-301
 ```
 You are a Testing expert, and want to assess the basic workflows of worldofbooks.com:
 - Open World of Books (accept all cookies)
-- Get visible elements to see navigation structure
+- Snapshot the page to see navigation structure
 - Search for a fiction book
 - Choose one and validate if there are NEW and used book options
 - Report your findings at the end
@@ -937,7 +944,7 @@ start_session({
 
 ### Mocking
 
-Mocking is available through `mock`, `get_mock_calls`, and `manage_mock` (listed after `enable_tools({ groups: ['mocks'] })`), for both Electron main-process API functions and browser network requests.
+Mocking is available through `mock`, `get_mock_calls`, and `manage_mock` (by default, listed after `enable_tools({ groups: ['mocks'] })`), for both Electron main-process API functions and browser network requests.
 
 `mockType` accepts `'electron'` or `'browser'`. Browser mocks are the default in WebDriver sessions when `mockType` is omitted. Electron sessions require an explicit selection because they can target both kinds of mocks. iOS/Android Appium sessions do not support mocking.
 
@@ -956,7 +963,7 @@ Electron `behavior` defaults to `mockReturnValue`; `mockResolvedValue` and `mock
 Browser mocks intercept network requests matching a `url` glob (for example `**/api/todos`) with an optional `method` filter. `behavior` is optional: omit it to passively record matching requests without altering them — the mock still continues every request. `respond` and `respondOnce` require `value` (the JSON response body) and accept optional `statusCode` and `headers`; `abort`/`abortOnce` fail the request, and `redirect`/`redirectOnce` send it to the URL in `value`. `get_mock_calls` returns `{ calls, callCount }` for the intercepted requests, and `manage_mock` takes `clear`, `reset`, or `restore`.
 
 ```js
-start_session({ platform: 'browser', browser: 'chrome', capabilities: { webSocketUrl: true } })
+start_session({ platform: 'browser', browser: 'chrome' })
 
 // Observe-only: record every request to /api/todos without changing responses.
 mock({ mockType: 'browser', url: '**/api/todos' })
@@ -971,7 +978,7 @@ get_mock_calls({ mockType: 'browser', url: '**/api/todos', method: 'GET' })
 manage_mock({ mockType: 'browser', url: '**/api/todos', method: 'GET', action: 'restore' })
 ```
 
-Browser mocks require a BiDi-enabled session — start it with `capabilities: { webSocketUrl: true }`. Attached sessions default to BiDi off, so browser mocks do not work there unless the attached session negotiated BiDi; in Electron sessions browser mocks additionally require BiDi. Handles belong to the active browser session and cannot be reused after it closes or is replaced. All three tools participate in tracing and generated replay.
+Browser mocks require a BiDi session. Browser sessions negotiate BiDi by default, except Safari and sessions with `wdio:enforceWebDriverClassic: true`; attached Chrome sessions negotiate BiDi too. In Electron sessions browser mocks additionally require BiDi. Handles belong to the active browser session and cannot be reused after it closes or is replaced. All three tools participate in tracing and generated replay.
 
 ### Electron applications
 
@@ -1112,7 +1119,7 @@ so keep the original tunnel process alive for as long as the session needs it.
 
 ```
 // Device emulation (requires BiDi session)
-start_session({capabilities: {webSocketUrl: true}})
+start_session({platform: 'browser', browser: 'chrome'})
 emulate_device()                         // list available presets
 emulate_device({device: 'iPhone 15'})    // activate emulation
 emulate_device({device: 'Pixel 7'})      // switch device
@@ -1122,7 +1129,7 @@ emulate_device({device: 'reset'})        // restore desktop defaults
 **Web extensions (requires BiDi session):**
 
 ```javascript
-start_session({platform: 'browser', browser: 'chrome', capabilities: {webSocketUrl: true}})
+start_session({platform: 'browser', browser: 'chrome'})
 
 open_web_extension({
     extensionData: {type: 'path', path: '/path/to/unpacked-extension'},
@@ -1130,7 +1137,7 @@ open_web_extension({
 })
 
 // Drive the extension UI with the normal page tools.
-get_elements()
+snapshot({selectors: true})
 click_element({selector: '#save'})
 
 // For remote/cloud sessions, send a packaged extension archive as base64.
@@ -1182,7 +1189,7 @@ Test my iOS app on my physical iPhone:
 ```
 Test my Android app /path/to/app.apk on the Pixel_6_API_34 emulator:
 1. Start the app with auto-grant permissions
-2. Get visible elements (use inViewportOnly: false to see all elements)
+2. Get elements to see the whole screen
 3. Swipe up to scroll
 4. Tap on the "Settings" button using text matching
 5. Verify the settings screen is displayed
@@ -1193,9 +1200,7 @@ Test my Android app /path/to/app.apk on the Pixel_6_API_34 emulator:
 ```
 Test my app and debug layout issues:
 1. Start the app session
-2. Get visible elements with includeContainers: true to see the layout hierarchy
-3. Analyze ViewGroup, FrameLayout, and ScrollView containers
-4. Use inViewportOnly: false to find off-screen elements that need scrolling
+2. Get elements to see the whole screen, including off-screen elements that need scrolling
 ```
 
 **Hybrid app testing (switching contexts):**
@@ -1220,7 +1225,7 @@ Test my hybrid app:
 - To switch between browser and mobile, close the current session first
 - Use `close_session({ detach: true })` to disconnect without terminating the session on the Appium server
 - **State preservation** can be controlled with `noReset` and `fullReset` parameters during session creation
-- Sessions created with `noReset: true` or without `appPath` will automatically detach on close
+- Sessions created with `noReset: true` keep app data but are closed by `close_session`; pass `detach: true` to leave them running
 - Sessions adopted with `attach_session` always detach on close unless `detach: false` is explicitly requested
 
 ⚠️ **Task Planning:**
@@ -1295,8 +1300,8 @@ close_session({detach: true})
 close_session({detach: false})
 ```
 
-Sessions created with `noReset: true` or without `appPath` will automatically detach on close.
-Sessions adopted with `attach_session` are externally managed and also detach by default; pass `detach: false` only when the
+Sessions created with `noReset: true` are closed like any other; pass `detach: true` to leave them running.
+Sessions adopted with `attach_session` are externally managed and detach by default; pass `detach: false` only when the
 MCP should deliberately terminate the existing remote session.
 
 This is particularly useful when:
@@ -1307,13 +1312,11 @@ This is particularly useful when:
 
 ### Smart Element Detection
 
-- **Platform-specific element classification**: Automatically identifies interactable elements vs layout containers
-    - Android: Button, EditText, CheckBox vs ViewGroup, FrameLayout, ScrollView
-    - iOS: Button, TextField, Switch vs View, StackView, CollectionView
-- **Multiple locator strategies**: Each element provides accessibility ID, resource ID, text, XPath, and
-  platform-specific selectors
+- **Actionable elements only**: Only interactable elements get a ref and selector; layout containers (e.g. Android ViewGroup, FrameLayout) are not listed as targets
+- **Best locator per element**: Each actionable line ends with its most stable selector (accessibility ID, resource ID,
+  text, XPath, or a platform-specific strategy)
 - **Viewport filtering**: Control whether to get only visible elements or all elements including off-screen
-- **Layout debugging**: Optionally include container elements to understand UI hierarchy
+- **UI hierarchy**: Output is an accessibility tree, so lists, tab bars and sections keep their structure
 
 ### Automatic Permission & Alert Handling
 
