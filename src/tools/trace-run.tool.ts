@@ -5,6 +5,7 @@ import {
   openTrace,
   traceActionDetail,
   traceActions,
+  traceBlankScreens,
   traceErrors,
   traceSummary,
   traceTranscript,
@@ -15,6 +16,7 @@ import type { ToolDefinition } from '../types/tool';
 import { errorResult } from '../session/agent';
 import { traceOpenOptions } from '../trace-query/config';
 import { keepTrace, traceById } from '../trace-query/open-traces';
+import { readPixelGrid } from '../trace-query/pixel-grid';
 import { budget, pagingSchema, traceIdSchema, traceResult } from '../trace-query/tool-helpers';
 
 const READ_ONLY = { readOnlyHint: true, idempotentHint: true } as const;
@@ -22,7 +24,7 @@ const READ_ONLY = { readOnlyHint: true, idempotentHint: true } as const;
 export const traceOpenToolDefinition: ToolDefinition = {
   name: 'trace_open',
   description: [
-    'Open a devtools trace.zip (WebdriverIO, Selenium, Nightwatch, Python, or this server\'s own) to debug a failed run. Returns its id and a summary: outcome, first error, failed tests.',
+    'Open a devtools trace.zip (WebdriverIO, Selenium, Nightwatch, Python, or this server\'s own) to debug a failed run. Returns its id and a summary: outcome, first error, failed tests, and blankScreens: runs of actions whose screenshot is one flat colour, such as an app hiding its window from screenshots.',
     'location: a zip, a run\'s output folder (pick the test with uid + specFile), or an https URL such as a span\'s devtools.artifact.url.',
     'Then: trace_errors, trace_action on a failed callId, trace_console/trace_network around it, trace_snapshot for the page.',
   ].join('\n'),
@@ -44,7 +46,8 @@ export const traceOpenTool: ToolCallback = async ({ location, uid, specFile, att
   try {
     const target = uid === undefined ? undefined : { uid, specFile, attempt, sessionId };
     const { handle, source, test } = await openTrace(location, traceOpenOptions(process.env, process.cwd()), target);
-    const summary = traceSummary(handle, { maxChars: budget(maxChars) });
+    const blankScreens = await traceBlankScreens(handle, readPixelGrid);
+    const summary = traceSummary(handle, { maxChars: budget(maxChars), blankScreens });
     return traceResult({ trace: keepTrace(handle), source, ...(test ? { test } : {}), summary });
   } catch (e) {
     return errorResult(e, 'trace_open');
