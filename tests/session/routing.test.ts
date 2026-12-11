@@ -82,6 +82,13 @@ describe('withSessionTarget', () => {
     expect(tap.content[0].text).toContain('does not apply to ui5 session');
   });
 
+  it('rejects a mobile-only tool on a browser session', async () => {
+    addSession('s1');
+    const result = await (withSessionTarget('tap_element', echo()) as unknown as Fn)({ session: 's1' }, extra);
+    expect(result.isError).toBe(true);
+    expect(result.content[0].text).toContain('tap_element');
+  });
+
   it('leaves single-session untargeted output unprefixed', async () => {
     addSession('s1');
     getState().currentSession = 's1';

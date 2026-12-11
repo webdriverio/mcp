@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GROUPS, groupOf, showAllTools, toolAppliesTo } from '../src/toolsets';
+import { GROUPS, gateTools, groupOf, toolAppliesTo } from '../src/toolsets';
 
 describe('toolAppliesTo', () => {
   it('lists general tools everywhere', () => {
@@ -59,9 +59,14 @@ describe('groupOf', () => {
   });
 });
 
-describe('showAllTools', () => {
-  it('is on with WDIO_MCP_TOOLS=all', () => {
-    expect(showAllTools({ WDIO_MCP_TOOLS: 'all' })).toBe(true);
-    expect(showAllTools({})).toBe(false);
+describe('gateTools', () => {
+  it.each([
+    [{}, false, true],
+    [{ WDIO_MCP_TOOLS: 'gated' }, false, true],
+    [{ WDIO_MCP_TOOLS: 'foo' }, false, true],
+    [{ WDIO_MCP_TOOLS: 'all' }, false, false],
+    [{}, true, false],
+  ])('env %o, allTools %s: gated %s', (env, allTools, expected) => {
+    expect(gateTools(env, allTools)).toBe(expected);
   });
 });

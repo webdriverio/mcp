@@ -149,7 +149,7 @@ export function registerSession(
       state.sessionMetadata.delete(oldSessionId);
     }
   }
-  notifySessionsChanged(metadata);
+  notifySessionsChanged();
 }
 
 const closing = new Map<string, Promise<void>>();

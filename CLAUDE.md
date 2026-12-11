@@ -8,6 +8,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 npm run bundle      # Build: clean + tsup + make executable + create .tgz
 npm run lint        # ESLint (--fix) + TypeScript type-checking (tsc --noEmit)
 npm test            # Run all unit tests (vitest run; env: happy-dom)
+npm run test:e2e    # e2e (excluded from npm test / npx vitest run): spawns the real server over stdio and HTTP; real CLI clients opt-in via WDIO_MCP_E2E_CLIENTS=claude,codex
 npm run dev         # Development server (tsx --watch) — picks up code changes automatically; rebundle only needed for npm package changes
 npm run dev:http    # Dev server with HTTP transport (for browser-based MCP clients)
 npm start           # Run built server from lib/server.js
@@ -31,7 +32,11 @@ that is not in the repo, so `tsc --noEmit` — which covers `tests/` via the roo
 
 ```
 src/
-├── server.ts          # MCP server entry — registers all tools + resources
+├── server.ts          # Entry: console redirect, parseArgs, stdio/HTTP transport
+├── create-server.ts   # createServer(): registers all tools + resources, gated listing
+├── toolsets.ts        # GROUPS, platform-only tools, gateTools()
+├── tool-visibility.ts # setupToolVisibility(): enables/hides tools, one list_changed per change
+├── electron/          # Electron runtime helpers
 ├── session/           # Session state (state.ts) + lifecycle (lifecycle.ts)
 ├── providers/         # SessionProvider implementations
 │   ├── registry.ts    # getProvider() — routes to local or cloud provider
@@ -53,16 +58,18 @@ src/
 ├── config/            # appium.config.ts — iOS/Android capability builders
 ├── utils/             # auth.ts, parse-args.ts, http-helpers.ts, zod-helpers.ts (coerceBoolean),
 │                       #   docs-index.ts + docs-client.ts (docs corpus)
+│                       #   client-info.ts (logs the connecting MCP client to stderr at the handshake)
 └── types/             # ToolDefinition, ResourceDefinition, RecordedStep interfaces
 ```
 
 ### Session State
 
 Multiple live sessions: `state.ts` holds the session maps plus the default (`currentSession`); read `SessionMetadata` there.
-`registerTool` (in `server.ts`) wraps every tool in `withSessionTarget` from `src/session/routing.ts` (adds the optional `session` arg) unless
+`registerTool` (in `src/create-server.ts`) wraps every tool in `withSessionTarget` from `src/session/routing.ts` (adds the optional `session` arg) unless
 the definition is `sessionless`; `withSessionTarget` resolves the target via `resolveSession()`, queues calls per session and prefixes results with `[session: name (id8)]` only when a target is passed or more than one session is live.
 `src/session/context.ts` — AsyncLocalStorage; `activeSessionId()` is what `getBrowser()` reads. Tools use `getBrowser()`/`activeSessionId()`; only the session start/attach tools read `currentSession` directly.
 `registerSession()` takes `{ keep, name }`: `keep` leaves the existing default in place.
+Tool listing is gated by default (`gateTools` in `src/toolsets.ts`, `setupToolVisibility` in `src/tool-visibility.ts`); `--all-tools` or `WDIO_MCP_TOOLS=all` lists everything.
 
 Session lifecycle managed via `src/session/lifecycle.ts`:
 - `registerSession()` — registers browser + metadata + history, handles transition sentinel; calls `provider.onSessionClose()` on orphaned sessions
@@ -71,7 +78,7 @@ Session lifecycle managed via `src/session/lifecycle.ts`:
 
 ### Tool Pattern
 
-All tools follow this structure — defined under `src/tools/` and registered in `server.ts` with
+All tools follow this structure — defined under `src/tools/` and registered in `src/create-server.ts` with
 `registerTool(myToolDefinition, myTool)`; wrap the callback in `instrument('my_tool', myTool)`
 (`withTrace` + `withRecording`) to record steps and trace:
 
@@ -96,13 +103,13 @@ export const myTool: ToolCallback = async ({ param }: { param: string }) => {
   }
 };
 
-// 3. Register in server.ts via the registerTool helper
+// 3. Register in create-server.ts via the registerTool helper
 registerTool(myToolDefinition, myTool);
 ```
 
 ### Recording
 
-Selected tools are wrapped with `instrument()` (`withTrace` + `withRecording`) in `server.ts`; `start_session` uses `withRecording` directly. Steps accumulate in `state.sessionHistory` (keyed by sessionId).
+Selected tools are wrapped with `instrument()` (`withTrace` + `withRecording`) in `src/create-server.ts`; `start_session` uses `withRecording` directly. Steps accumulate in `state.sessionHistory` (keyed by sessionId).
 
 MCP resources expose live session data. Fixed URIs appear in ListResources; template URIs (`{param}` path segments) are not listed and must be read by constructing the URI:
 
