@@ -45,7 +45,7 @@ export const startSessionToolDefinition: ToolDefinition = {
     browserVersion: z.string().optional().describe('Cloud only'),
     electronRootDir: z.string().min(1).optional().describe('Electron: project root for Builder/Forge discovery'),
     electronDeeplinkScheme: uriScheme.optional().describe('Electron: URI scheme without ":", for trigger_electron_deeplink.'),
-    os: z.string().optional().describe('Cloud OS, provider-native: BrowserStack "OS X"/"Windows", Sauce/TestMu "macOS"/"Windows", TestingBot "SEQUOIA"/"WIN11".'),
+    os: z.string().optional().describe('Cloud OS, provider-native, as-is: BrowserStack "OS X"/"Windows", Sauce/TestMu "macOS"/"Windows", TestingBot "SEQUOIA"/"WIN11".'),
     osVersion: z.string().optional().describe('Cloud OS version: BrowserStack/TestMu "Sequoia", Sauce "15", Windows "11"; omit for TestingBot.'),
     app: z.string().optional().describe('Cloud app URL from upload_app (bs://, storage:filename=, lt://, tb://, cloud:<name>)'),
     reporting: z.object({
