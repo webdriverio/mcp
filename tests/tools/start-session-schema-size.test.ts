@@ -4,7 +4,8 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { startSessionToolDefinition } from '../../src/tools/session.tool';
 
-const START_SESSION_SERIALIZED_MAX_CHARS = 4800;
+// Raised for UI5/wdi5 start options (#154); guards against description drift, not feature fields.
+const START_SESSION_SERIALIZED_MAX_CHARS = 5300;
 
 describe('start_session tools/list payload', () => {
   it('keeps description and inputSchema within the serialized size bound', async () => {
