@@ -330,6 +330,15 @@ describe('getUi5Controls', () => {
     expect(withContainers.map(c => c.tagName)).toEqual(['com.my.PayToggle']);
   });
 
+  it('never reads the value of a password input', async () => {
+    const password = { ...makeControl(makeNode('', VISIBLE_RECT), 'pwd1', 'sap.m.Input', 'hunter2'), getType: () => 'Password' };
+    installUi5([password], defaultFind());
+
+    const [entry] = await getUi5Controls(mockBrowser);
+    expect(entry.tagName).toBe('sap.m.Input');
+    expect(entry.value).toBe('');
+  });
+
   it('rejects when the UI5 registry is unavailable', async () => {
     installUi5([]);
     delete (window as unknown as Record<string, unknown>).sap;

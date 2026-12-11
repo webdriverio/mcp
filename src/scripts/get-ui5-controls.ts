@@ -112,6 +112,8 @@ const ui5ControlsScript = (includeBounds: boolean, includeContainers: boolean, i
   // sap.m.CheckBox/RadioButton expose getSelected, sap.m.Switch getState — without these a
   // checked and an unchecked box are byte-identical rows.
   const readControlValue = (el: Ui5ElementLike): string => {
+    // Password values would reach the model and saved transcripts through listings.
+    if (readGetter(el, 'getType') === 'Password') return '';
     for (const getter of ['getValue', 'getSelected', 'getState']) {
       const value = readGetter(el, getter);
       if (value !== undefined && value !== null && value !== '') return String(value);
