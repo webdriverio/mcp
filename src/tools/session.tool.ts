@@ -733,7 +733,7 @@ async function attachBrowserSession(args: StartSessionArgs): Promise<CallToolRes
   };
 }
 
-async function startUi5Session(args: StartSessionArgs): Promise<CallToolResult> {
+async function startUi5Session(args: StartSessionArgs, defaultNetworkLogs: NetworkLogsMode = 'none'): Promise<CallToolResult> {
   if ((args.provider ?? 'local') !== 'local') {
     return { isError: true, content: [{ type: 'text', text: 'Error starting session: UI5 sessions require provider "local".' }] };
   }
@@ -751,6 +751,7 @@ async function startUi5Session(args: StartSessionArgs): Promise<CallToolResult> 
 
   const { baseUrl, wdi5, capabilities: userCapabilities = {} } = args;
   const { headless = true, windowWidth = 1920, windowHeight = 1080 } = args;
+  const networkLogs: NetworkLogsMode = args.networkLogs ?? defaultNetworkLogs;
 
   const provider = getProvider('local', 'browser');
   const connectionConfig = provider.getConnectionConfig(args as Record<string, unknown>);
@@ -761,6 +762,7 @@ async function startUi5Session(args: StartSessionArgs): Promise<CallToolResult> 
     windowWidth,
     windowHeight,
     capabilities: userCapabilities,
+    networkLogs,
   });
 
   const wdioBrowser = await remote({ ...connectionConfig, capabilities: mergedCapabilities });
@@ -771,7 +773,9 @@ async function startUi5Session(args: StartSessionArgs): Promise<CallToolResult> 
     capabilities: mergedCapabilities,
     isAttached: false,
     provider: 'local',
+    driverRoots: tracksDriverTree(browser) ? captureDriverRoots((wdioBrowser.capabilities as Record<string, unknown>)['wdio:driverPID'] as number | undefined) : undefined,
     trace: args.trace ?? false,
+    networkLogs,
   };
   const config: Wdi5Config = { baseUrl, wdi5: { ...(wdi5 ?? {}) } };
 
@@ -849,7 +853,7 @@ export function createStartSessionTool(defaultNetworkLogs: NetworkLogsMode = 'no
 
       assertNameAvailable(args.name, replacedSessionId(args));
 
-      if (args.platform === 'ui5') return await startUi5Session(args);
+      if (args.platform === 'ui5') return await startUi5Session(args, defaultNetworkLogs);
       if (args.platform === 'electron') return await startElectronSession(args);
       if (args.platform === 'browser') {
         if (args.attach) {

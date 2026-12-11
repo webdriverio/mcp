@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   authenticateUi5: vi.fn(),
   injectUi5: vi.fn(),
   enableWorkZone: vi.fn(),
+  captureDriverRoots: vi.fn(),
 }));
 
 vi.mock('webdriverio', () => ({ remote: mocks.remote }));
@@ -24,7 +25,13 @@ vi.mock('../../src/session/lifecycle', () => ({
   closeSession: mocks.closeSession,
 }));
 
-import { startSessionTool } from '../../src/tools/session.tool';
+vi.mock('../../src/session/driver-tree', () => ({
+  captureDriverRoots: mocks.captureDriverRoots,
+  driverTree: vi.fn(),
+  killPids: vi.fn(),
+}));
+
+import { createStartSessionTool, startSessionTool } from '../../src/tools/session.tool';
 
 type ToolFn = (args: Record<string, unknown>) => Promise<{ content: { text: string }[]; isError?: boolean }>;
 const callStart = startSessionTool as unknown as ToolFn;
@@ -147,5 +154,37 @@ describe('start_session UI5', () => {
     expect(result.isError).toBe(true);
     expect(mocks.registerSession).not.toHaveBeenCalled();
     expect(mocks.closeSession).not.toHaveBeenCalled();
+  });
+
+  it('saves driver roots and the configured network log mode on the session', async () => {
+    const roots = [{ pid: 4242, started: 'start' }];
+    mockBrowser.capabilities = { 'wdio:driverPID': 4242 };
+    mocks.captureDriverRoots.mockReturnValue(roots);
+    mocks.initUi5.mockResolvedValue(undefined);
+    mocks.injectUi5.mockResolvedValue(undefined);
+
+    const result = await (createStartSessionTool('failures') as unknown as ToolFn)({ ...BASE_ARGS });
+
+    expect(result.isError).toBeUndefined();
+    expect(mocks.captureDriverRoots).toHaveBeenCalledWith(4242);
+    expect(mocks.registerSession).toHaveBeenCalledWith(
+      'ui5-session',
+      mockBrowser,
+      expect.objectContaining({ runtime: 'ui5', driverRoots: roots, networkLogs: 'failures' }),
+      expect.anything(),
+      expect.anything(),
+    );
+  });
+
+  it('lets an explicit networkLogs argument override the configured default', async () => {
+    await (createStartSessionTool('failures') as unknown as ToolFn)({ ...BASE_ARGS, networkLogs: 'all' });
+
+    expect(mocks.registerSession).toHaveBeenCalledWith(
+      'ui5-session',
+      mockBrowser,
+      expect.objectContaining({ networkLogs: 'all' }),
+      expect.anything(),
+      expect.anything(),
+    );
   });
 });
