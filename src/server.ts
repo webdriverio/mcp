@@ -9,6 +9,7 @@ import { installCrashHandlers } from './utils/crash-handlers';
 import { clientLine, initializeClientInfo } from './utils/client-info';
 import { closeAllSessions, killAllDriverTrees } from './session/lifecycle';
 import { parseNetworkLogsMode } from './tools/session.tool';
+import { cleanupAllOutputFiles, parseOutputMode, pruneStaleOutputFiles } from './utils/file-output';
 import { createServer } from './create-server';
 import { gateTools } from './toolsets';
 
@@ -18,10 +19,13 @@ console.warn = (...args) => console.error('[WARN]', ...args);
 console.debug = (...args) => console.error('[DEBUG]', ...args);
 
 const defaultNetworkLogs = parseNetworkLogsMode(process.env.WDIO_MCP_NETWORK_LOGS);
+const defaultOutputMode = parseOutputMode(process.env.WDIO_MCP_OUTPUT_MODE);
 
 async function main() {
   installCrashHandlers(process, console.error);
+  pruneStaleOutputFiles();
   process.on('exit', killAllDriverTrees);
+  process.on('exit', cleanupAllOutputFiles);
   let args: ParsedArgs;
   try {
     args = parseArgs(process.argv.slice(2));
@@ -89,7 +93,7 @@ async function main() {
           const clientInfo = initializeClientInfo(body);
           if (clientInfo) console.info(clientLine(clientInfo));
           const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
-          const server = createServer(defaultNetworkLogs, { gated });
+          const server = createServer(defaultNetworkLogs, { gated, defaultOutputMode });
           res.on('close', () => void server.close());
           await server.connect(transport);
           await transport.handleRequest(req, res, body);
@@ -116,7 +120,7 @@ async function main() {
 
   } else {
     const transport = new StdioServerTransport();
-    const server = createServer(defaultNetworkLogs, { gated });
+    const server = createServer(defaultNetworkLogs, { gated, defaultOutputMode });
     server.server.oninitialized = () => console.info(clientLine(server.server.getClientVersion()));
     await server.connect(transport);
     console.error('WebdriverIO MCP Server running on stdio');
