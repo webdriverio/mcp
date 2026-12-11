@@ -57,11 +57,11 @@ async function open(client: Client, location: string) {
   return data<{ trace: string; summary: { outcome: string } }>(await call(client, 'trace_open', { location }));
 }
 
-/** A zip this server writes with `start_session({ trace: true })`: one navigation, a full-size frame, and one failed click. */
-async function writeRecordedZip(): Promise<string> {
+/** A zip this server writes with `start_session({ trace: true })`: one navigation, a full-size frame (flat blue unless given), and one failed click. */
+async function writeRecordedZip(frameImage?: Buffer): Promise<string> {
   const session = createTraceSession('a1b2c3d4e5f6', 'chrome', { width: 1280, height: 720 }, 'recorded');
   const frame = 'page@a1b2c3d4-55.jpeg';
-  const jpeg = await sharp({ create: { width: 1280, height: 720, channels: 3, background: '#3366cc' } }).jpeg().toBuffer();
+  const jpeg = frameImage ?? await sharp({ create: { width: 1280, height: 720, channels: 3, background: '#3366cc' } }).jpeg().toBuffer();
   session.screenshots.push({ resourceName: frame, data: jpeg, width: 1280, height: 720 });
   session.events.push(
     { type: 'screencast-frame', pageId: session.pageId, sha1: frame, width: 1280, height: 720, timestamp: 55 },
@@ -128,9 +128,33 @@ describe('trace tools', () => {
     expect(data<{ items: string[] }>(await call(client, 'trace_transcript', { trace })).items.length).toBeGreaterThan(0);
   });
 
+  it('lists in the summary the runs of actions whose screenshot is one flat colour, and none on a page with content', async () => {
+    const { client } = connected;
+    const recorded = data<{ summary: { blankScreens?: unknown } }>(
+      await call(client, 'trace_open', { location: await writeRecordedZip() }),
+    );
+    // The navigation ran before the only frame, so the failed click is the one action with a screenshot; JPEG shifts #3366cc a level.
+    expect(recorded.summary.blankScreens).toEqual({
+      checked: 1,
+      blank: 1,
+      runs: [{ from: 'call@2', to: 'call@2', actions: 1, color: expect.stringMatching(/^#3[2-4]6[5-7]c[b-d]$/) }],
+    });
+    const heading = await sharp({ create: { width: 400, height: 40, channels: 3, background: '#222222' } }).png().toBuffer();
+    const page = await sharp({ create: { width: 1280, height: 720, channels: 3, background: '#ffffff' } })
+      .composite([{ input: heading, left: 40, top: 120 }])
+      .jpeg()
+      .toBuffer();
+    const withContent = data<{ summary: { blankScreens?: unknown } }>(
+      await call(client, 'trace_open', { location: await writeRecordedZip(page) }),
+    );
+    expect(withContent.summary).not.toHaveProperty('blankScreens');
+  });
+
   it('keeps every result within maxChars', async () => {
     const { client } = connected;
     const { trace } = await open(client, NIGHTWATCH_ZIP);
+    const opened = await call(client, 'trace_open', { location: NIGHTWATCH_ZIP, maxChars: 1000 });
+    expect(JSON.stringify(data<{ summary: unknown }>(opened).summary).length, 'trace_open summary').toBeLessThanOrEqual(1000);
     for (const name of ['trace_errors', 'trace_actions', 'trace_console', 'trace_transcript']) {
       const result = await call(client, name, { trace, maxChars: 1000, ...(name === 'trace_console' ? { levels: [] } : {}) });
       expect(JSON.stringify(data(result)).length, name).toBeLessThanOrEqual(1000);
