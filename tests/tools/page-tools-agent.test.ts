@@ -354,7 +354,85 @@ describe('fromEnv secrets', () => {
       .mockResolvedValueOnce({ text: '', code: `await browser.$('${SECRET}').click();` });
     await call(setValueTool, { selector: 'e1', fromEnv: ENV });
     await call(clickTool, { selector: 'e2' });
-    expect(recordCode).toHaveBeenLastCalledWith(`await browser.$('process.env.${ENV}').click();`);
+    expect(recordCode).toHaveBeenLastCalledWith(`await browser.$(process.env.${ENV}).click();`);
+  });
+
+  it('records set_value with the value-named literal left as written', async () => {
+    process.env[ENV] = 'Value';
+    run.mockResolvedValue({ text: '', code: "await browser.$('#a').setValue('Value');" });
+    await call(setValueTool, { selector: 'e1', fromEnv: ENV });
+    expect(recordCode).toHaveBeenLastCalledWith(`await browser.$('#a').setValue(process.env.${ENV});`);
+  });
+
+  it('records a selector that contains the secret as a concatenation', async () => {
+    run.mockResolvedValueOnce({ text: '' }).mockResolvedValueOnce({ text: '', code: `await browser.$('#a${SECRET}').click();` });
+    await call(setValueTool, { selector: 'e1', fromEnv: ENV });
+    await call(clickTool, { selector: 'e2' });
+    expect(recordCode).toHaveBeenLastCalledWith(`await browser.$(('#a' + process.env.${ENV})).click();`);
+  });
+
+  it('records double-quoted literals holding the secret, with its escaped quote', async () => {
+    process.env[ENV] = 'pa\'ss"w0rd';
+    run.mockResolvedValueOnce({ text: '' }).mockResolvedValueOnce({ text: '', code: 'await browser.$("pa\'ss\\"w0rd").click();\nawait browser.$("#a-pa\'ss\\"w0rd").click();' });
+    await call(setValueTool, { selector: 'e1', fromEnv: ENV });
+    await call(clickTool, { selector: 'e2' });
+    expect(recordCode).toHaveBeenLastCalledWith(`await browser.$(process.env.${ENV}).click();\nawait browser.$(("#a-" + process.env.${ENV})).click();`);
+  });
+
+  it('records a single-quoted literal holding the secret with its escaped quote', async () => {
+    process.env[ENV] = 'pa\'ss"w0rd';
+    run.mockResolvedValueOnce({ text: '' }).mockResolvedValueOnce({ text: '', code: "await browser.$('#a\\'pa\\'ss\"w0rd').click();" });
+    await call(setValueTool, { selector: 'e1', fromEnv: ENV });
+    await call(clickTool, { selector: 'e2' });
+    expect(recordCode).toHaveBeenLastCalledWith(`await browser.$(('#a\\'' + process.env.${ENV})).click();`);
+  });
+
+  it('records no code when the secret sits in a template with ${}', async () => {
+    run.mockResolvedValueOnce({ text: '' }).mockResolvedValueOnce({ text: '', code: 'await browser.$(`${x}-' + SECRET + '`).click();' });
+    await call(setValueTool, { selector: 'e1', fromEnv: ENV });
+    await call(clickTool, { selector: 'e2' });
+    expect(recordCode).toHaveBeenLastCalledWith(undefined);
+  });
+
+  it('records no code when a bare number is the secret', async () => {
+    process.env[ENV] = '123456';
+    run.mockResolvedValueOnce({ text: '' }).mockResolvedValueOnce({ text: '', code: "await browser.$('#a').setValue(123456);" });
+    await call(setValueTool, { selector: 'e1', fromEnv: ENV });
+    await call(clickTool, { selector: 'e2' });
+    expect(recordCode).toHaveBeenLastCalledWith(undefined);
+  });
+
+  it('records no code when a literal holds the secret URL-encoded', async () => {
+    process.env[ENV] = 'pa ss w0rd';
+    run.mockResolvedValueOnce({ text: '' }).mockResolvedValueOnce({ text: '', code: "await browser.url('https://example.test/?pw=pa%20ss%20w0rd');" });
+    await call(setValueTool, { selector: 'e1', fromEnv: ENV });
+    await call(clickTool, { selector: 'e2' });
+    expect(recordCode).toHaveBeenLastCalledWith(undefined);
+  });
+
+  it('does not count the inserted process.env reference as a leak for a secret named proc', async () => {
+    process.env[ENV] = 'proc';
+    run.mockResolvedValue({ text: '', code: "await browser.$('#a').setValue('proc');" });
+    await call(setValueTool, { selector: 'e1', fromEnv: ENV });
+    expect(recordCode).toHaveBeenLastCalledWith(`await browser.$('#a').setValue(process.env.${ENV});`);
+  });
+
+  it('records no code when a value sits next to a word inside a ${} template or splits an escape', async () => {
+    process.env[ENV] = 'password';
+    run.mockResolvedValueOnce({ text: '', code: "await browser.$('#a').setValue('password');" });
+    await call(setValueTool, { selector: 'e1', fromEnv: ENV });
+    run.mockResolvedValueOnce({ text: 'Clicked.', code: 'await browser.$(`${x}apassword`).click();' });
+    await call(clickTool, { selector: 'e2' });
+    expect(recordCode).toHaveBeenLastCalledWith(undefined);
+    run.mockResolvedValueOnce({ text: 'Clicked.', code: "await browser.$('\\password').click();" });
+    await call(clickTool, { selector: 'e2' });
+    expect(recordCode).toHaveBeenLastCalledWith(undefined);
+    process.env[ENV] = 'abc\\';
+    run.mockResolvedValueOnce({ text: '', code: "await browser.$('#a').setValue('abc\\\\');" });
+    await call(setValueTool, { selector: 'e1', fromEnv: ENV });
+    run.mockResolvedValueOnce({ text: 'Clicked.', code: "await browser.$('abc\\'def').click();" });
+    await call(clickTool, { selector: 'e2' });
+    expect(recordCode).toHaveBeenLastCalledWith(undefined);
   });
 
   it('keeps a value hidden after its name is given a new value', async () => {

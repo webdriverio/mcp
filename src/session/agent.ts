@@ -104,34 +104,84 @@ const envReference = (name: string) => `process.env.${name}`;
 
 const VALUE_LITERAL_ARG = /(\.(?:setValue|addValue)\()'(?:[^'\\]|\\.)*'\)/g;
 
+const STRING_LITERAL = /'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"|`(?:[^`\\]|\\.)*`/g;
+
 // Shorter values match inside ordinary text ("e1", "1"), so the structured text alone is trusted for them.
 const REDACT_MIN_CHARS = 4;
 export const redactable = (secret: Secret) => secret.value.length >= REDACT_MIN_CHARS;
 
 const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
+const escapeForQuote = (value: string, quote: string) => value.replace(/\\/g, '\\\\').split(quote).join(`\\${quote}`);
+
+function referencesFor(secrets: Secret[], formsOf: (value: string) => string[]): Map<string, string> {
+  const references = new Map<string, string>();
+  for (const secret of secrets.filter(redactable)) {
+    for (const form of formsOf(secret.value)) references.set(form, envReference(secret.name));
+  }
+  return references;
+}
+
+const withCaseVariants = (forms: string[]) => forms.flatMap((f) => [f, f.replace(/%[0-9A-F]{2}/g, (m) => m.toLowerCase())]);
+
 // Error text can hold the value JSON-escaped ("did not take ..."), and page URLs hold it URL-encoded or form-encoded ("+" for a space).
 // Every form is matched in one pass, longest first: a secret inside a longer one cannot leave part of it behind, and a reference
 // inserted here is never matched again.
+const textForms = (value: string) => withCaseVariants([value, JSON.stringify(value).slice(1, -1), encodeURI(value), encodeURIComponent(value), new URLSearchParams([['', value]]).toString().slice(1)]);
+
+// Inside a literal only the raw value and its quote-escaped form are rewritten: the replacement keeps the meaning only for those.
+const literalForms = (quote: string) => (value: string) => [value, escapeForQuote(value, quote)];
+
+const referencePattern = (references: Map<string, string>) => [...references.keys()].sort((a, b) => b.length - a.length).map(escapeRegExp).join('|');
+
 function redactText(text: string, secrets: Secret[]): string {
-  const references = new Map<string, string>();
-  for (const secret of secrets.filter(redactable)) {
-    const forms = [secret.value, JSON.stringify(secret.value).slice(1, -1), encodeURI(secret.value), encodeURIComponent(secret.value), new URLSearchParams([['', secret.value]]).toString().slice(1)];
-    for (const form of forms.flatMap((f) => [f, f.replace(/%[0-9A-F]{2}/g, (m) => m.toLowerCase())])) {
-      references.set(form, envReference(secret.name));
-    }
-  }
+  const references = referencesFor(secrets, textForms);
   if (!references.size) return text;
-  const forms = [...references.keys()].sort((a, b) => b.length - a.length).map(escapeRegExp);
-  return text.replace(new RegExp(forms.join('|'), 'g'), (form) => references.get(form) ?? form);
+  return text.replace(new RegExp(referencePattern(references), 'g'), (form) => references.get(form) ?? form);
 }
 
-// Fill and its range and number variants record the typed value as a literal, and the value the input took can differ
-// from it, so every literal setValue or addValue argument is replaced. Redaction runs first so the reference is not redacted again.
+// A literal is split at its secret forms: whole-body matches become the reference, otherwise the literal is concatenated around it.
+function redactLiteral(literal: string, secrets: Secret[], hold: (reference: string) => string): string {
+  const quote = literal[0];
+  const body = literal.slice(1, -1);
+  const references = referencesFor(secrets, literalForms(quote));
+  if (!references.size) return literal;
+  const parts = body.split(new RegExp(`(${referencePattern(references)})`));
+  // a cut after an odd run of backslashes splits an escape; left as is, the leak check drops the step's code
+  if (parts.length === 1 || parts.slice(0, -1).some((_, i) => /(?:^|[^\\])(?:\\\\)*\\$/.test(parts.slice(0, i + 1).join('')))) return literal;
+  const reference = (form: string) => hold(references.get(form) ?? form);
+  if (parts.length === 3 && !parts[0] && !parts[2]) return reference(parts[1]);
+  return `(${parts.map((part, i) => (i % 2 ? reference(part) : part && `${quote}${part}${quote}`)).filter(Boolean).join(' + ')})`;
+}
+
+// ${} templates mix code and text: they are left as written, and any value form inside drops the step's code.
+const isExpressionTemplate = (literal: string) => literal[0] === '`' && literal.includes('${');
+
+// References are held as numbered markers while the code is checked, so inserted process.env.NAME text is never read as a value.
+// Only string literals are rewritten; a value left anywhere else would reach the recording, so the step records no code and the
+// code generator falls back to its output from the already-redacted params. Outside literals a value must be a whole token,
+// so a method name like setValue is not a leak for a secret "Value".
 function redactCode(code: string | undefined, secret: Secret | undefined, secrets: Secret[]): string | undefined {
   if (!code) return code;
-  const redacted = redactText(code, secrets);
-  return secret ? redacted.replace(VALUE_LITERAL_ARG, (_, call: string) => `${call}${envReference(secret.name)})`) : redacted;
+  if (code.includes('\x7f')) return undefined;
+  const references: string[] = [];
+  const hold = (reference: string) => `\x7f${references.push(reference) - 1}\x7f`;
+  const typed = secret ? code.replace(VALUE_LITERAL_ARG, (_, call: string) => `${call}${hold(envReference(secret.name))})`) : code;
+  const forms = referencesFor(secrets, textForms);
+  let leaked = false;
+  const rewritten = typed.replace(STRING_LITERAL, (literal) => {
+    if (isExpressionTemplate(literal)) {
+      leaked = leaked || [...forms.keys()].some((form) => literal.includes(form));
+      return literal;
+    }
+    const redacted = redactLiteral(literal, secrets, hold);
+    leaked = leaked || [...forms.keys()].some((form) => redacted.includes(form));
+    return redacted;
+  });
+  const outside = typed.replace(STRING_LITERAL, ' ');
+  const bare = new RegExp(`(?<![\\w$])(?:${referencePattern(forms)})(?![\\w$])`);
+  if (leaked || (forms.size && bare.test(outside))) return undefined;
+  return rewritten.replace(/\x7f(\d+)\x7f/g, (_, i: string) => references[Number(i)]);
 }
 
 function redactResult(result: CallToolResult, secrets: Secret[]): CallToolResult {
