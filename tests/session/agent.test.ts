@@ -341,6 +341,31 @@ describe('app tools', () => {
     expect(run).toHaveBeenCalledWith('find', { text: 'Login' });
   });
 
+  it('snapshot find with no match is a normal result that says so', async () => {
+    startSession('browser');
+    run.mockRejectedValue(new SessionError('NO_MATCH', 'No match for "Logout".', { hint: 'Try a shorter text or --regex; elements that only appear after a click (menus, popovers) are not on the page yet.' }));
+    const result = await call(snapshotTool, { find: 'Logout' });
+    expect(result.isError).toBeUndefined();
+    expect(result.content[0].text).toBe('No match for "Logout".\nTry a shorter text; elements that only appear after a click (menus, popovers) are not on the page yet.');
+  });
+
+  it('snapshot find keeps other session errors as errors', async () => {
+    startSession('browser');
+    run.mockRejectedValue(new SessionError('ELEMENT_NOT_FOUND', 'No element e9.'));
+    const result = await call(snapshotTool, { find: 'Logout' });
+    expect(result.isError).toBe(true);
+    expect(result.content[0].text).toContain('No element e9.');
+  });
+
+  it('snapshot passes urls to agent.snapshot for whole-page and scoped snapshots', async () => {
+    startSession('browser');
+    snapshot.mockResolvedValue({ text: '- link "Docs" [ref=e1]', tooBig: false });
+    await call(snapshotTool, { urls: true });
+    expect(snapshot).toHaveBeenLastCalledWith(expect.objectContaining({ urls: true, scope: undefined }));
+    await call(snapshotTool, { urls: true, scope: 'e3' });
+    expect(snapshot).toHaveBeenLastCalledWith(expect.objectContaining({ urls: true, scope: 'e3' }));
+  });
+
   it('snapshot rejects find together with viewport', async () => {
     startSession('browser');
     const result = await call(snapshotTool, { find: 'Login', viewport: true });
