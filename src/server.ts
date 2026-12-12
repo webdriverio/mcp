@@ -56,6 +56,7 @@ async function main() {
         if (!wildcard) res.setHeader('Vary', 'Origin');
         res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
         res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Accept, Authorization, mcp-session-id, mcp-protocol-version, mcp-method, mcp-name');
+        res.setHeader('Access-Control-Expose-Headers', 'mcp-session-id');
       }
 
       if (req.method === 'OPTIONS') {
