@@ -11,7 +11,7 @@ import { activeSessionId, assertNameAvailable, resolveSession, runInSessionQueue
 import { withRecording } from '../recording/step-recorder';
 import { getProvider } from '../providers/registry';
 import { hasAppCapability } from '../config/appium.config';
-import { matchHeadedUserAgent, tracksDriverTree } from '../providers/local-browser.provider';
+import { assertDisplayAvailable, matchHeadedUserAgent, tracksDriverTree } from '../providers/local-browser.provider';
 import { coerceBoolean } from '../utils/zod-helpers';
 import { startTrace, recordInitialNavigation } from '../trace/recorder.js';
 import { cleanupSessionRuntime, getElectronService } from '../electron/runtime.js';
@@ -49,7 +49,7 @@ export const startSessionToolDefinition: ToolDefinition = {
       build: z.string().optional(),
       session: z.string().optional(),
     }).optional().describe('Cloud reporting labels'),
-    headless: coerceBoolean.optional().default(true),
+    headless: coerceBoolean.optional().default(true).describe('false: visible window; needs display'),
     windowWidth: z.number().min(400).max(3840).optional().default(1280),
     windowHeight: z.number().min(400).max(2160).optional().default(800),
     deviceName: z.string().optional().describe('Mobile: device, emulator or simulator name (required)'),
@@ -303,8 +303,10 @@ async function startBrowserSession(args: StartSessionArgs, defaultNetworkLogs: N
 
   const headlessSupported = browser !== 'safari';
   const effectiveHeadless = headless && headlessSupported;
+  const providerName = args.provider ?? 'local';
+  if (providerName === 'local') assertDisplayAvailable(effectiveHeadless, process.env, process.platform);
 
-  const provider = getProvider(args.provider ?? 'local', 'browser');
+  const provider = getProvider(providerName, 'browser');
   const connectionConfig = provider.getConnectionConfig(args as Record<string, unknown>);
 
   // MUST compute tunnelName BEFORE buildCapabilities so it is available in the capabilities
@@ -328,7 +330,7 @@ async function startBrowserSession(args: StartSessionArgs, defaultNetworkLogs: N
 
   const wdioBrowser = await remote({ ...connectionConfig, capabilities: mergedCapabilities });
   let userAgentNote = '';
-  if (effectiveHeadless && (args.provider ?? 'local') === 'local' && (browser === 'chrome' || browser === 'edge')) {
+  if (effectiveHeadless && providerName === 'local' && (browser === 'chrome' || browser === 'edge')) {
     try {
       await matchHeadedUserAgent(wdioBrowser);
     } catch (e) {
@@ -340,12 +342,12 @@ async function startBrowserSession(args: StartSessionArgs, defaultNetworkLogs: N
   const { sessionId } = wdioBrowser;
   const shouldAutoDetach = provider.shouldAutoDetach(args as Record<string, unknown>);
 
-  const isLocalChrome = (args.provider ?? 'local') === 'local' && tracksDriverTree(browser);
+  const isLocalChrome = providerName === 'local' && tracksDriverTree(browser);
   const sessionMetadata: SessionMetadata = {
     type: 'browser',
     capabilities: mergedCapabilities,
     isAttached: shouldAutoDetach,
-    provider: args.provider ?? 'local',
+    provider: providerName,
     region: args.region,
     tunnelName,
     tunnelHandle,
@@ -398,8 +400,7 @@ async function startBrowserSession(args: StartSessionArgs, defaultNetworkLogs: N
   const headlessNote = headless && !headlessSupported
     ? '\nNote: Safari does not support headless mode. Started in headed mode.'
     : '';
-  const effectiveProvider = args.provider ?? 'local';
-  const networkLogsSupported = effectiveProvider === 'local' && (browser === 'chrome' || browser === 'edge');
+  const networkLogsSupported = providerName === 'local' && (browser === 'chrome' || browser === 'edge');
   const networkLogsNote = networkLogs !== 'none' && !networkLogsSupported
     ? '\nNote: networkLogs is only supported for local Chrome and Edge sessions and has no effect for this session.'
     : '';

@@ -157,4 +157,10 @@ export async function matchHeadedUserAgent(browser: WebdriverIO.Browser): Promis
   await browser.emulationSetUserAgentOverride({ userAgent: current.replace(HEADLESS_TOKEN, 'Chrome/') });
 }
 
+/** A visible Linux window needs an X or Wayland display; without one the browser fails with an opaque driver error. */
+export function assertDisplayAvailable(headless: boolean, env: NodeJS.ProcessEnv, platform: NodeJS.Platform): void {
+  if (headless || platform !== 'linux' || env.DISPLAY || env.WAYLAND_DISPLAY) return;
+  throw new Error('No display: DISPLAY and WAYLAND_DISPLAY are unset, so a visible browser cannot open. Start with headless: true, or set DISPLAY.');
+}
+
 export const localBrowserProvider = new LocalBrowserProvider();

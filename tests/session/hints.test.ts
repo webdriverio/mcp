@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { mcpHint } from '../../src/session/hints';
+import { mcpFindText, mcpHint } from '../../src/session/hints';
+
+describe('mcpFindText', () => {
+  it('drops the CLI regex advice from the no-match hint', () => {
+    expect(mcpFindText('No match for "x".\nTry a shorter text or --regex; elements that only appear after a click (menus, popovers) are not on the page yet.')).toBe('No match for "x".\nTry a shorter text; elements that only appear after a click (menus, popovers) are not on the page yet.');
+  });
+
+  it('replaces the next-page and --scope advice of a long find', () => {
+    expect(mcpFindText('… 37 more matching lines not shown. `snapshot({"find":"x"})` shows the next ones, or search for a longer text, or narrow it with --scope.')).toBe('… 37 more matching lines not shown: use a longer find text or scope (ref or CSS selector) to narrow it.');
+  });
+});
 
 describe('mcpHint', () => {
   it.each([
@@ -23,6 +33,8 @@ describe('mcpHint', () => {
     ['press', { keys: 'Enter' }, 'press_key({"keys":"Enter"})'],
     ['navigate', { url: 'https://a.test' }, 'navigate({"url":"https://a.test"})'],
     ['open', { target: 'chrome' }, 'start_session()'],
+    ['open', { target: 'chrome', headed: true }, 'start_session({"headless":false})'],
+    ['open', { target: 'chrome', url: 'https://a.test', headed: true }, 'start_session({"navigationUrl":"https://a.test","headless":false})'],
     ['close', undefined, 'close_session()'],
     ['exec', undefined, 'execute_script()'],
   ])('%s %j -> %s', (command, args, expected) => {
