@@ -1,8 +1,7 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it } from 'vitest';
-import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
-import { ToolListChangedNotificationSchema } from '@modelcontextprotocol/sdk/types.js';
+import { Client } from '@modelcontextprotocol/client';
+import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 import { BOOT_TIMEOUT_MS, POLL_MS, ROOT, SERVER, TSX, baseEnv } from './harness';
 
 const CLIENT_NAMES = ['codex-mcp-client', 'some-unknown-client'];
@@ -85,7 +84,7 @@ describe('stdio server, WDIO_MCP_TOOLS=gated', () => {
     expect(before).not.toContain('get_cookies');
 
     const changed = new Promise<void>((resolve) => {
-      client.setNotificationHandler(ToolListChangedNotificationSchema, () => resolve());
+      client.setNotificationHandler('notifications/tools/list_changed', () => resolve());
     });
     await client.callTool({ name: 'enable_tools', arguments: { groups: ['cookies'] } });
     await changed;

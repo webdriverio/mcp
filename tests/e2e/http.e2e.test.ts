@@ -3,8 +3,7 @@ import { spawn, type ChildProcessByStdio } from 'node:child_process';
 import { createServer, type AddressInfo } from 'node:net';
 import type { Readable } from 'node:stream';
 import { afterEach, describe, expect, it } from 'vitest';
-import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
+import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { BOOT_TIMEOUT_MS, POLL_MS, ROOT, SERVER, TSX, baseEnv, stopChild } from './harness';
 
 const READY_LINE = 'running on Streamable HTTP';
