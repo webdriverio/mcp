@@ -235,6 +235,17 @@ describe('generateCode - tool mappings', () => {
     expect(code).toContain("await browser.$('#input').setValue('hello');");
   });
 
+  it('a failed perform_actions fromEnv step prints no value', () => {
+    const code = generateCode(makeHistory([{ tool: 'perform_actions', params: { actions: [{ action: 'fill', selector: 'e1', value: 'hunter2', fromEnv: 'APP_PASSWORD' }] }, status: 'error', error: 'boom' }]));
+    expect(code).toContain('// [error] perform_actions:');
+    expect(code).not.toContain('hunter2');
+  });
+
+  it('set_value with fromEnv → setValue(process.env.NAME), never a literal', () => {
+    const code = generateCode(makeHistory([{ tool: 'set_value', params: { selector: '#input', fromEnv: 'APP_PASSWORD' } }]));
+    expect(code).toContain('await browser.$(\'#input\').setValue(process.env.APP_PASSWORD);');
+  });
+
   it('switch_tab by handle in a fresh start_session → not-replayable comment instead of stale handle', () => {
     const code = generateCode(makeHistory([{ tool: 'switch_tab', params: { handle: 'CDwindow-1' } }]));
     expect(code).toContain("// [not replayable: session-specific window handle] switch_tab: 'CDwindow-1'");
@@ -468,6 +479,14 @@ describe('generateCode - tool mappings', () => {
       params: { script: "return document.querySelector('[data-\\\\x]')" },
     }]));
     expect(code).toContain("await browser.execute('return document.querySelector(\\'[data-\\\\\\\\x]\\')');");
+  });
+
+  it('execute_script with await emits the async-wrapped body, newlines escaped', () => {
+    const code = generateCode(makeHistory([{
+      tool: 'execute_script',
+      params: { script: 'const r = await fetch("/a");\nreturn r.status' },
+    }]));
+    expect(code).toContain(String.raw`await browser.execute('return (async () => {\nconst r = await fetch("/a");\nreturn r.status\n})()');`);
   });
 
   it('execute_script with args → browser.execute with args array', () => {

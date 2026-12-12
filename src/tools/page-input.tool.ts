@@ -3,7 +3,7 @@ import type { ToolCallback } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import type { ToolDefinition } from '../types/tool';
 import type { AgentActionName, AgentSession } from '@wdio/session/agent';
-import { runAction, runActionWithChanges, agentFor, noSession, APP_CHANGES_HINT, ACTION_TIMEOUT_MS } from '../session/agent';
+import { runAction, runActionWithChanges, agentFor, noSession, APP_CHANGES_HINT, ACTION_TIMEOUT_MS, fromEnvSchema, secretFromEnv, type Secret } from '../session/agent';
 import { QUEUED_CALL_TIMEOUT_MS } from '../session/routing';
 
 export const selectOptionToolDefinition: ToolDefinition = {
@@ -36,10 +36,10 @@ export const pressKeyTool: ToolCallback = async ({ keys, times }: { keys: string
   return agent ? runAction(agent, 'press', { keys, times }, `Pressed ${keys}${times && times > 1 ? ` ${times} times` : ''}.`) : noSession();
 };
 
-type StepRunner = (agent: AgentSession, selector: string, value: string, done: string, times?: number) => ReturnType<typeof runActionWithChanges>;
+type StepRunner = (agent: AgentSession, selector: string, value: string, done: string, times?: number, secret?: Secret) => ReturnType<typeof runActionWithChanges>;
 const STEP_ACTIONS = {
   click: (agent, target, _value, done) => runActionWithChanges(agent, 'click', { target }, done, false),
-  fill: (agent, target, text, done) => runActionWithChanges(agent, 'fill', { target, text }, done, false),
+  fill: (agent, target, text, done, _times, secret) => runActionWithChanges(agent, 'fill', { target, text }, done, false, secret),
   select: (agent, target, value, done) => runActionWithChanges(agent, 'select', { target, value }, done, false),
   check: (agent, target, _value, done) => runActionWithChanges(agent, 'check', { target }, done, false),
   uncheck: (agent, target, _value, done) => runActionWithChanges(agent, 'uncheck', { target }, done, false),
@@ -57,12 +57,13 @@ export const performActionsToolDefinition: ToolDefinition = {
       action: z.enum(Object.keys(STEP_ACTIONS) as [StepAction, ...StepAction[]]),
       selector: z.string().optional().describe('Ref (e12) or selector'),
       value: z.string().optional(),
+      fromEnv: fromEnvSchema.optional(),
       times: z.number().int().min(1).max(100).optional().describe('press only: repeat count'),
-    })).min(1),
+    }).refine((s) => (s.action === 'fill' ? (s.value === undefined) !== (s.fromEnv === undefined) : s.fromEnv === undefined), { message: 'fill takes exactly one of value or fromEnv; only fill takes fromEnv' })).min(1),
   },
 };
 
-export const performActionsTool: ToolCallback = async ({ actions }: { actions: { action: StepAction; selector?: string; value?: string; times?: number }[] }) => {
+export const performActionsTool: ToolCallback = async ({ actions }: { actions: { action: StepAction; selector?: string; value?: string; fromEnv?: string; times?: number }[] }) => {
   const startedAt = Date.now();
   const outOfTime = () => Date.now() - startedAt + ACTION_TIMEOUT_MS >= QUEUED_CALL_TIMEOUT_MS;
   const agent = await agentFor();
@@ -72,6 +73,10 @@ export const performActionsTool: ToolCallback = async ({ actions }: { actions: {
   if (unsupported.length) {
     return { isError: true, content: [{ type: 'text', text: `${unsupported.map((a) => `"${a}"`).join(', ')} not supported in this session, so no step ran. Steps available here: ${Object.keys(STEP_ACTIONS).filter((a) => supported.has(a)).join(', ')}.` }] } as CallToolResult;
   }
+  const unset = [...new Set(actions.flatMap((s) => (s.fromEnv !== undefined && !secretFromEnv(s.fromEnv) ? [s.fromEnv] : [])))];
+  if (unset.length) {
+    return { isError: true, content: [{ type: 'text', text: `${unset.join(', ')} not set or empty on the server, so no step ran.` }] } as CallToolResult;
+  }
   if (outOfTime()) {
     return { isError: true, content: [{ type: 'text', text: `The session took too long to get ready, so no step ran within this call's ${QUEUED_CALL_TIMEOUT_MS / 1000}s limit. Call again.` }] } as CallToolResult;
   }
@@ -79,7 +84,8 @@ export const performActionsTool: ToolCallback = async ({ actions }: { actions: {
   const out: string[] = [];
   for (const [i, step] of actions.entries()) {
     const label = `${step.action} ${step.action === 'press' ? step.value ?? '' : step.selector ?? ''}`.trim();
-    const { result, changes } = await STEP_ACTIONS[step.action](agent, step.selector ?? '', step.value ?? '', label, step.times);
+    const secret = step.fromEnv === undefined ? undefined : secretFromEnv(step.fromEnv);
+    const { result, changes } = await STEP_ACTIONS[step.action](agent, step.selector ?? '', secret?.value ?? step.value ?? '', label, step.times, secret);
     const text = result.content.map((c) => c.type === 'text' ? c.text : '').join('\n');
     const skipped = actions.length - i - 1;
     const skippedText = `${skipped} later action${skipped === 1 ? '' : 's'} skipped`;
@@ -89,7 +95,7 @@ export const performActionsTool: ToolCallback = async ({ actions }: { actions: {
     out.push(text);
     if (!skipped) continue;
     const stopReason = changes?.kind === 'page'
-      ? `a new page loaded${changes.url ? ` (${changes.url})` : ''}. Continue with the new refs.`
+      ? `a new page loaded${changes.url && !step.fromEnv ? ` (${changes.url})` : ''}. Continue with the new refs.`
       : actions[i + 1].action === 'press' && step.action !== 'fill' && step.action !== 'press' && (changes?.kind === 'changed' || changes?.kind === 'removed')
         ? 'the page changed before a key press, so focus may not be where you expected. Check it (or click the element), then continue.'
         // A step that could run past the session queue's deadline would keep acting after the caller got a timeout.
