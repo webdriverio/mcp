@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { SessionError } from '@wdio/session/agent';
+import { SNAPSHOT_MAX_CHARS } from '../../src/utils/snapshot-text';
 
 const run = vi.fn();
 const scope = { execute: vi.fn(), $: vi.fn() };
@@ -66,6 +67,20 @@ describe('execute_script', () => {
     expect(scope.execute).toHaveBeenCalledWith('return document.title');
     expect(browser.execute).not.toHaveBeenCalled();
     expect(result.content[0].text).toBe('Result: inside');
+  });
+
+  it('caps a long result and names the next step', async () => {
+    scope.execute.mockResolvedValue('x'.repeat(SNAPSHOT_MAX_CHARS * 2));
+    const result = await call(executeScriptTool, { script: 'return big' });
+    expect(result.content[0].text.length).toBeLessThanOrEqual(SNAPSHOT_MAX_CHARS);
+    expect(result.content[0].text).toContain('… truncated: showing');
+    expect(result.content[0].text).toContain('Next: return only the fields you need from the script.');
+  });
+
+  it('leaves a short result unchanged', async () => {
+    scope.execute.mockResolvedValue('short');
+    const result = await call(executeScriptTool, { script: 'return 1' });
+    expect(result.content[0].text).toBe('Result: short');
   });
 
   describe('await wrapping', () => {

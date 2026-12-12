@@ -219,7 +219,7 @@ function secretErrorText(e: unknown, secret: Secret, target: string, inline: boo
   return [line, ECHOES_VALUE.test(message) ? undefined : redact(message), hint && redact(hint), endedHint(e)].filter(Boolean).join('\n');
 }
 
-export async function runActionWithChanges<A extends AgentActionName>(agent: AgentSession, action: A, args: ActionArgsOf<A>, done: string, appHint = true, secret?: Secret): Promise<{ result: CallToolResult; changes?: PageChange }> {
+export async function runActionWithChanges<A extends AgentActionName>(agent: AgentSession, action: A, args: ActionArgsOf<A>, done: string, appHint = true, secret?: Secret): Promise<{ result: CallToolResult; changes?: PageChange; error?: unknown }> {
   const secrets = rememberSecrets(agent, secret ? [secret] : []);
   const redact = (text: string) => redactText(text, secrets);
   const target = redact(String((args as { target?: unknown }).target));
@@ -232,7 +232,7 @@ export async function runActionWithChanges<A extends AgentActionName>(agent: Age
     return { result: { content: [{ type: 'text', text }] }, changes: result.changes };
   } catch (e) {
     if (secret) return { result: { isError: true, content: [{ type: 'text', text: secretErrorText(e, secret, target, inline, redact) }] } };
-    return { result: redactResult(errorResult(e), secrets) };
+    return { result: redactResult(errorResult(e), secrets), error: e };
   }
 }
 

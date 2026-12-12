@@ -37,7 +37,7 @@ export const mcpHint: HintFormatter = (command, args = {}) => {
     case 'navigate':
       return tool('navigate', { url: text(args.url) });
     case 'open':
-      return tool('start_session');
+      return tool('start_session', { navigationUrl: text(args.url), headless: args.headed === true ? false : undefined });
     case 'close':
       return tool('close_session');
     case 'exec':
@@ -46,3 +46,10 @@ export const mcpHint: HintFormatter = (command, args = {}) => {
       return `${command}${text(args.sub) ? ` ${args.sub}` : ''}`;
   }
 };
+
+/** @wdio/session's find output names CLI flags and offsets; these are the MCP-facing texts */
+export function mcpFindText(text: string): string {
+  return text
+    .replace(' or --regex', '')
+    .replace(/(… \d+ more matching lines? not shown)\. .*$/m, '$1: use a longer find text or scope (ref or CSS selector) to narrow it.');
+}
