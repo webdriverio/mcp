@@ -544,6 +544,18 @@ describe('generateCode - tool mappings', () => {
     expect(code).toContain("await browser.execute('return document.querySelector(\\'[data-\\\\\\\\x]\\')');");
   });
 
+  it('execute_script escapes CR/LF in multi-line scripts and selectors', () => {
+    const code = generateCode(makeHistory([{
+      tool: 'execute_script',
+      params: {
+        script: 'const el = arguments[0];\r\nreturn el.textContent;',
+        args: [{ selector: 'div\n.item' }],
+      },
+    }]));
+    expect(code).toContain("await browser.execute('const el = arguments[0];\\r\\nreturn el.textContent;', await browser.$('div\\n.item'));");
+    expect(code).not.toContain("'const el = arguments[0];\n");
+  });
+
   it('execute_script with args → browser.execute with args array', () => {
     const code = generateCode(makeHistory([{
       tool: 'execute_script',
@@ -551,6 +563,58 @@ describe('generateCode - tool mappings', () => {
     }]));
     expect(code).toContain("await browser.execute('arguments[0].click()',");
     expect(code).toContain('"#btn"');
+  });
+
+  it('execute_script resolves explicit { selector } args to browser.$() in exported scripts', () => {
+    const code = generateCode(makeHistory([{
+      tool: 'execute_script',
+      params: {
+        script: 'arguments[0].dataset.label = arguments[1]',
+        args: [{ selector: '#submit' }, 'main', 42, { selector: '.card', extra: true }],
+      },
+    }]));
+    expect(code).toContain("await browser.execute('arguments[0].dataset.label = arguments[1]', await browser.$('#submit'), \"main\", 42,");
+    expect(code).not.toContain("browser.$('main')");
+    expect(code).not.toContain("browser.$('.card')");
+  });
+
+  it('execute_script preserves { selector } args verbatim for mobile: commands', () => {
+    const code = generateCode(makeHistory([{
+      tool: 'execute_script',
+      params: { script: 'mobile: tap', args: [{ selector: '#submit' }] },
+    }]));
+    expect(code).toContain("await browser.execute('mobile: tap',");
+    expect(code).toContain('"selector": "#submit"');
+    expect(code).not.toContain("browser.$('#submit')");
+  });
+
+  it('execute_script marks snapshot ref { selector } args as unreplayable', () => {
+    const code = generateCode(makeHistory([{
+      tool: 'execute_script',
+      params: { script: 'arguments[0].click()', args: [{ selector: 'e12' }] },
+    }]));
+    expect(code).toContain('// [not replayable: snapshot ref] execute_script:');
+  });
+
+  it('execute_script comments every line of multiline unreplayable snapshot-ref scripts', () => {
+    const code = generateCode(makeHistory([{
+      tool: 'execute_script',
+      params: {
+        script: 'const el = arguments[0];\nel.focus();\r\nel.click();\rel.blur();\u2028el.remove();',
+        args: [{ selector: 'e12' }],
+      },
+    }]));
+    const lines = code.split('\n');
+    expect(lines.some((line) => line.trim().startsWith('// [not replayable: snapshot ref] execute_script:'))).toBe(true);
+    expect(lines.some((line) => line.trim() === '// el.focus();')).toBe(true);
+    expect(lines.some((line) => line.trim() === '// el.click();')).toBe(true);
+    expect(lines.some((line) => line.trim() === '// el.blur();')).toBe(true);
+    expect(lines.some((line) => line.trim().startsWith('// el.remove();'))).toBe(true);
+    expect(lines.some((line) => line.trim().startsWith('el.focus()'))).toBe(false);
+    expect(lines.some((line) => line.trim().startsWith('el.click()'))).toBe(false);
+    expect(lines.some((line) => line.trim().startsWith('el.blur()'))).toBe(false);
+    expect(lines.some((line) => line.trim().startsWith('el.remove()'))).toBe(false);
+    expect(() => parse(code, { ecmaVersion: 'latest', sourceType: 'module', allowAwaitOutsideFunction: true })).not.toThrow();
   });
 
   it('drag_and_drop (selector form) → $().dragAndDrop($())', () => {

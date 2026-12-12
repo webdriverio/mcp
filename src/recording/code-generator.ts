@@ -1,16 +1,21 @@
 // src/recording/code-generator.ts
 import type { RecordedStep, SessionHistory } from '../types/recording';
 import { normalizeBrowserMethod, respondParams } from '../utils/browser-mock';
+import { isSelectorArg } from '../utils/selector-arg';
 import { hoistRunCodeSteps } from './run-code-hoist';
 
-/** Escape single quotes so generated JS string literals are valid. */
+/** Escape backslashes, single quotes, and line breaks so generated JS string literals are valid. */
 function escapeStr(value: unknown): string {
-  return String(value).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+  return String(value)
+    .replace(/\\/g, '\\\\')
+    .replace(/'/g, "\\'")
+    .replace(/\r/g, '\\r')
+    .replace(/\n/g, '\\n');
 }
 
 /** Every line gets its own `// `, so a multiline error cannot end the comment early and leave code behind. */
 function commentLines(text: string): string {
-  return text.split('\n').map((line) => `// ${line}`).join('\n');
+  return text.split(/\r\n|\r|\n|\u2028|\u2029/).map((line) => `// ${line}`).join('\n');
 }
 
 function formatParams(params: Record<string, unknown>): string {
@@ -136,7 +141,7 @@ function isSnapshotRef(selector: unknown): boolean {
 
 /** refs only exist in the live page model, so they cannot be replayed as selectors */
 function unreplayableRef(step: RecordedStep): string {
-  return `// [not replayable: snapshot ref] ${step.tool}: ${formatParams(step.params)}`;
+  return commentLines(`[not replayable: snapshot ref] ${step.tool}: ${formatParams(step.params)}`);
 }
 
 /** the agent's code calls the bare `$` and `$$` globals */
@@ -362,8 +367,20 @@ function generateStep(step: RecordedStep, history: SessionHistory, hasDeviceRese
       }
       return `await browser.$('${escapeStr(p.sourceSelector)}').dragAndDrop({ x: ${p.x}, y: ${p.y} });`;
     case 'execute_script': {
-      const scriptCode = `'${escapeStr(p.script)}'`;
-      const scriptArgs = (p.args as unknown[])?.length ? `, ${indentJson(p.args)}` : '';
+      const script = String(p.script ?? '');
+      const isMobile = script.startsWith('mobile:');
+      const scriptCode = `'${escapeStr(script)}'`;
+      const rawArgs = Array.isArray(p.args) ? p.args : [];
+      if (!isMobile && rawArgs.some((arg) => isSelectorArg(arg) && isSnapshotRef(arg.selector))) {
+        return unreplayableRef(step);
+      }
+      const formattedArgs = rawArgs.map((arg) => {
+        if (!isMobile && isSelectorArg(arg)) {
+          return `await browser.$('${escapeStr(arg.selector)}')`;
+        }
+        return arg === undefined ? 'undefined' : indentJson(arg);
+      });
+      const scriptArgs = formattedArgs.length ? `, ${formattedArgs.join(', ')}` : '';
       return `await browser.execute(${scriptCode}${scriptArgs});`;
     }
     case 'execute_electron_script': {
