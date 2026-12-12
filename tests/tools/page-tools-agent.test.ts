@@ -5,7 +5,8 @@ import { SessionError } from '@wdio/session/agent';
 const run = vi.fn();
 const scope = { execute: vi.fn(), $: vi.fn() };
 const browser = { isMobile: false, execute: vi.fn(), setGeoLocation: vi.fn(), $: vi.fn() };
-const agent = { run, scope, session: { isWeb: true }, actions: ['click', 'fill', 'select', 'check', 'uncheck', 'press'].map((name) => ({ name })) };
+const freshAgent = () => ({ run, scope, session: { isWeb: true }, actions: ['click', 'fill', 'select', 'check', 'uncheck', 'press'].map((name) => ({ name })) });
+let agent = freshAgent();
 
 vi.mock('../../src/session/agent', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
@@ -21,7 +22,8 @@ const { setGeolocationTool } = await import('../../src/tools/device.tool');
 const { executeScriptTool } = await import('../../src/tools/execute-script.tool');
 const { pressKeyTool, performActionsTool, performActionsToolDefinition } = await import('../../src/tools/page-input.tool');
 const { setValueTool } = await import('../../src/tools/set-value.tool');
-const { agentFor } = await import('../../src/session/agent');
+const { clickTool } = await import('../../src/tools/click.tool');
+const { agentFor, pageReport } = await import('../../src/session/agent');
 const { recordCode } = await import('../../src/recording/step-recorder');
 
 type Result = { content: { type: string; text: string }[]; isError?: boolean };
@@ -29,6 +31,7 @@ const call = (tool: unknown, args: Record<string, unknown>) => (tool as (a: Reco
 
 beforeEach(() => {
   vi.clearAllMocks();
+  agent = freshAgent();
   browser.isMobile = false;
   run.mockResolvedValue({ text: '' });
 });
@@ -233,11 +236,152 @@ describe('fromEnv secrets', () => {
     expect(result.content[0].text).not.toContain('p%40ss');
   });
 
+  it('redacts the encodeURI and lowercase-hex forms of a value in a page url', async () => {
+    process.env[ENV] = 'p@ss/b c';
+    run.mockResolvedValue({ text: '', changes: { kind: 'page', frame: false, url: 'https://example.test/?t=p@ss/b%20c&u=p%40ss%2fb%20c', refs: 2 } });
+    const result = await call(setValueTool, { selector: 'e1', fromEnv: ENV });
+    expect(result.content[0].text).toBe(`Typed process.env.${ENV} into e1.\nPage: https://example.test/?t=process.env.${ENV}&u=process.env.${ENV}\n2 interactive elements.\ncall snapshot for refs`);
+  });
+
+  it('redacts a secret that contains another secret of the batch', async () => {
+    process.env.WDIO_MCP_TEST_SHORT = 'pass';
+    process.env.WDIO_MCP_TEST_LONG = 'password1';
+    run.mockResolvedValue({ text: '', changes: { kind: 'page', frame: false, url: 'https://example.test/?a=password1&b=pass', refs: 2 } });
+    try {
+      const result = await call(performActionsTool, { actions: [{ action: 'fill', selector: 'e1', fromEnv: 'WDIO_MCP_TEST_SHORT' }, { action: 'fill', selector: 'e2', fromEnv: 'WDIO_MCP_TEST_LONG' }] });
+      expect(result.content[0].text).not.toMatch(/pass|word1/);
+    } finally {
+      delete process.env.WDIO_MCP_TEST_SHORT;
+      delete process.env.WDIO_MCP_TEST_LONG;
+    }
+  });
+
   it('collapses changed lines when the value is too short to redact', async () => {
     process.env[ENV] = '12';
     run.mockResolvedValue({ text: '', changes: { kind: 'changed', added: ['- textbox "PIN" value="12" [ref=e1]'], omitted: 1 } });
     const result = await call(setValueTool, { selector: 'e1', fromEnv: ENV });
     expect(result.content[0].text).toBe(`Typed process.env.${ENV} into e1.\nChanges: 2 lines changed.\ncall snapshot for refs`);
+  });
+
+  it('perform_actions redacts the raw and URL-encoded value from a later click', async () => {
+    process.env[ENV] = 'p@ss word 42';
+    run
+      .mockResolvedValueOnce({ text: 'Set e1' })
+      .mockResolvedValueOnce({ text: 'Clicked e2 with p@ss word 42', changes: { kind: 'page', frame: false, url: 'https://example.test/?t=p%40ss%20word%2042', refs: 2 } });
+    const result = await call(performActionsTool, { actions: [{ action: 'fill', selector: 'e1', fromEnv: ENV }, { action: 'click', selector: 'e2' }, { action: 'click', selector: 'e3' }] });
+    const text = result.content[0].text;
+    expect(text).not.toContain('p@ss word 42');
+    expect(text).not.toContain('p%40ss%20word%2042');
+    expect(text).toContain(`?t=process.env.${ENV}`);
+    expect(text).toContain(`1 later action skipped: a new page loaded (https://example.test/?t=process.env.${ENV}). Continue with the new refs.`);
+  });
+
+  it('perform_actions omits the new page url when its own step typed a short value', async () => {
+    process.env[ENV] = '12';
+    run.mockResolvedValue({ text: '', changes: { kind: 'page', frame: false, url: 'https://example.test/?pin=12', refs: 2 } });
+    const result = await call(performActionsTool, { actions: [{ action: 'fill', selector: 'e1', fromEnv: ENV }, { action: 'click', selector: 'e2' }] });
+    expect(result.content[0].text).toContain('1 later action skipped: a new page loaded. Continue with the new refs.');
+    expect(result.content[0].text).not.toContain('pin=12');
+  });
+
+  it('perform_actions redacts the value from a later click error', async () => {
+    process.env[ENV] = 'p@ss word 42';
+    run
+      .mockResolvedValueOnce({ text: 'Set e1' })
+      .mockRejectedValueOnce(new Error('e2 rejected "p@ss word 42" at https://example.test/?t=p%40ss%20word%2042'));
+    const result = await call(performActionsTool, { actions: [{ action: 'fill', selector: 'e1', fromEnv: ENV }, { action: 'click', selector: 'e2' }, { action: 'click', selector: 'e3' }] });
+    const text = result.content[0].text;
+    expect(result.isError).toBe(true);
+    expect(text).toContain(`e2 rejected "process.env.${ENV}" at https://example.test/?t=process.env.${ENV}`);
+    expect(text).not.toContain('p%40ss');
+    expect(text).toContain('1 later action skipped.');
+  });
+
+  it('perform_actions keeps a later click text and error when the value is too short to redact', async () => {
+    process.env[ENV] = '123';
+    run
+      .mockResolvedValueOnce({ text: 'Set e1 to 123' })
+      .mockResolvedValueOnce({ text: 'library text echoing 123', changes: { kind: 'changed', added: ['- button "Go" [ref=e9]'] } })
+      .mockRejectedValueOnce(new SessionError('TIMEOUT', 'e3 is stuck'));
+    const result = await call(performActionsTool, { actions: [{ action: 'fill', selector: 'e1', fromEnv: ENV }, { action: 'click', selector: 'e2' }, { action: 'click', selector: 'e3' }] });
+    const text = result.content[0].text;
+    expect(text).toContain('library text echoing 123');
+    expect(text).toContain('✖ click e3: e3 is stuck');
+  });
+
+  it('set_value redacts the raw and form-encoded value in the new page url', async () => {
+    process.env[ENV] = 'p@ss word';
+    run.mockResolvedValue({ text: '', changes: { kind: 'page', frame: false, url: 'https://example.test/?t=p%40ss+word', refs: 2 } });
+    const result = await call(setValueTool, { selector: 'e1', fromEnv: ENV });
+    expect(result.content[0].text).toBe(`Typed process.env.${ENV} into e1.\nPage: https://example.test/?t=process.env.${ENV}\n2 interactive elements.\ncall snapshot for refs`);
+  });
+
+  it('hides a value typed in an earlier call from a later click', async () => {
+    process.env[ENV] = 'p@ss word 42';
+    run
+      .mockResolvedValueOnce({ text: '' })
+      .mockResolvedValueOnce({ text: 'Clicked e2 with p@ss word 42', changes: { kind: 'page', frame: false, url: 'https://example.test/?t=p%40ss+word+42', refs: 2 } });
+    await call(setValueTool, { selector: 'e1', fromEnv: ENV });
+    const result = await call(clickTool, { selector: 'e2' });
+    expect(result.content[0].text).toBe(`Clicked e2 with process.env.${ENV}`);
+  });
+
+  it('returns a later call its own text with the value redacted', async () => {
+    run
+      .mockResolvedValueOnce({ text: '' })
+      .mockResolvedValueOnce({ text: `Field holds ${SECRET}` });
+    await call(setValueTool, { selector: 'e1', fromEnv: ENV });
+    const result = await call(pressKeyTool, { keys: 'Enter' });
+    expect(result.content[0].text).toBe(`Field holds process.env.${ENV}`);
+  });
+
+  it('keeps the full text and error of a later call after a short value', async () => {
+    process.env[ENV] = '12';
+    run
+      .mockResolvedValueOnce({ text: '' })
+      .mockResolvedValueOnce({ text: 'Clicked e9, PIN 12 is shown' })
+      .mockRejectedValueOnce(new Error('e2 rejected 12'));
+    await call(setValueTool, { selector: 'e1', fromEnv: ENV });
+    expect((await call(clickTool, { selector: 'e9' })).content[0].text).toBe('Clicked e9, PIN 12 is shown');
+    const failed = await call(clickTool, { selector: 'e2' });
+    expect(failed.isError).toBe(true);
+    expect(failed.content[0].text).toBe('e2 rejected 12');
+  });
+
+  it('records a later call without the value of an earlier one', async () => {
+    run
+      .mockResolvedValueOnce({ text: '' })
+      .mockResolvedValueOnce({ text: '', code: `await browser.$('${SECRET}').click();` });
+    await call(setValueTool, { selector: 'e1', fromEnv: ENV });
+    await call(clickTool, { selector: 'e2' });
+    expect(recordCode).toHaveBeenLastCalledWith(`await browser.$('process.env.${ENV}').click();`);
+  });
+
+  it('keeps a value hidden after its name is given a new value', async () => {
+    run.mockResolvedValue({ text: `Clicked e2 with ${SECRET}` });
+    await call(setValueTool, { selector: 'e1', fromEnv: ENV });
+    process.env[ENV] = 'rotated-s3cret';
+    const result = await call(clickTool, { selector: 'e2' });
+    expect(result.content[0].text).not.toContain(SECRET);
+    expect(result.content[0].text).toContain(`process.env.${ENV}`);
+  });
+
+  it.each(['proc', 'env.'])('keeps the reference intact when a remembered value %s is part of it', async (fragment) => {
+    process.env.WDIO_MCP_TEST_FRAGMENT = fragment;
+    try {
+      await call(setValueTool, { selector: 'e1', fromEnv: 'WDIO_MCP_TEST_FRAGMENT' });
+      const result = await call(setValueTool, { selector: 'e2', fromEnv: ENV });
+      expect(result.content[0].text).toBe(`Typed process.env.${ENV} into e2.`);
+    } finally {
+      delete process.env.WDIO_MCP_TEST_FRAGMENT;
+    }
+  });
+
+  it('redacts a typed value from the page summary', async () => {
+    process.env[ENV] = 'p@ss word 42';
+    await call(setValueTool, { selector: 'e1', fromEnv: ENV });
+    Object.assign(agent, { snapshot: vi.fn(async () => ({ page: { url: 'https://example.test/?t=p%40ss+word+42' }, text: '- button "Go" [ref=e1]', tooBig: false })) });
+    expect(await pageReport(agent as never)).toBe(`Page: https://example.test/?t=process.env.${ENV}\n- button "Go" [ref=e1]`);
   });
 
   it('names only the variable when it is unset, and runs no step', async () => {

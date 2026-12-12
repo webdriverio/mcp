@@ -3,7 +3,7 @@ import type { ToolCallback } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import type { ToolDefinition } from '../types/tool';
 import type { AgentActionName, AgentSession } from '@wdio/session/agent';
-import { runAction, runActionWithChanges, agentFor, noSession, APP_CHANGES_HINT, ACTION_TIMEOUT_MS, fromEnvSchema, secretFromEnv, type Secret } from '../session/agent';
+import { runAction, runActionWithChanges, agentFor, noSession, APP_CHANGES_HINT, ACTION_TIMEOUT_MS, fromEnvSchema, secretFromEnv, rememberSecrets, redactable, redactRemembered, type Secret } from '../session/agent';
 import { QUEUED_CALL_TIMEOUT_MS } from '../session/routing';
 
 export const selectOptionToolDefinition: ToolDefinition = {
@@ -77,6 +77,7 @@ export const performActionsTool: ToolCallback = async ({ actions }: { actions: {
   if (unset.length) {
     return { isError: true, content: [{ type: 'text', text: `${unset.join(', ')} not set or empty on the server, so no step ran.` }] } as CallToolResult;
   }
+  rememberSecrets(agent, actions.flatMap((s) => (s.fromEnv === undefined ? [] : (secretFromEnv(s.fromEnv) ?? []))));
   if (outOfTime()) {
     return { isError: true, content: [{ type: 'text', text: `The session took too long to get ready, so no step ran within this call's ${QUEUED_CALL_TIMEOUT_MS / 1000}s limit. Call again.` }] } as CallToolResult;
   }
@@ -95,7 +96,7 @@ export const performActionsTool: ToolCallback = async ({ actions }: { actions: {
     out.push(text);
     if (!skipped) continue;
     const stopReason = changes?.kind === 'page'
-      ? `a new page loaded${changes.url && !step.fromEnv ? ` (${changes.url})` : ''}. Continue with the new refs.`
+      ? `a new page loaded${changes.url && !(secret && !redactable(secret)) ? ` (${redactRemembered(agent, changes.url)})` : ''}. Continue with the new refs.`
       : actions[i + 1].action === 'press' && step.action !== 'fill' && step.action !== 'press' && (changes?.kind === 'changed' || changes?.kind === 'removed')
         ? 'the page changed before a key press, so focus may not be where you expected. Check it (or click the element), then continue.'
         // A step that could run past the session queue's deadline would keep acting after the caller got a timeout.

@@ -83,33 +83,59 @@ export interface Secret {
   value: string;
 }
 
-export const fromEnvSchema = z.string().regex(/^[A-Za-z_][A-Za-z0-9_]*$/).describe('fromEnv: name of a server env var holding a secret (password, token); its value is typed but never returned or recorded');
+export const fromEnvSchema = z.string().regex(/^[A-Za-z_][A-Za-z0-9_]*$/).describe('fromEnv: name of a server env var holding a secret (password, token). The value is typed without passing through you; for the rest of the session action results and recordings show process.env.NAME in its place. Tools and resources that read the page or browser state (snapshot, execute_script, tabs, cookies) can still show it. Values under 4 characters are hidden only in the call that types them.');
 
 export function secretFromEnv(name: string): Secret | undefined {
   const value = process.env[name];
   return value ? { name, value } : undefined;
 }
 
+const typedSecrets = new WeakMap<AgentSession, Map<string, Secret>>();
+
+// Keyed by value: a value replaced by a new secret of the same name may still be on the page.
+export function rememberSecrets(agent: AgentSession, secrets: Secret[]): Secret[] {
+  const remembered = typedSecrets.get(agent) ?? new Map<string, Secret>();
+  for (const secret of secrets) remembered.set(secret.value, secret);
+  typedSecrets.set(agent, remembered);
+  return [...remembered.values()];
+}
+
 const envReference = (name: string) => `process.env.${name}`;
 
 const VALUE_LITERAL_ARG = /(\.(?:setValue|addValue)\()'(?:[^'\\]|\\.)*'\)/g;
 
-// Fill and its range and number variants record the typed value as a literal, and the value the input took can differ
-// from it, so every literal setValue or addValue argument is replaced.
-function redactCode(code: string | undefined, secret?: Secret): string | undefined {
-  return code && secret ? code.replace(VALUE_LITERAL_ARG, (_, call: string) => `${call}${envReference(secret.name)})`) : code;
-}
-
 // Shorter values match inside ordinary text ("e1", "1"), so the structured text alone is trusted for them.
 const REDACT_MIN_CHARS = 4;
-const redactable = (secret: Secret) => secret.value.length >= REDACT_MIN_CHARS;
+export const redactable = (secret: Secret) => secret.value.length >= REDACT_MIN_CHARS;
 
-// Error text can hold the value JSON-escaped ("did not take ...") and page URLs URL-encoded, so every form is replaced.
-function redactResult(result: CallToolResult, secret?: Secret): CallToolResult {
-  if (!secret || !redactable(secret)) return result;
-  const forms = [...new Set([secret.value, JSON.stringify(secret.value).slice(1, -1), encodeURIComponent(secret.value)])];
-  const redact = (text: string) => forms.reduce((t, form) => t.split(form).join(envReference(secret.name)), text);
-  return { ...result, content: result.content.map((c) => (c.type === 'text' ? { ...c, text: redact(c.text) } : c)) };
+const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+// Error text can hold the value JSON-escaped ("did not take ..."), and page URLs hold it URL-encoded or form-encoded ("+" for a space).
+// Every form is matched in one pass, longest first: a secret inside a longer one cannot leave part of it behind, and a reference
+// inserted here is never matched again.
+function redactText(text: string, secrets: Secret[]): string {
+  const references = new Map<string, string>();
+  for (const secret of secrets.filter(redactable)) {
+    const forms = [secret.value, JSON.stringify(secret.value).slice(1, -1), encodeURI(secret.value), encodeURIComponent(secret.value), new URLSearchParams([['', secret.value]]).toString().slice(1)];
+    for (const form of forms.flatMap((f) => [f, f.replace(/%[0-9A-F]{2}/g, (m) => m.toLowerCase())])) {
+      references.set(form, envReference(secret.name));
+    }
+  }
+  if (!references.size) return text;
+  const forms = [...references.keys()].sort((a, b) => b.length - a.length).map(escapeRegExp);
+  return text.replace(new RegExp(forms.join('|'), 'g'), (form) => references.get(form) ?? form);
+}
+
+// Fill and its range and number variants record the typed value as a literal, and the value the input took can differ
+// from it, so every literal setValue or addValue argument is replaced. Redaction runs first so the reference is not redacted again.
+function redactCode(code: string | undefined, secret: Secret | undefined, secrets: Secret[]): string | undefined {
+  if (!code) return code;
+  const redacted = redactText(code, secrets);
+  return secret ? redacted.replace(VALUE_LITERAL_ARG, (_, call: string) => `${call}${envReference(secret.name)})`) : redacted;
+}
+
+function redactResult(result: CallToolResult, secrets: Secret[]): CallToolResult {
+  return { ...result, content: result.content.map((c) => (c.type === 'text' ? { ...c, text: redactText(c.text, secrets) } : c)) };
 }
 
 // @wdio/session's text echoes the typed value ("it took ...", "did not take ..."), so a secret call reports only its own lines and the page changes.
@@ -133,26 +159,30 @@ function changeLines(result: Pick<AgentActionResult, 'changes' | 'notes'>, inlin
 // the set-value failures "did not take" and "it took" name the typed value, the other messages are redacted if they do
 const ECHOES_VALUE = /did not take|it took|it has/;
 
-function secretErrorResult(e: unknown, secret: Secret, target: string): CallToolResult {
-  const kind = e instanceof SessionError ? e.code : e instanceof Error && e.name !== 'Error' ? e.name : 'error';
-  const line = `Could not type ${envReference(secret.name)} into ${target}: ${kind}.`;
-  if (!redactable(secret)) return { isError: true, content: [{ type: 'text', text: line }] };
+const errorKind = (e: unknown) => (e instanceof SessionError ? e.code : e instanceof Error && e.name !== 'Error' ? e.name : 'error');
+
+function secretErrorText(e: unknown, secret: Secret, target: string, inline: boolean, redact: (text: string) => string): string {
+  const line = `Could not type ${envReference(secret.name)} into ${target}: ${errorKind(e)}.`;
+  if (!inline) return line;
   const message = errorMessage(e);
   const hint = e instanceof SessionError ? e.hint : undefined;
-  const text = [line, ECHOES_VALUE.test(message) ? undefined : message, hint, endedHint(e)].filter(Boolean).join('\n');
-  return { isError: true, content: [{ type: 'text', text }] };
+  return [line, ECHOES_VALUE.test(message) ? undefined : redact(message), hint && redact(hint), endedHint(e)].filter(Boolean).join('\n');
 }
 
 export async function runActionWithChanges<A extends AgentActionName>(agent: AgentSession, action: A, args: ActionArgsOf<A>, done: string, appHint = true, secret?: Secret): Promise<{ result: CallToolResult; changes?: PageChange }> {
-  const target = String((args as { target?: unknown }).target);
+  const secrets = rememberSecrets(agent, secret ? [secret] : []);
+  const redact = (text: string) => redactText(text, secrets);
+  const target = redact(String((args as { target?: unknown }).target));
+  const inline = secrets.every(redactable);
   try {
     const result = await withActionTimeout(agent.run(action, args), action, agent);
-    recordCode(redactCode(result.code, secret));
-    const body = secret ? [`Typed ${envReference(secret.name)} into ${target}.`, ...changeLines(result, redactable(secret))].join('\n') : result.text || done;
+    recordCode(redactCode(result.code, secret, secrets));
+    const body = secret ? [`Typed ${envReference(secret.name)} into ${target}.`, ...changeLines(result, inline).map(redact)].join('\n') : redact(result.text || done);
     const text = appHint && !agent.session.isWeb ? `${body}\n${APP_CHANGES_HINT}` : body;
-    return { result: redactResult({ content: [{ type: 'text', text }] }, secret), changes: result.changes };
+    return { result: { content: [{ type: 'text', text }] }, changes: result.changes };
   } catch (e) {
-    return { result: redactResult(secret ? secretErrorResult(e, secret, target) : errorResult(e), secret) };
+    if (secret) return { result: { isError: true, content: [{ type: 'text', text: secretErrorText(e, secret, target, inline, redact) }] } };
+    return { result: redactResult(errorResult(e), secrets) };
   }
 }
 
@@ -167,6 +197,12 @@ const MAX_PAGE_CHARS = 1500;
  * The interactive elements of the page, or a one-line summary of a big page.
  */
 export async function pageReport(agent: AgentSession): Promise<string> {
+  return redactRemembered(agent, await pageSummary(agent));
+}
+
+export const redactRemembered = (agent: AgentSession, text: string) => redactText(text, rememberSecrets(agent, []));
+
+async function pageSummary(agent: AgentSession): Promise<string> {
   try {
     const snapshot = await withActionTimeout(agent.snapshot({ interactive: true, maxChars: MAX_PAGE_CHARS }), 'snapshot', agent);
     const url = snapshot.page?.url ?? '';
