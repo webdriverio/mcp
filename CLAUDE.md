@@ -49,6 +49,7 @@ src/
 │       ├── testingbot.provider.ts    # TestingBot (browser + mobile + Storage)
 │       └── digitalai.provider.ts     # Digital.ai Testing (browser + mobile; accessKey cap, deviceQuery)
 ├── trace/             # Playwright-compatible trace recording (recorder.ts, tool-mapping.ts, zip-writer.ts)
+├── trace-query/       # trace_* tools' config (allowed roots/hosts, redaction), open-trace ids, shared schema and result helpers
 ├── tools/             # One file per tool family (some define several tools; see Tool Pattern below); includes the Electron
 │                       #   surface (electron-execute, electron-deeplink), mocking, and web extensions
 ├── resources/         # One file per resource family (see Recording below)
@@ -68,7 +69,7 @@ Multiple live sessions: `state.ts` holds the session maps plus the default (`cur
 the definition is `sessionless`; `withSessionTarget` resolves the target via `resolveSession()`, queues calls per session and prefixes results with `[session: name (id8)]` only when a target is passed or more than one session is live.
 `src/session/context.ts` — AsyncLocalStorage; `activeSessionId()` is what `getBrowser()` reads. Tools use `getBrowser()`/`activeSessionId()`; only the session start/attach tools read `currentSession` directly.
 `registerSession()` takes `{ keep, name }`: `keep` leaves the existing default in place.
-Tool listing is gated by default (`gateTools` in `src/toolsets.ts`, `setupToolVisibility` in `src/tool-visibility.ts`); `--all-tools` or `WDIO_MCP_TOOLS=all` lists everything.
+Tool listing is gated by default (`gateTools` in `src/toolsets.ts`, `setupToolVisibility` in `src/tool-visibility.ts`); `--all-tools` or `WDIO_MCP_TOOLS=all` lists everything, and a list such as `WDIO_MCP_TOOLS=traces,mocks` lists those groups from the start (`groupsListedFromStart`, read once in `src/server.ts`).
 
 Session lifecycle managed via `src/session/lifecycle.ts`:
 - `registerSession()` — registers browser + metadata + history, handles transition sentinel; calls `provider.onSessionClose()` on orphaned sessions
@@ -195,6 +196,7 @@ Only files whose purpose is not evident from the tree above.
 | `src/utils/docs-client.ts` | Boundary layer for the docs corpus — resolves the cache dir and loads the index |
 | `src/resources/docs.resource.ts` | `wdio://docs/index` + `wdio://docs/page/{slug}` |
 | `src/recording/code-generator.ts` | Generates runnable WebdriverIO JS from `SessionHistory` |
+| `src/tools/trace-run.tool.ts`, `src/tools/trace-page.tool.ts` | The `traces` group: thin `sessionless` wrappers over `@wdio/devtools-trace-query`, which owns the queries, size budgets, path guard and redaction. Every result goes out through `asTraceData` (the `<trace-data-ID>` envelope); `TRACE_DATA_NOTE` sits once in `serverInstructions` |
 
 ## Gotchas
 
@@ -264,6 +266,9 @@ catch (e) {
 | `TESTINGBOT_SECRET` | TestingBot sessions + tools |
 | `DIGITALAI_CLOUD_URL` | Digital.ai sessions + tools (cloud host, e.g. `https://cloud.example.com`) |
 | `DIGITALAI_ACCESS_KEY` | Digital.ai sessions + tools |
+| `WDIO_MCP_TRACE_ROOTS` | Comma-separated folders `trace_open` may read; the working directory when unset |
+| `WDIO_MCP_TRACE_HOSTS` | Hosts `trace_open` may fetch an https trace URL from; none when unset |
+| `WDIO_MCP_TRACE_REDACT` | `off` returns typed passwords and credential headers from traces |
 
 ## Planned Improvements
 

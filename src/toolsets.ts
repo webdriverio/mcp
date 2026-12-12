@@ -40,6 +40,10 @@ export const GROUPS = {
   attach: { tools: ['launch_chrome', 'attach_session'], desc: 'launch Chrome with remote debugging, attach to a running WebDriver or Appium session' },
   elements: { tools: ['get_elements'], desc: 'accessibility tree with selectors' },
   'cloud-apps': { tools: ['list_apps', 'upload_app'], desc: 'upload and list mobile apps on BrowserStack, Sauce Labs, TestMu, TestingBot, Digital.ai' },
+  traces: {
+    tools: ['trace_open', 'trace_errors', 'trace_actions', 'trace_action', 'trace_console', 'trace_network', 'trace_network_request', 'trace_snapshot', 'trace_screenshot', 'trace_transcript'],
+    desc: 'debug a failed test run from its devtools trace.zip, no browser needed',
+  },
 } as const;
 
 export type ToolGroup = keyof typeof GROUPS;
@@ -50,7 +54,22 @@ export function groupOf(name: string): ToolGroup | undefined {
   return (Object.keys(GROUPS) as ToolGroup[]).find((group) => (GROUPS[group].tools as readonly string[]).includes(name));
 }
 
+/** The comma-separated values of `WDIO_MCP_TOOLS`, trimmed and lowercased. */
+function toolsSetting(env: Record<string, string | undefined>): string[] {
+  return (env.WDIO_MCP_TOOLS ?? '').split(',').map((value) => value.trim().toLowerCase()).filter(Boolean);
+}
+
 /** Tool listing is gated unless `WDIO_MCP_TOOLS=all` or `--all-tools` lists every tool. */
 export function gateTools(env: Record<string, string | undefined>, allTools = false): boolean {
-  return !allTools && env.WDIO_MCP_TOOLS !== 'all';
+  return !allTools && !toolsSetting(env).includes(ALL_GROUPS_KEYWORD);
+}
+
+/**
+ * Groups `WDIO_MCP_TOOLS` lists from the start (`traces`, or `traces,mocks`), for a client that
+ * never fetches the tool list again after `enable_tools`. Values that name no group come back in `unknown`.
+ */
+export function groupsListedFromStart(env: Record<string, string | undefined>): { groups: ToolGroup[]; unknown: string[] } {
+  const values = toolsSetting(env).filter((value) => value !== ALL_GROUPS_KEYWORD);
+  const isGroup = (value: string): value is ToolGroup => Object.hasOwn(GROUPS, value);
+  return { groups: values.filter(isGroup), unknown: values.filter((value) => !isGroup(value)) };
 }
