@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 import type http from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { StdioServerTransport } from '@modelcontextprotocol/server/stdio';
-import { NodeStreamableHTTPServerTransport } from '@modelcontextprotocol/node';
+import { createMcpHandler } from '@modelcontextprotocol/server';
+import { serveStdio } from '@modelcontextprotocol/server/stdio';
+import { toNodeHandler } from '@modelcontextprotocol/node';
 import { parseArgs, type ParsedArgs } from './utils/parse-args';
 import { extractHost, listenOn, sendJsonRpcError, serverUrl } from './utils/http-helpers';
 import { installCrashHandlers } from './utils/crash-handlers';
-import { clientLine, initializeClientInfo } from './utils/client-info';
+import { clientLine, discoverClientInfo, envelopeClientInfo, initializeClientInfo } from './utils/client-info';
 import { closeAllSessions, killAllDriverTrees } from './session/lifecycle';
 import { parseNetworkLogsMode } from './tools/session.tool';
 import { createServer } from './create-server';
@@ -30,8 +31,10 @@ async function main() {
     process.exit(1);
   }
   const gated = gateTools(process.env, args.allTools);
+  const buildServer = () => createServer(defaultNetworkLogs, { gated });
 
   if (args.http) {
+    const handleMcp = toNodeHandler(createMcpHandler(buildServer));
     const handle: http.RequestListener = (req, res) => {
 
       const host = extractHost(req.headers.host ?? '');
@@ -86,13 +89,9 @@ async function main() {
             return;
           }
           // a server per request never sees both initialize and initialized, so read the client from the request
-          const clientInfo = initializeClientInfo(body);
+          const clientInfo = initializeClientInfo(body) ?? discoverClientInfo(body);
           if (clientInfo) console.info(clientLine(clientInfo));
-          const transport = new NodeStreamableHTTPServerTransport({ sessionIdGenerator: undefined });
-          const server = createServer(defaultNetworkLogs, { gated });
-          res.on('close', () => void server.close());
-          await server.connect(transport);
-          await transport.handleRequest(req, res, body);
+          await handleMcp(req, res, body);
         } catch (e) {
           const code = (e as NodeJS.ErrnoException).code;
           if (code === 'ECONNRESET' || code === 'ECONNABORTED' || (e as Error).message === 'aborted') return;
@@ -115,10 +114,18 @@ async function main() {
     console.error(`  allowed origins: ${originsMsg}`);
 
   } else {
-    const transport = new StdioServerTransport();
-    const server = createServer(defaultNetworkLogs, { gated });
-    server.server.oninitialized = () => console.info(clientLine(server.server.getClientVersion()));
-    await server.connect(transport);
+    serveStdio(({ era }) => {
+      const server = buildServer();
+      if (era === 'legacy') {
+        server.server.oninitialized = () => console.info(clientLine(server.server.getClientVersion()));
+      } else {
+        server.server.use('server/discover', (request, ctx, next) => {
+          console.info(clientLine(envelopeClientInfo(ctx.mcpReq.envelope)));
+          return next(request, ctx);
+        });
+      }
+      return server;
+    });
     console.error('WebdriverIO MCP Server running on stdio');
     // the client closing stdin is how most of them stop a stdio server
     process.stdin.once('end', shutdown);
