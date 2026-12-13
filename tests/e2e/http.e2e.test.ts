@@ -3,11 +3,12 @@ import { spawn, type ChildProcessByStdio } from 'node:child_process';
 import { createServer, type AddressInfo } from 'node:net';
 import type { Readable } from 'node:stream';
 import { afterEach, describe, expect, it } from 'vitest';
-import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
+import { Client, StreamableHTTPClientTransport, type ClientOptions } from '@modelcontextprotocol/client';
 import { BOOT_TIMEOUT_MS, POLL_MS, ROOT, SERVER, TSX, baseEnv, stopChild } from './harness';
 
 const READY_LINE = 'running on Streamable HTTP';
+const MODERN_PROTOCOL_VERSION = '2026-07-28';
+const LEGACY_PROTOCOL_VERSION = '2025-11-25';
 
 const servers: ChildProcessByStdio<null, null, Readable>[] = [];
 
@@ -38,8 +39,8 @@ async function startServer(env: Record<string, string>): Promise<URL> {
   return new URL(`http://127.0.0.1:${port}/mcp`);
 }
 
-async function withClient<T>(url: URL, use: (client: Client) => Promise<T>): Promise<T> {
-  const client = new Client({ name: 'http-e2e', version: '1.0.0' });
+async function withClient<T>(url: URL, use: (client: Client) => Promise<T>, versionNegotiation?: ClientOptions['versionNegotiation']): Promise<T> {
+  const client = new Client({ name: 'http-e2e', version: '1.0.0' }, { versionNegotiation });
   try {
     await client.connect(new StreamableHTTPClientTransport(url));
     return await use(client);
@@ -76,5 +77,22 @@ describe('http server, WDIO_MCP_TOOLS=gated', () => {
     await withClient(url, (client) => client.callTool({ name: 'enable_tools', arguments: { groups: ['cookies'] } }));
 
     expect(await listToolNames(url)).toContain('get_cookies');
+  }, BOOT_TIMEOUT_MS * 2);
+});
+
+describe('http server, protocol era', () => {
+  it('negotiates 2026-07-28 in auto mode', async () => {
+    const url = await startServer({});
+    await withClient(url, async (client) => {
+      expect(client.getNegotiatedProtocolVersion()).toBe(MODERN_PROTOCOL_VERSION);
+    }, { mode: 'auto' });
+  }, BOOT_TIMEOUT_MS * 2);
+
+  it('negotiates 2025-11-25 for a legacy client and lists tools', async () => {
+    const url = await startServer({});
+    await withClient(url, async (client) => {
+      expect(client.getNegotiatedProtocolVersion()).toBe(LEGACY_PROTOCOL_VERSION);
+      expect((await client.listTools()).tools.map((tool) => tool.name)).toContain('enable_tools');
+    }, { mode: 'legacy' });
   }, BOOT_TIMEOUT_MS * 2);
 });
