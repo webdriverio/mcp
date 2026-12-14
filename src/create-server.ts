@@ -32,7 +32,7 @@ import {
   setGeolocationToolDefinition,
 } from './tools/device.tool';
 import { executeScriptTool, executeScriptToolDefinition } from './tools/execute-script.tool';
-import { getElementsTool, getElementsToolDefinition } from './tools/get-elements.tool';
+import { createGetElementsTool, getElementsToolDefinition } from './tools/get-elements.tool';
 import { launchChromeTool, launchChromeToolDefinition } from './tools/launch-chrome.tool';
 import { emulateDeviceTool, emulateDeviceToolDefinition } from './tools/emulate-device.tool';
 import { withRecording } from './recording/step-recorder';
@@ -77,7 +77,8 @@ import { switchFrameTool, switchFrameToolDefinition } from './tools/switch-frame
 import { listAppsTool, listAppsToolDefinition, uploadAppTool, uploadAppToolDefinition } from './tools/cloud-provider.tool';
 import { queryDocsTool, queryDocsToolDefinition } from './tools/query-docs.tool';
 import { screenshotTool, screenshotToolDefinition } from './tools/screenshot.tool';
-import { snapshotTool, snapshotToolDefinition } from './tools/snapshot.tool';
+import { createSnapshotTool, snapshotToolDefinition } from './tools/snapshot.tool';
+import { parseOutputMode, type OutputMode } from './utils/file-output';
 import { performActionsTool, performActionsToolDefinition, pressKeyTool, pressKeyToolDefinition, selectOptionTool, selectOptionToolDefinition } from './tools/page-input.tool';
 import { accessibilityTool, accessibilityToolDefinition } from './tools/accessibility.tool';
 import { getTabsTool, getTabsToolDefinition } from './tools/get-tabs.tool';
@@ -136,7 +137,10 @@ export function serverInstructions(gated: boolean): string {
 
 export function createServer(
   defaultNetworkLogs = parseNetworkLogsMode(process.env.WDIO_MCP_NETWORK_LOGS),
-  { gated = false }: { gated?: boolean } = {},
+  {
+    gated = false,
+    defaultOutputMode = parseOutputMode(process.env.WDIO_MCP_OUTPUT_MODE),
+  }: { gated?: boolean; defaultOutputMode?: OutputMode } = {},
 ): McpServer {
   const server = new McpServer({
     title: 'WebdriverIO MCP Server',
@@ -202,7 +206,7 @@ export function createServer(
   registerTool(selectOptionToolDefinition, instrument('select_option', selectOptionTool));
   registerTool(pressKeyToolDefinition, instrument('press_key', pressKeyTool));
   registerTool(performActionsToolDefinition, instrument('perform_actions', performActionsTool));
-  registerTool(snapshotToolDefinition, snapshotTool);
+  registerTool(snapshotToolDefinition, createSnapshotTool(defaultOutputMode));
 
   registerTool(setCookieToolDefinition, instrument('set_cookie', setCookieTool));
   registerTool(deleteCookiesToolDefinition, instrument('delete_cookies', deleteCookiesTool));
@@ -223,7 +227,7 @@ export function createServer(
   registerTool(getMockCallsToolDefinition, instrument('get_mock_calls', getMockCallsTool));
   registerTool(manageMockToolDefinition, instrument('manage_mock', manageMockTool));
   registerTool(triggerElectronDeeplinkToolDefinition, instrument('trigger_electron_deeplink', triggerElectronDeeplinkTool));
-  registerTool(getElementsToolDefinition, getElementsTool);
+  registerTool(getElementsToolDefinition, createGetElementsTool(defaultOutputMode));
   registerTool(openWebExtensionToolDefinition, instrument('open_web_extension', openWebExtensionTool));
 
   registerTool(listAppsToolDefinition, listAppsTool);
