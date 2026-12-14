@@ -10,7 +10,8 @@ import { clientLine, initializeClientInfo } from './utils/client-info';
 import { closeAllSessions, killAllDriverTrees } from './session/lifecycle';
 import { parseNetworkLogsMode } from './tools/session.tool';
 import { createServer } from './create-server';
-import { gateTools } from './toolsets';
+import { gateTools, GROUPS, groupsListedFromStart } from './toolsets';
+import { getToolSettings } from './session/state';
 
 console.log = (...args) => console.error('[LOG]', ...args);
 console.info = (...args) => console.error('[INFO]', ...args);
@@ -30,6 +31,12 @@ async function main() {
     process.exit(1);
   }
   const gated = gateTools(process.env, args.allTools);
+  // Read once for the process: enable_tools adds to the same set, and an HTTP server is built per request.
+  const startup = groupsListedFromStart(process.env);
+  if (startup.unknown.length) {
+    console.error(`[WARN] WDIO_MCP_TOOLS: no tool group named ${startup.unknown.join(', ')}. Use all, or a comma-separated list of: ${Object.keys(GROUPS).join(', ')}.`);
+  }
+  startup.groups.forEach((group) => getToolSettings().enabledGroups.add(group));
 
   if (args.http) {
     const handle: http.RequestListener = (req, res) => {
