@@ -9,7 +9,7 @@ import { installCrashHandlers } from './utils/crash-handlers';
 import { clientLine, initializeClientInfo } from './utils/client-info';
 import { closeAllSessions, killAllDriverTrees } from './session/lifecycle';
 import { parseNetworkLogsMode } from './tools/session.tool';
-import { cleanupAllOutputFiles, parseOutputMode, pruneStaleOutputFiles } from './utils/file-output';
+import { cleanupAllOutputFiles, parseOutputMode } from './utils/file-output';
 import { createServer } from './create-server';
 import { gateTools } from './toolsets';
 
@@ -23,7 +23,6 @@ const defaultOutputMode = parseOutputMode(process.env.WDIO_MCP_OUTPUT_MODE);
 
 async function main() {
   installCrashHandlers(process, console.error);
-  pruneStaleOutputFiles();
   process.on('exit', killAllDriverTrees);
   process.on('exit', cleanupAllOutputFiles);
   let args: ParsedArgs;

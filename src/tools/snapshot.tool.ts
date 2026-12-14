@@ -5,9 +5,8 @@ import type { ToolDefinition } from '../types/tool';
 import { coerceBoolean } from '../utils/zod-helpers';
 import { agentFor, errorResult, noSession, runAction, withActionTimeout } from '../session/agent';
 import {
+  formatFileOutputResult,
   resolveOutputMode,
-  summarizeSnapshot,
-  writeSessionOutputFile,
   type OutputMode,
 } from '../utils/file-output';
 import { SNAPSHOT_MAX_CHARS } from '../utils/snapshot-text';
@@ -25,7 +24,7 @@ export const snapshotToolDefinition: ToolDefinition = {
     viewport: coerceBoolean.optional().default(false).describe('Only what is on screen'),
     selectors: coerceBoolean.optional().default(false).describe('End each ref line with a selector for test code'),
     outputMode: outputModeEnum.optional().describe('Return snapshot inline (default, or WDIO_MCP_OUTPUT_MODE) or write to a temp file and return its path + summary'),
-    outputDir: z.string().min(1).optional().describe('Directory for outputMode: "file" (defaults to WDIO_MCP_OUTPUT_DIR or OS temp dir; creates a private 0700 wdio-mcp-outputs-* subdirectory when pointing at a shared directory)'),
+    outputDir: z.string().min(1).optional().describe('Directory for outputMode: "file" (defaults to WDIO_MCP_OUTPUT_DIR or OS temp dir)'),
   },
 };
 
@@ -70,20 +69,12 @@ export function createSnapshotTool(defaultOutputMode?: OutputMode): ToolCallback
             .filter((item): item is { type: 'text'; text: string } => item.type === 'text')
             .map(item => item.text)
             .join('\n');
-          const { filePath, bytes, lines, usedPrivateSubdir } = writeSessionOutputFile({
+          return formatFileOutputResult({
+            label: 'Snapshot',
             kind: 'snapshot-find',
             content: text,
-            ext: 'txt',
             outputDir,
           });
-          const { root, refCount } = summarizeSnapshot(text);
-          const subdirNote = usedPrivateSubdir ? '; written to private 0700 subdirectory because outputDir is shared' : '';
-          return {
-            content: [{
-              type: 'text',
-              text: `Snapshot written to ${filePath} (root: ${root}, ${refCount} refs, ${lines} lines, ${bytes} bytes${subdirNote})`,
-            }],
-          };
         } catch (e) {
           return errorResult(e);
         }
@@ -105,20 +96,13 @@ export function createSnapshotTool(defaultOutputMode?: OutputMode): ToolCallback
       );
       const text = [snapshot.text, ...(snapshot.notes ?? [])].join('\n');
       if (effectiveOutputMode === 'file') {
-        const { filePath, bytes, lines, usedPrivateSubdir } = writeSessionOutputFile({
+        return formatFileOutputResult({
+          label: 'Snapshot',
           kind: 'snapshot',
           content: text,
-          ext: 'txt',
+          summaryText: snapshot.text,
           outputDir,
         });
-        const { root, refCount } = summarizeSnapshot(snapshot.text);
-        const subdirNote = usedPrivateSubdir ? '; written to private 0700 subdirectory because outputDir is shared' : '';
-        return {
-          content: [{
-            type: 'text',
-            text: `Snapshot written to ${filePath} (root: ${root}, ${refCount} refs, ${lines} lines, ${bytes} bytes${subdirNote})`,
-          }],
-        };
       }
       return { content: [{ type: 'text', text }] };
     } catch (e) {
