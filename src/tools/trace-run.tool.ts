@@ -22,7 +22,7 @@ const READ_ONLY = { readOnlyHint: true, idempotentHint: true } as const;
 export const traceOpenToolDefinition: ToolDefinition = {
   name: 'trace_open',
   description: [
-    'Open a devtools trace.zip (WebdriverIO, Selenium, Nightwatch, Python, or this server\'s own) to debug a failed run. Returns its id and a summary: outcome, first error, failed tests.',
+    'Open a trace.zip (WebdriverIO, Selenium, Nightwatch, Python, this server\'s own, or another test tool\'s in the same format) to debug a failed run. Returns its id and a summary: outcome, first error, failed tests.',
     'location: a zip, a run\'s output folder (pick the test with uid + specFile), or an https URL such as a span\'s devtools.artifact.url.',
     'Then: trace_errors, trace_action on a failed callId, trace_console/trace_network around it, trace_snapshot for the page.',
   ].join('\n'),
