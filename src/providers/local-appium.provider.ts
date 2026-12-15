@@ -3,6 +3,7 @@ import { buildIOSCapabilities, buildAndroidCapabilities, getAppiumServerConfig, 
 
 export type LocalAppiumOptions = {
   platform: 'ios' | 'android';
+  browser?: string;
   appPath?: string;
   deviceName: string;
   platformVersion?: string;
@@ -34,7 +35,8 @@ export class LocalAppiumProvider implements SessionProvider {
 
   buildCapabilities(options: Record<string, unknown>): Record<string, unknown> {
     const platform = options.platform as string;
-    const appPath = options.appPath as string | undefined;
+    const browser = options.browser as string | undefined;
+    const appPath = browser ? undefined : (options.appPath as string | undefined);
     const deviceName = options.deviceName as string;
     const platformVersion = options.platformVersion as string | undefined;
     const autoGrantPermissions = options.autoGrantPermissions as boolean | undefined;
@@ -44,7 +46,7 @@ export class LocalAppiumProvider implements SessionProvider {
     const noReset = options.noReset as boolean | undefined;
     const fullReset = options.fullReset as boolean | undefined;
     const newCommandTimeout = options.newCommandTimeout as number | undefined;
-    const appWaitActivity = options.appWaitActivity as string | undefined;
+    const appWaitActivity = browser ? undefined : (options.appWaitActivity as string | undefined);
     const userCapabilities = (options.capabilities as Record<string, unknown> | undefined) ?? {};
 
     const capabilities: Record<string, any> = platform.toLowerCase() === 'ios'
@@ -75,6 +77,7 @@ export class LocalAppiumProvider implements SessionProvider {
 
     const mergedCapabilities = {
       ...capabilities,
+      ...(browser ? { browserName: browser } : {}),
       ...userCapabilities,
     };
 
@@ -93,7 +96,9 @@ export class LocalAppiumProvider implements SessionProvider {
   }
 
   shouldAutoDetach(options: Record<string, unknown>): boolean {
-    return options.noReset === true || (!options.appPath && !hasAppCapability(options.capabilities as Record<string, unknown> | undefined));
+    const capabilities = options.capabilities as Record<string, unknown> | undefined;
+    const hasBrowser = Boolean(options.browser || capabilities?.browserName);
+    return options.noReset === true || (!options.appPath && !hasBrowser && !hasAppCapability(capabilities));
   }
 }
 

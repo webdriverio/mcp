@@ -58,4 +58,46 @@ describe('LocalAppiumProvider', () => {
   it('shouldAutoDetach false when app comes from capabilities', () => {
     expect(localAppiumProvider.shouldAutoDetach({ capabilities: { 'appium:app': 'x' } })).toBe(false);
   });
+
+  it('sets browserName and omits app capabilities for Android mobile browser', () => {
+    const caps = localAppiumProvider.buildCapabilities({
+      platform: 'android',
+      deviceName: 'Pixel 7',
+      browser: 'chrome',
+      appPath: '/path/to/app.apk',
+      appWaitActivity: '.MainActivity',
+    });
+    expect(caps.platformName).toBe('Android');
+    expect(caps.browserName).toBe('chrome');
+    expect(caps['appium:app']).toBeUndefined();
+    expect(caps['appium:appWaitActivity']).toBeUndefined();
+  });
+
+  it('sets browserName and omits appPath for iOS mobile browser', () => {
+    const caps = localAppiumProvider.buildCapabilities({
+      platform: 'ios',
+      deviceName: 'iPhone 15',
+      browser: 'safari',
+      appPath: '/path/to/app.app',
+    });
+    expect(caps.platformName).toBe('iOS');
+    expect(caps.browserName).toBe('safari');
+    expect(caps['appium:app']).toBeUndefined();
+  });
+
+  it('allows user capabilities to override browserName', () => {
+    const caps = localAppiumProvider.buildCapabilities({
+      platform: 'android',
+      deviceName: 'Pixel 7',
+      browser: 'chrome',
+      capabilities: { browserName: 'Chrome' },
+    });
+    expect(caps.browserName).toBe('Chrome');
+  });
+
+  it('shouldAutoDetach false for mobile browser sessions unless noReset is set', () => {
+    expect(localAppiumProvider.shouldAutoDetach({ browser: 'chrome' })).toBe(false);
+    expect(localAppiumProvider.shouldAutoDetach({ capabilities: { browserName: 'safari' } })).toBe(false);
+    expect(localAppiumProvider.shouldAutoDetach({ browser: 'chrome', noReset: true })).toBe(true);
+  });
 });
