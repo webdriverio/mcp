@@ -20,7 +20,7 @@ export const traceListToolDefinition: ToolDefinition = {
   name: 'trace_list',
   description: [
     'The tests in a run\'s output folder, failed first, with outcome, attempts and zip: from its artifacts manifests, or from each zip\'s own rows when there are none (Python).',
-    'Then trace_open with the folder and a test\'s uid + specFile, or with its zip.',
+    'Then trace_open with the folder and a test\'s uid + specFile, plus its sessionId when the test ran in several sessions, or with its zip.',
   ].join('\n'),
   inputSchema: {
     folder: z.string().describe('Output folder, such as test-results'),
