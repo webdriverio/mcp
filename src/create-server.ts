@@ -115,6 +115,16 @@ import {
   traceSnapshotToolDefinition,
 } from './tools/trace-page.tool';
 import { TRACE_DATA_NOTE } from '@wdio/devtools-trace-query';
+import {
+  traceCompareTool,
+  traceCompareToolDefinition,
+  traceListTool,
+  traceListToolDefinition,
+  traceSourceTool,
+  traceSourceToolDefinition,
+  traceTimelineTool,
+  traceTimelineToolDefinition,
+} from './tools/trace-read.tool';
 
 const SESSION_TARGET_SCHEMA = z.string().optional().describe('Target session: map name or sessionId. Omit to use the default session.');
 
@@ -277,6 +287,10 @@ export function createServer(
   registerTool(traceSnapshotToolDefinition, traceSnapshotTool);
   registerTool(traceScreenshotToolDefinition, traceScreenshotTool);
   registerTool(traceTranscriptToolDefinition, traceTranscriptTool);
+  registerTool(traceListToolDefinition, traceListTool);
+  registerTool(traceTimelineToolDefinition, traceTimelineTool);
+  registerTool(traceSourceToolDefinition, traceSourceTool);
+  registerTool(traceCompareToolDefinition, traceCompareTool);
 
   if (gated) {
     const visibility = setupToolVisibility(tools, registerTool, { notify: () => server.sendToolListChanged() });
