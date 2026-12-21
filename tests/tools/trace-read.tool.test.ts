@@ -83,6 +83,16 @@ describe('trace_list, trace_timeline, trace_source and trace_compare', () => {
     await close();
   });
 
+  it('refuses a callId given with a file and line rather than pick one', async () => {
+    const { client, close } = await connect();
+    const trace = await open(client, NIGHTWATCH_ZIP);
+    const callId = await failedCallId(client, trace);
+    const result = await call(client, 'trace_source', { trace, callId, file: 'login.js', line: 1 });
+    expect(result.isError).toBe(true);
+    expect(JSON.stringify(result.content)).toContain('not both');
+    await close();
+  });
+
   it('finds no divergence in a trace against itself, and one between two adapters\' runs', async () => {
     const { client, close } = await connect();
     const a = await open(client, NIGHTWATCH_ZIP);

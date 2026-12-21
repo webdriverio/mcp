@@ -62,7 +62,7 @@ export const traceTimelineTool: ToolCallback = async ({ trace, maxChars, ...quer
 
 export const traceSourceToolDefinition: ToolDefinition = {
   name: 'trace_source',
-  description: 'Test source the trace captured, around an action\'s call site (callId) or a file and line, `>` on the line.',
+  description: 'Test source the trace captured, around an action\'s call site (callId) or a file and line, not both; `>` on the line.',
   inputSchema: {
     ...traceIdSchema,
     callId: z.string().optional(),
@@ -79,11 +79,8 @@ type SourceArgs = { trace: string; callId?: string; file?: string; line?: number
 
 export const traceSourceTool: ToolCallback = async ({ trace, callId, file, line, contextLines, maxChars }: SourceArgs) => {
   try {
-    if (callId === undefined && (file === undefined || line === undefined)) {
-      throw new Error('Pass callId, or file with line');
-    }
-    const site = callId !== undefined ? { callId } : { file: file!, line: line! };
-    return traceResult(traceSource(traceById(trace), { ...site, contextLines, maxChars: budget(maxChars) }));
+    // The library refuses neither or both, so a callId given with a file and line is not quietly preferred.
+    return traceResult(traceSource(traceById(trace), { callId, file, line, contextLines, maxChars: budget(maxChars) }));
   } catch (e) {
     return errorResult(e, 'trace_source');
   }
