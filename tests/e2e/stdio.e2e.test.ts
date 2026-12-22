@@ -69,6 +69,20 @@ describe('stdio server, WDIO_MCP_TOOLS=all', () => {
   }, BOOT_TIMEOUT_MS * 2);
 });
 
+describe('stdio server, WDIO_MCP_TOOLS=traces,cookies', () => {
+  it('lists those groups from the start and keeps the others behind enable_tools', async () => {
+    const { client, waitForStderr } = await connect('some-unknown-client', { WDIO_MCP_TOOLS: 'traces,cookies,nope' });
+    try {
+      const names = await listToolNames(client);
+      expect(names).toEqual(expect.arrayContaining(['trace_open', 'get_cookies', 'enable_tools']));
+      expect(names).not.toContain('mock');
+      expect(await waitForStderr('no tool group named nope')).toContain('no tool group named nope');
+    } finally {
+      await client.close();
+    }
+  }, BOOT_TIMEOUT_MS * 2);
+});
+
 describe('stdio server, WDIO_MCP_TOOLS=gated', () => {
   const clients: Client[] = [];
 
