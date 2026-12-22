@@ -838,7 +838,7 @@ They work in any MCP client, with any model that calls tools. The agent adds the
 
 | Tool                    | Description                                                                                                                                                   |
 |-------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `trace_open`            | Open a zip, a run's output folder (pick the test with `uid` and `specFile`), or an https URL such as an OpenTelemetry span's `devtools.artifact.url`. Returns the trace id the other tools take and a summary: outcome, first error, failed tests |
+| `trace_open`            | Open a zip, a run's output folder (pick the test with `uid` and `specFile`), or an https URL such as an OpenTelemetry span's `devtools.artifact.url`. Returns the trace id the other tools take and a summary: outcome, first error, failed tests, and `blankScreens`, the runs of actions whose screenshot is one flat colour, such as an app that hides its window from screenshots |
 | `trace_errors`          | Every error by time: failed actions and steps, console errors, failed requests, each with the `callId` to inspect                                            |
 | `trace_actions`         | The actions in order; filter by status, by a test or step `callId`, or by time                                                                               |
 | `trace_action`          | One action in full: arguments, result, the error with expected and actual, and the test source around its call site                                        |
