@@ -4,6 +4,7 @@ import type { ToolCallback } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { RecordedStep, SessionHistory } from '../types/recording';
 import { getState } from '../session/state';
 import { activeSessionId } from '../session/context';
+import { redactParams } from './redact-params';
 
 const recordedCode = new AsyncLocalStorage<string[]>();
 
@@ -57,7 +58,7 @@ export function withRecording(toolName: string, callback: ToolCallback): ToolCal
     const isError = (result as any).isError === true;
     appendStep(
       toolName,
-      params as Record<string, unknown>,
+      redactParams(params as Record<string, unknown>),
       isError ? 'error' : 'ok',
       Date.now() - start,
       isError ? extractErrorText(result) : undefined,
