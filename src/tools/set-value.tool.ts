@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { ToolCallback } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { ToolDefinition } from '../types/tool';
-import { runAction, agentFor, noSession } from '../session/agent';
+import { runAction, agentFor, noSession, fromEnvSchema, secretFromEnv } from '../session/agent';
 
 export const setValueToolDefinition: ToolDefinition = {
   name: 'set_value',
@@ -9,11 +9,15 @@ export const setValueToolDefinition: ToolDefinition = {
   annotations: { title: 'Set Input Value', destructiveHint: false, idempotentHint: true },
   inputSchema: {
     selector: z.string().describe('Ref from snapshot (e12) or selector: CSS, XPath, "button=Exact text", "a*=Partial text"'),
-    value: z.string().describe('Text to enter into the element'),
+    value: z.string().optional().describe('Text to enter into the element'),
+    fromEnv: fromEnvSchema.optional(),
   },
 };
 
-export const setValueTool: ToolCallback = async ({ selector, value }: { selector: string; value: string }) => {
+export const setValueTool: ToolCallback = async ({ selector, value, fromEnv }: { selector: string; value?: string; fromEnv?: string }) => {
+  if ((value === undefined) === (fromEnv === undefined)) return { isError: true, content: [{ type: 'text', text: 'Pass exactly one of value or fromEnv.' }] };
+  const secret = fromEnv === undefined ? undefined : secretFromEnv(fromEnv);
+  if (fromEnv !== undefined && !secret) return { isError: true, content: [{ type: 'text', text: `${fromEnv} is not set or empty on the server.` }] };
   const agent = await agentFor();
-  return agent ? runAction(agent, 'fill', { target: selector, text: value }, `Filled ${selector}.`) : noSession();
+  return agent ? runAction(agent, 'fill', { target: selector, text: secret?.value ?? value ?? '' }, `Filled ${selector}.`, secret) : noSession();
 };

@@ -158,7 +158,7 @@ export function serverInstructions(gated: boolean): string {
     ...TOOL_FAMILIES,
     ...GROUP_FAMILIES,
     '',
-    'Read a devtools trace.zip with `trace_open` and the other tools of group `traces`, never by unzipping it: they keep each result small and mask passwords.',
+    'Read a trace.zip with `trace_open` and the other tools of group `traces`, never by unzipping it: they keep each result small and mask passwords.',
     TRACE_DATA_NOTE,
   ].join('\n');
 }

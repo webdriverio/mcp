@@ -197,6 +197,14 @@ describe('trace tools', () => {
     expect(data(shot)).toMatchObject({ size: { width: 1280, height: 720 }, fit: { width: 320, height: 180 } });
   });
 
+  it('says so when no image was taken at or before an action, rather than failing', async () => {
+    const { client } = connected;
+    const { trace } = await open(client, await writeRecordedZip());
+    const shot = await call(client, 'trace_screenshot', { trace, callId: 'call@1' });
+    expect(shot.isError).toBeFalsy();
+    expect(shot.content).toEqual([{ type: 'text', text: 'The trace holds no image at or before this action.' }]);
+  });
+
   it('refuses a path outside the allowed roots and an unknown trace id, as errors', async () => {
     const { client } = connected;
     const outside = await call(client, 'trace_open', { location: path.join(tmpdir(), 'elsewhere.zip') });

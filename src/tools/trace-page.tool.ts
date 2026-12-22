@@ -142,6 +142,7 @@ type ScreenshotArgs = { trace: string; callId: string; maxEdge?: number };
 export const traceScreenshotTool: ToolCallback = async ({ trace, callId, maxEdge }: ScreenshotArgs): Promise<CallToolResult> => {
   try {
     const shot = await traceScreenshot(traceById(trace), callId, { maxEdge });
+    if (!shot) return { content: [{ type: 'text', text: 'The trace holds no image at or before this action.' }] };
     if ('unavailable' in shot) return traceResult(shot);
     const { bytes: _bytes, ...about } = shot;
     return {

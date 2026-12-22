@@ -16,7 +16,7 @@ beforeEach(() => {
 describe('click_element and set_value', () => {
   it('no longer take the unused timeout and scrollToView params', () => {
     expect(Object.keys(clickToolDefinition.inputSchema)).toEqual(['selector']);
-    expect(Object.keys(setValueToolDefinition.inputSchema)).toEqual(['selector', 'value']);
+    expect(Object.keys(setValueToolDefinition.inputSchema)).toEqual(['selector', 'value', 'fromEnv']);
   });
 
   it('answer with the no-session error when no session is active', async () => {
