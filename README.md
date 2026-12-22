@@ -848,12 +848,20 @@ They work in any MCP client, with any model that calls tools. The agent adds the
 | `trace_snapshot`        | The accessibility tree with locators at an action, as the page was then; scope it to a locator or text                                                      |
 | `trace_screenshot`      | The screenshot at an action as an image, longest side at most `maxEdge` (1024 by default)                                                                    |
 | `trace_transcript`      | The trace's `transcript.md`, a page of lines at a time                                                                                                       |
+| `trace_list`            | The tests in a run's output folder, failed first, with outcome, attempts and zip; takes a folder, not a trace id                                            |
+| `trace_timeline`        | Actions, console lines and requests merged in time order, in a window or around an action                                                                    |
+| `trace_source`          | The test source the trace captured, around an action's call site or a file and line                                                                          |
+| `trace_compare`         | Where two open traces first part: each side's action there with its error, the console and requests around it, and a count of what differs after             |
 
 | Variable                 | Default               | Description                                                                                         |
 |--------------------------|-----------------------|-----------------------------------------------------------------------------------------------------|
 | `WDIO_MCP_TRACE_ROOTS`   | the working directory | Comma-separated folders `trace_open` may read                                                       |
 | `WDIO_MCP_TRACE_HOSTS`   | none                  | Comma-separated hosts `trace_open` may fetch an https trace from                                    |
 | `WDIO_MCP_TRACE_REDACT`  | on                    | `off` returns typed passwords and credential headers as recorded                                    |
+| `WDIO_MCP_TRACE_REDACT_HEADERS` | none           | Comma-separated header names masked like `Authorization`                                            |
+| `WDIO_MCP_TRACE_REDACT_QUERY_PARAMS` | none      | Comma-separated query parameter names whose values are masked in every URL and text                 |
+| `WDIO_MCP_TRACE_REDACT_BODY_FIELDS` | none       | Comma-separated JSON keys and form fields whose values are masked                                   |
+| `WDIO_MCP_TRACE_REDACT_TEXTS` | none             | Comma-separated literal values, 4 characters or more, masked wherever they appear                   |
 
 Whatever a tool returns is sent to your model provider. Typed passwords and the `Authorization`, `Proxy-Authorization`, `Cookie` and `Set-Cookie` headers are masked as the tools read the trace, but the file itself is unchanged and screenshots are not masked; mask values when the run is recorded (`maskInputs`, on by default in every adapter) to keep them out of the file. `trace_open` also reads the zips this server records with `start_session({ trace: true })` (see [Trace Recording](#trace-recording)).
 

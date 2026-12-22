@@ -41,7 +41,7 @@ export const GROUPS = {
   elements: { tools: ['get_elements'], desc: 'accessibility tree with selectors' },
   'cloud-apps': { tools: ['list_apps', 'upload_app'], desc: 'upload and list mobile apps on BrowserStack, Sauce Labs, TestMu, TestingBot, Digital.ai' },
   traces: {
-    tools: ['trace_open', 'trace_errors', 'trace_actions', 'trace_action', 'trace_console', 'trace_network', 'trace_network_request', 'trace_snapshot', 'trace_screenshot', 'trace_transcript'],
+    tools: ['trace_open', 'trace_errors', 'trace_actions', 'trace_action', 'trace_console', 'trace_network', 'trace_network_request', 'trace_snapshot', 'trace_screenshot', 'trace_transcript', 'trace_list', 'trace_timeline', 'trace_source', 'trace_compare'],
     desc: 'debug a failed test run from its trace.zip, no browser needed',
   },
 } as const;
