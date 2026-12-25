@@ -41,6 +41,13 @@ describe('serverInstructions', () => {
     expect(serverInstructions(true)).not.toMatch(/call enable_tools/);
   });
 
+  it.each([false, true])('includes the WebdriverIO knowledge block (gated: %s)', (gated) => {
+    const text = serverInstructions(gated);
+    for (const token of ['WebdriverIO knowledge:', '`query_docs` has the current details', 'Vitest', 'Built in, so search the docs', 'is a standalone script', 'Services and integrations cover', 'Do not pin a WebdriverIO major']) {
+      expect(text).toContain(token);
+    }
+  });
+
   it.each([false, true])('names only tools, groups and resources that are registered (gated: %s)', async (gated) => {
     const registered = new Set(await listedTools('test-client'));
     const referenced = [...serverInstructions(gated).matchAll(/`([^`]+)`/g)].map((match) => match[1]);
