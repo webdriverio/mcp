@@ -1,6 +1,22 @@
 import { describe, it, expect, vi } from 'vitest';
-import { localBrowserProvider, matchHeadedUserAgent } from '../../src/providers/local-browser.provider';
+import { assertDisplayAvailable, localBrowserProvider, matchHeadedUserAgent } from '../../src/providers/local-browser.provider';
 import { ACTION_TIMEOUT_MS } from '../../src/session/agent';
+
+describe('assertDisplayAvailable', () => {
+  it('throws for a visible Linux window without DISPLAY or WAYLAND_DISPLAY', () => {
+    expect(() => assertDisplayAvailable(false, {}, 'linux')).toThrow('No display: DISPLAY and WAYLAND_DISPLAY are unset, so a visible browser cannot open. Start with headless: true, or set DISPLAY.');
+  });
+
+  it('allows a visible Linux window with X or Wayland', () => {
+    expect(() => assertDisplayAvailable(false, { DISPLAY: ':0' }, 'linux')).not.toThrow();
+    expect(() => assertDisplayAvailable(false, { WAYLAND_DISPLAY: 'wayland-0' }, 'linux')).not.toThrow();
+  });
+
+  it('allows headless sessions and other platforms without a display', () => {
+    expect(() => assertDisplayAvailable(true, {}, 'linux')).not.toThrow();
+    expect(() => assertDisplayAvailable(false, {}, 'darwin')).not.toThrow();
+  });
+});
 
 describe('LocalBrowserProvider', () => {
   it('fails BiDi commands after 30s instead of the 180s default', () => {
