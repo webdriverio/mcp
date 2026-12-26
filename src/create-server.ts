@@ -118,6 +118,15 @@ const GROUP_FAMILIES = (Object.keys(GROUPS) as ToolGroup[]).map((group) => {
   return `- Group \`${group}\`: ${desc}. Tools: ${tools.map((tool) => `\`${tool}\``).join(', ')}. Keywords: ${GROUP_KEYWORDS[group]}.`;
 });
 
+const WDIO_KNOWLEDGE = [
+  'WebdriverIO knowledge: your training data on WebdriverIO is thin and often from older majors. Below are examples of what exists, not a complete list; `query_docs` has the current details.',
+  '- Test frameworks: Mocha, Jasmine, Cucumber and Vitest.',
+  '- Built in, so search the docs before hand-writing one. Writing tests: selectors, auto-waiting, timeouts, assertions, custom matchers, page objects, mocks and spies, emulation, snapshots, custom commands, parameterized tests, multiremote. Running tests: configuration, capabilities, TypeScript, headless, parallel runs, sharding, retries, watch mode, proxies, cloud and CI. Web: component testing in real browsers. Debugging: REPL, DevTools, recording. Extending: custom services and reporters.',
+  '- Services and integrations cover visual, accessibility, mobile, desktop, cloud and performance testing.',
+  '- Do not pin a WebdriverIO major from memory; check the current version before installing, and keep the CLI, runner, framework and reporter packages on the same major.',
+  '- `wdio://session/current/code` is a standalone script for browser, mobile and cloud sessions. To use it in a testrunner project, move its steps into a spec.',
+];
+
 export function serverInstructions(gated: boolean): string {
   return 'MCP server for browser, local Electron application, and mobile app automation using WebdriverIO. Supports Chrome, Firefox, Edge, Safari, Electron renderer automation and main-process scripts, plus iOS/Android native app testing via Appium.' + [
     '',
@@ -125,6 +134,8 @@ export function serverInstructions(gated: boolean): string {
     '- snapshot, then act with refs.',
     '- Several steps in a row (fill a form, then submit): ONE perform_actions call.',
     '- Refs from the latest result stay valid until the page changes.',
+    '',
+    ...WDIO_KNOWLEDGE,
     '',
     gated
       ? 'Tool families. The Group lines below are hidden by default; if enable_tools is listed, call it with a group name or "all":'

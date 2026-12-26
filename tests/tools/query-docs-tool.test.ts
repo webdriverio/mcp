@@ -33,6 +33,11 @@ describe('query_docs tool', () => {
     expect(queryDocsToolDefinition.inputSchema).toBeTruthy();
   });
 
+  it('tells the agent to search again under another name before claiming a feature is missing', () => {
+    expect(queryDocsToolDefinition.description).toContain('Before saying WebdriverIO lacks a feature');
+    expect(queryDocsToolDefinition.description).toContain('try another name before concluding it doesn\'t exist');
+  });
+
   it('returns matching docs on the happy path', async () => {
     const result = await callTool({ query: 'waitUntil' });
     expect(result.isError).toBeFalsy();

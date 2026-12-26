@@ -12,8 +12,7 @@ const DEFAULT_LIMIT = 5;
 export const queryDocsToolDefinition: ToolDefinition = {
   name: 'query_docs',
   description: [
-    'Search the official WebdriverIO documentation and return the most relevant excerpts with page, section and source URL.',
-    'Use before answering any question about WebdriverIO APIs, configuration, services, reporters, selectors, or debugging.',
+    "Search the official WebdriverIO documentation and return the most relevant excerpts with page, section and source URL. Use before answering any question about WebdriverIO APIs, configuration, services, reporters, selectors, assertions, or debugging. Before saying WebdriverIO lacks a feature, or writing a hand-made wait, helper or selector workaround, search for the feature by its likely name; if the excerpts don't show it, try another name before concluding it doesn't exist.",
     '',
     'Query with 2-3 distinctive keywords, never a sentence: "appium setup", "devtools trace.zip" and "allure reporter" each return the right page first, while "how do I wire up appium in my config file" does not.',
     'A word can also collide with an unrelated page — `wire` matches Wire Protocol — so if a query misses, retry with the exact page title, which beats any paraphrase.',
