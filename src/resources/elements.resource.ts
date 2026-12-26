@@ -2,6 +2,7 @@ import type { ResourceDefinition } from '../types/resource';
 import { getBrowser } from '../session/state';
 import { getSnapshot } from '@wdio/elements';
 import { truncateSnapshot } from '../utils/snapshot-text';
+import { isMobilecliSession } from '../session/agent';
 
 const ELEMENTS_URI = 'wdio://session/current/elements';
 
@@ -12,8 +13,10 @@ export const elementsResource: ResourceDefinition = {
   handler: async () => {
     try {
       const browser = getBrowser();
-      const { text } = await getSnapshot(browser, { inViewportOnly: true });
-      return { contents: [{ uri: ELEMENTS_URI, mimeType: 'text/plain', text: truncateSnapshot(text) }] };
+      const mobilecli = isMobilecliSession();
+      const { text } = await getSnapshot(browser, { inViewportOnly: !mobilecli });
+      const note = 'all elements (viewport filtering not supported with driver mobilecli)';
+      return { contents: [{ uri: ELEMENTS_URI, mimeType: 'text/plain', text: truncateSnapshot(mobilecli ? `${note}\n${text}` : text) }] };
     } catch (e) {
       return {
         contents: [{

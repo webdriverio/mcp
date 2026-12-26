@@ -214,6 +214,8 @@ describe('generateCode - header', () => {
     ['an xpath selector', '//android.widget.Button'],
     ['a grouped xpath selector', '(//android.widget.Button)[1]'],
     ['an android= selector', 'android=new UiSelector().textContains(Save)'],
+    ['a root-relative xpath selector', '/hierarchy/android.widget.Button'],
+    ['a dot-relative xpath selector', './/android.widget.Button'],
   ])('prepends the mobilecli selector note when the script has %s', (_, selector) => {
     const code = generateCode(mobilecliHistory(selector));
     expect(code.split('\n')[0]).toContain('-android uiautomator/xpath selectors that @wdio/mobilecli-driver does not support yet (webdriverio/webdriverio#16664)');

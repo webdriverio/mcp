@@ -447,7 +447,7 @@ function bsStatusUpdateLines(sessionType: 'browser' | 'ios' | 'android'): string
 
 const MOBILECLI_SELECTOR_NOTE = '// The exported script uses -android uiautomator/xpath selectors that @wdio/mobilecli-driver does not support yet (webdriverio/webdriverio#16664), so replay needs those strategies.';
 
-const MOBILECLI_UNSUPPORTED_SELECTOR = /android=|['"`]\(?\/\//;
+const MOBILECLI_UNSUPPORTED_SELECTOR = /android=|['"`]\(*(?:\.{0,2}\/|\*\/\/)(?!['"`])/;
 
 export function generateCode(history: SessionHistory): string {
   const code = generateScript(history);
