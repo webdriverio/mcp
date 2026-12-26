@@ -210,19 +210,14 @@ describe('generateCode - header', () => {
     expect(code).toContain('"port": 12000');
   });
 
-  it.each([
-    ['an xpath selector', '//android.widget.Button'],
-    ['a grouped xpath selector', '(//android.widget.Button)[1]'],
-    ['an android= selector', 'android=new UiSelector().textContains(Save)'],
-    ['a root-relative xpath selector', '/hierarchy/android.widget.Button'],
-    ['a dot-relative xpath selector', './/android.widget.Button'],
-  ])('prepends the mobilecli selector note when the script has %s', (_, selector) => {
-    const code = generateCode(mobilecliHistory(selector));
-    expect(code.split('\n')[0]).toContain('-android uiautomator/xpath selectors that @wdio/mobilecli-driver does not support yet (webdriverio/webdriverio#16664)');
+  it('prepends the mobilecli selector note to a mobilecli script', () => {
+    expect(generateCode(mobilecliHistory('#btn')).split('\n')[0]).toBe('// @wdio/mobilecli-driver supports only ~accessibility id, id and class name selectors (webdriverio/webdriverio#16664); android= and xpath selectors in this script will not replay yet.');
   });
 
-  it('omits the mobilecli selector note when the script has only CSS selectors', () => {
-    expect(generateCode(mobilecliHistory('#btn'))).not.toContain('does not support yet');
+  it('omits the mobilecli selector note for a non-mobilecli script', () => {
+    const history = mobilecliHistory('//android.widget.Button');
+    history.steps[0] = { ...history.steps[0], params: { platform: 'android' } };
+    expect(generateCode(history)).not.toContain('@wdio/mobilecli-driver supports only');
   });
 
   it('omits the mobilecli selector note for an app path and accessibility-id selectors', () => {
