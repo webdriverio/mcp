@@ -225,6 +225,12 @@ describe('generateCode - header', () => {
     expect(generateCode(mobilecliHistory('#btn'))).not.toContain('does not support yet');
   });
 
+  it('omits the mobilecli selector note for an app path and accessibility-id selectors', () => {
+    const history = mobilecliHistory('~id');
+    history.steps[0] = { ...history.steps[0], params: { platform: 'android', driver: 'mobilecli', app: '/home/u/app.apk' } };
+    expect(generateCode(history)).not.toContain('does not support yet');
+  });
+
   it('generates attach_session with attach() and preserves the external session', () => {
     const history: SessionHistory = {
       sessionId: 'existing-bs-session',
