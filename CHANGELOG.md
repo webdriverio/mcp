@@ -1,5 +1,17 @@
 # Changelog
 
+## [4.4.0](https://github.com/webdriverio/mcp/compare/v4.3.0...v4.4.0) (2026-12-26)
+
+### Features
+
+* migrate to MCP SDK v2 and negotiate MCP 2026-07-28 ([#251](https://github.com/webdriverio/mcp/issues/251)) ([02115e0](https://github.com/webdriverio/mcp/commit/02115e0cc6d01a0e9286daf67cbce19598936158)), closes [#231](https://github.com/webdriverio/mcp/issues/231) [#231](https://github.com/webdriverio/mcp/issues/231)
+* steer agents to the docs via server instructions and a query_docs absence guard ([#257](https://github.com/webdriverio/mcp/issues/257)) ([7fbbb80](https://github.com/webdriverio/mcp/commit/7fbbb80d3f9327c9a0da359fe6d96d3561810995))
+
+### Bug Fixes
+
+* cut agent friction in find, hints, headed start and script output ([#250](https://github.com/webdriverio/mcp/issues/250)) ([a500209](https://github.com/webdriverio/mcp/commit/a5002094b8b1d3d8658540415200787660661762))
+* record execute_script as it ran and type secrets from env vars ([#249](https://github.com/webdriverio/mcp/issues/249)) ([e8b3319](https://github.com/webdriverio/mcp/commit/e8b33191a713d8c7bf5f2a7ee27cec19c441378b))
+
 ## [4.3.0](https://github.com/webdriverio/mcp/compare/v4.2.0...v4.3.0) (2026-12-02)
 
 ### Features
