@@ -148,15 +148,16 @@ export const dragAndDropAction = async (args: {
     const { sourceSelector, targetSelector, x, y, duration } = args;
 
     const sourceElement = await browser.$(sourceSelector);
+    const options = duration === undefined ? {} : { duration };
 
     if (targetSelector) {
       const targetElement = await browser.$(targetSelector);
-      await sourceElement.dragAndDrop(targetElement, { duration });
+      await sourceElement.dragAndDrop(targetElement, options);
       return {
         content: [{ type: 'text', text: `Dragged ${sourceSelector} to ${targetSelector}` }],
       };
     } else if (x !== undefined && y !== undefined) {
-      await sourceElement.dragAndDrop({ x, y }, { duration });
+      await sourceElement.dragAndDrop({ x, y }, options);
       return {
         content: [{ type: 'text', text: `Dragged ${sourceSelector} by (${x}, ${y})` }],
       };
