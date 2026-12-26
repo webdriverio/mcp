@@ -15,7 +15,7 @@ import { withTimeout } from '../utils/with-timeout';
  */
 const agents = new WeakMap<WebdriverIO.Browser, Promise<AgentSession>>();
 
-function activeMetadata(): SessionMetadata | undefined {
+export function activeMetadata(): SessionMetadata | undefined {
   return activeSessionId() ? getState().sessionMetadata.get(activeSessionId()) : undefined;
 }
 

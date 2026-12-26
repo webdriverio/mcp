@@ -13,16 +13,16 @@ overrides:
   defu: ^6.1.7
   vitest>vite: ^7.3.2
   ip-address: ^10.1.1
-  webdriverio: https://pkg.pr.new/webdriverio/webdriverio@16664
-  webdriver: https://pkg.pr.new/webdriverio/webdriverio/webdriver@16664
-  '@wdio/session': https://pkg.pr.new/webdriverio/webdriverio/@wdio/session@16664
-  '@wdio/protocols': https://pkg.pr.new/webdriverio/webdriverio/@wdio/protocols@16664
-  '@wdio/types': https://pkg.pr.new/webdriverio/webdriverio/@wdio/types@16664
-  '@wdio/utils': https://pkg.pr.new/webdriverio/webdriverio/@wdio/utils@16664
-  '@wdio/config': https://pkg.pr.new/webdriverio/webdriverio/@wdio/config@16664
-  '@wdio/logger': https://pkg.pr.new/webdriverio/webdriverio/@wdio/logger@16664
-  '@wdio/repl': https://pkg.pr.new/webdriverio/webdriverio/@wdio/repl@16664
-  '@wdio/snapshot': https://pkg.pr.new/webdriverio/webdriverio/@wdio/snapshot@16664
+  webdriverio: https://pkg.pr.new/webdriverio/webdriverio@01d3ee4
+  webdriver: https://pkg.pr.new/webdriverio/webdriverio/webdriver@01d3ee4
+  '@wdio/session': https://pkg.pr.new/webdriverio/webdriverio/@wdio/session@01d3ee4
+  '@wdio/protocols': https://pkg.pr.new/webdriverio/webdriverio/@wdio/protocols@01d3ee4
+  '@wdio/types': https://pkg.pr.new/webdriverio/webdriverio/@wdio/types@01d3ee4
+  '@wdio/utils': https://pkg.pr.new/webdriverio/webdriverio/@wdio/utils@01d3ee4
+  '@wdio/config': https://pkg.pr.new/webdriverio/webdriverio/@wdio/config@01d3ee4
+  '@wdio/logger': https://pkg.pr.new/webdriverio/webdriverio/@wdio/logger@01d3ee4
+  '@wdio/repl': https://pkg.pr.new/webdriverio/webdriverio/@wdio/repl@01d3ee4
+  '@wdio/snapshot': https://pkg.pr.new/webdriverio/webdriverio/@wdio/snapshot@01d3ee4
 
 importers:
 
@@ -42,19 +42,19 @@ importers:
         version: 2.3.1
       '@wdio/electron-service':
         specifier: 10.4.1
-        version: 10.4.1(tsx@4.23.16)(webdriverio@https://pkg.pr.new/webdriverio/webdriverio@16664(puppeteer-core@25.19.0(yauzl@3.4.0))(yauzl@3.4.0))(yauzl@3.4.0)
+        version: 10.4.1(tsx@4.23.16)(webdriverio@https://pkg.pr.new/webdriverio/webdriverio@01d3ee4(puppeteer-core@25.19.0(yauzl@3.4.0))(yauzl@3.4.0))(yauzl@3.4.0)
       '@wdio/elements':
         specifier: ^1.3.0
-        version: 1.3.1(@wdio/snapshot@10.2.0(webdriverio@https://pkg.pr.new/webdriverio/webdriverio@16664(puppeteer-core@25.19.0(yauzl@3.4.0))(yauzl@3.4.0))(yauzl@3.4.0))(webdriverio@https://pkg.pr.new/webdriverio/webdriverio@16664(puppeteer-core@25.19.0(yauzl@3.4.0))(yauzl@3.4.0))
+        version: 1.3.1(@wdio/snapshot@10.2.0(webdriverio@https://pkg.pr.new/webdriverio/webdriverio@01d3ee4(puppeteer-core@25.19.0(yauzl@3.4.0))(yauzl@3.4.0))(yauzl@3.4.0))(webdriverio@https://pkg.pr.new/webdriverio/webdriverio@01d3ee4(puppeteer-core@25.19.0(yauzl@3.4.0))(yauzl@3.4.0))
       '@wdio/mobilecli-driver':
-        specifier: https://pkg.pr.new/webdriverio/webdriverio/@wdio/mobilecli-driver@16664
-        version: https://pkg.pr.new/webdriverio/webdriverio/@wdio/mobilecli-driver@16664(yauzl@3.4.0)
+        specifier: https://pkg.pr.new/webdriverio/webdriverio/@wdio/mobilecli-driver@01d3ee4
+        version: https://pkg.pr.new/webdriverio/webdriverio/@wdio/mobilecli-driver@01d3ee4(yauzl@3.4.0)
       '@wdio/protocols':
-        specifier: https://pkg.pr.new/webdriverio/webdriverio/@wdio/protocols@16664
-        version: https://pkg.pr.new/webdriverio/webdriverio/@wdio/protocols@16664
+        specifier: https://pkg.pr.new/webdriverio/webdriverio/@wdio/protocols@01d3ee4
+        version: https://pkg.pr.new/webdriverio/webdriverio/@wdio/protocols@01d3ee4
       '@wdio/session':
-        specifier: https://pkg.pr.new/webdriverio/webdriverio/@wdio/session@16664
-        version: https://pkg.pr.new/webdriverio/webdriverio/@wdio/session@16664(@wdio/electron-service@10.4.1(tsx@4.23.16)(webdriverio@https://pkg.pr.new/webdriverio/webdriverio@16664(puppeteer-core@25.19.0(yauzl@3.4.0))(yauzl@3.4.0))(yauzl@3.4.0))(tsx@4.23.16)(webdriverio@https://pkg.pr.new/webdriverio/webdriverio@16664(puppeteer-core@25.19.0(yauzl@3.4.0))(yauzl@3.4.0))(yauzl@3.4.0)
+        specifier: https://pkg.pr.new/webdriverio/webdriverio/@wdio/session@01d3ee4
+        version: https://pkg.pr.new/webdriverio/webdriverio/@wdio/session@01d3ee4(@wdio/electron-service@10.4.1(tsx@4.23.16)(webdriverio@https://pkg.pr.new/webdriverio/webdriverio@01d3ee4(puppeteer-core@25.19.0(yauzl@3.4.0))(yauzl@3.4.0))(yauzl@3.4.0))(tsx@4.23.16)(webdriverio@https://pkg.pr.new/webdriverio/webdriverio@01d3ee4(puppeteer-core@25.19.0(yauzl@3.4.0))(yauzl@3.4.0))(yauzl@3.4.0)
       '@xmldom/xmldom':
         specifier: 0.9.12
         version: 0.9.12
@@ -74,8 +74,8 @@ importers:
         specifier: ^1.1.18
         version: 1.2.0
       webdriverio:
-        specifier: https://pkg.pr.new/webdriverio/webdriverio@16664
-        version: https://pkg.pr.new/webdriverio/webdriverio@16664(puppeteer-core@25.19.0(yauzl@3.4.0))(yauzl@3.4.0)
+        specifier: https://pkg.pr.new/webdriverio/webdriverio@01d3ee4
+        version: https://pkg.pr.new/webdriverio/webdriverio@01d3ee4(puppeteer-core@25.19.0(yauzl@3.4.0))(yauzl@3.4.0)
       xpath:
         specifier: 0.0.36
         version: 0.0.36
@@ -105,8 +105,8 @@ importers:
         specifier: ^0.1.3
         version: 0.1.3(@typescript-eslint/eslint-plugin@8.57.2(@typescript-eslint/parser@8.57.2(eslint@9.39.4(jiti@2.7.0))(typescript@5.9.3))(eslint@9.39.4(jiti@2.7.0))(typescript@5.9.3))(eslint@9.39.4(jiti@2.7.0))(typescript@5.9.3)
       '@wdio/types':
-        specifier: https://pkg.pr.new/webdriverio/webdriverio/@wdio/types@16664
-        version: https://pkg.pr.new/webdriverio/webdriverio/@wdio/types@16664
+        specifier: https://pkg.pr.new/webdriverio/webdriverio/@wdio/types@01d3ee4
+        version: https://pkg.pr.new/webdriverio/webdriverio/@wdio/types@01d3ee4
       eslint:
         specifier: ^9.39.4
         version: 9.39.4(jiti@2.7.0)
@@ -1491,13 +1491,13 @@ packages:
   '@vitest/utils@4.1.12':
     resolution: {integrity: sha512-Q3awXrwOfEV+qc3WmO5ONyE0yO7Q1gQ9/oyHxGLZ/pl7N3NO/ZztqQwKLuwMkV+CA1JYSIeO3gkHnRDIo4AVaA==}
 
-  '@wdio/config@https://pkg.pr.new/webdriverio/webdriverio/@wdio/config@16664':
-    resolution: {integrity: sha512-6XrVkm+nHpQrj1s6iRSvmYB4fPVCRbkftN1gnhYJJyPn7AhAK49AdTI6dsLCeW2mq47e+gkoHHvJpi8SR+IpKQ==, tarball: https://pkg.pr.new/webdriverio/webdriverio/@wdio/config@16664}
+  '@wdio/config@https://pkg.pr.new/webdriverio/webdriverio/@wdio/config@01d3ee4':
+    resolution: {integrity: sha512-qsseKk4JRStCDxvfTXKRyEJtXHoAKChUsQOhHxKSAgxHZMWNMISz2nqA0ubkKQT8w8rLyyVmgMVUaclxPcuNTw==, tarball: https://pkg.pr.new/webdriverio/webdriverio/@wdio/config@01d3ee4}
     version: 10.2.0
     engines: {node: '>=22.23.4 <23 || >=24.22.1 <25 || >=26.12.1'}
 
-  '@wdio/display-server@https://pkg.pr.new/webdriverio/webdriverio/@wdio/display-server@7fb18026ebe85e4ed32dcb241afae0f209a7a683':
-    resolution: {integrity: sha512-ajLgFlViHKsTqTjFxdXq7Nkb9bFeGYyYlo2cA/y0t4l0ABCOJYflyV4wLYtsgOk61YyhaDt8oVlwW6Ou45lfrg==, tarball: https://pkg.pr.new/webdriverio/webdriverio/@wdio/display-server@7fb18026ebe85e4ed32dcb241afae0f209a7a683}
+  '@wdio/display-server@https://pkg.pr.new/webdriverio/webdriverio/@wdio/display-server@01d3ee484533ac144fc7f3a4a42c1dff2433c9de':
+    resolution: {integrity: sha512-8Se+zZlNmQthVk6cvdEaQph0DubN9/nqTNUkpsag/FGnB4L8dvd7WP7L8nFku8R2UKxlIuV9V+3ncZ3B1M9fDw==, tarball: https://pkg.pr.new/webdriverio/webdriverio/@wdio/display-server@01d3ee484533ac144fc7f3a4a42c1dff2433c9de}
     version: 10.2.0
     engines: {node: '>=22.23.4 <23 || >=24.22.1 <25 || >=26.12.1'}
 
@@ -1533,13 +1533,13 @@ packages:
       expect-webdriverio: ^6.0.9
       webdriverio: ^9.28.0
 
-  '@wdio/logger@https://pkg.pr.new/webdriverio/webdriverio/@wdio/logger@16664':
-    resolution: {integrity: sha512-yLSSHoy5+RKFLgd5msthD4PfdvVYJf6DjBi0qinDyBkG6rxHPwNfbo747zdBvb8kJOi1UM3Cnx6Sk3iXKVijjA==, tarball: https://pkg.pr.new/webdriverio/webdriverio/@wdio/logger@16664}
+  '@wdio/logger@https://pkg.pr.new/webdriverio/webdriverio/@wdio/logger@01d3ee4':
+    resolution: {integrity: sha512-yLSSHoy5+RKFLgd5msthD4PfdvVYJf6DjBi0qinDyBkG6rxHPwNfbo747zdBvb8kJOi1UM3Cnx6Sk3iXKVijjA==, tarball: https://pkg.pr.new/webdriverio/webdriverio/@wdio/logger@01d3ee4}
     version: 10.2.0
     engines: {node: '>=22.23.4 <23 || >=24.22.1 <25 || >=26.12.1'}
 
-  '@wdio/mobilecli-driver@https://pkg.pr.new/webdriverio/webdriverio/@wdio/mobilecli-driver@16664':
-    resolution: {integrity: sha512-RjTq1+H7MAN/QEzi5OlqoRZeqT9f5h6UBbIiS4WO9j2bmvbMnzrJWDSTpXL9DXXUah3hJ5U7AY+N6BG4T45zWw==, tarball: https://pkg.pr.new/webdriverio/webdriverio/@wdio/mobilecli-driver@16664}
+  '@wdio/mobilecli-driver@https://pkg.pr.new/webdriverio/webdriverio/@wdio/mobilecli-driver@01d3ee4':
+    resolution: {integrity: sha512-yzQgg2qabSf5K5WTO2HmBUj9pYB6fcCFl0gsptBf0+7IWdzbtTcnu9Qr0/sxd7EvofvAXb4gCUabZUVWJH3eZQ==, tarball: https://pkg.pr.new/webdriverio/webdriverio/@wdio/mobilecli-driver@01d3ee4}
     version: 10.2.0
     engines: {node: '>=22.23.4 <23 || >=24.22.1 <25 || >=26.12.1'}
 
@@ -1564,18 +1564,18 @@ packages:
       tsx:
         optional: true
 
-  '@wdio/protocols@https://pkg.pr.new/webdriverio/webdriverio/@wdio/protocols@16664':
-    resolution: {integrity: sha512-3SybkQLVApGzbcfcHhp0zYfmwyV/a0u0qV0aYoi1MpgIHNCQjiApCIRfY9SfzF2922lxHPGL/pNz7ScqDw6fLw==, tarball: https://pkg.pr.new/webdriverio/webdriverio/@wdio/protocols@16664}
+  '@wdio/protocols@https://pkg.pr.new/webdriverio/webdriverio/@wdio/protocols@01d3ee4':
+    resolution: {integrity: sha512-3SybkQLVApGzbcfcHhp0zYfmwyV/a0u0qV0aYoi1MpgIHNCQjiApCIRfY9SfzF2922lxHPGL/pNz7ScqDw6fLw==, tarball: https://pkg.pr.new/webdriverio/webdriverio/@wdio/protocols@01d3ee4}
     version: 10.2.0
     engines: {node: '>=22.23.4 <23 || >=24.22.1 <25 || >=26.12.1'}
 
-  '@wdio/repl@https://pkg.pr.new/webdriverio/webdriverio/@wdio/repl@16664':
-    resolution: {integrity: sha512-U8lnuprPuTFRWGtdjPLx6M/gmaUCmaf7j5uI8rtu77bp6wqPR/+8QeGwLVGlIWcNojUVS2bcZMvtnzZy6Ucd6w==, tarball: https://pkg.pr.new/webdriverio/webdriverio/@wdio/repl@16664}
+  '@wdio/repl@https://pkg.pr.new/webdriverio/webdriverio/@wdio/repl@01d3ee4':
+    resolution: {integrity: sha512-U8lnuprPuTFRWGtdjPLx6M/gmaUCmaf7j5uI8rtu77bp6wqPR/+8QeGwLVGlIWcNojUVS2bcZMvtnzZy6Ucd6w==, tarball: https://pkg.pr.new/webdriverio/webdriverio/@wdio/repl@01d3ee4}
     version: 10.2.0
     engines: {node: '>=22.23.4 <23 || >=24.22.1 <25 || >=26.12.1'}
 
-  '@wdio/session@https://pkg.pr.new/webdriverio/webdriverio/@wdio/session@16664':
-    resolution: {integrity: sha512-RnaUdyk9tK3YzlvA4/QsPA4vrEKdZ7QojYn9gB0CdVkYAbMTxLimiE+8kiRhydBnP64iTkcwZdAStjFjjx8Vxg==, tarball: https://pkg.pr.new/webdriverio/webdriverio/@wdio/session@16664}
+  '@wdio/session@https://pkg.pr.new/webdriverio/webdriverio/@wdio/session@01d3ee4':
+    resolution: {integrity: sha512-goeNSa2lL5p27IhFxAQ3zSv2i2RDQ6b8ItxLRLC9KaMtnWhrlUv7RTSg7U1rk3HVP/yqnkn7xUkSli66D0OYMA==, tarball: https://pkg.pr.new/webdriverio/webdriverio/@wdio/session@01d3ee4}
     version: 10.2.0
     engines: {node: '>=22.23.4 <23 || >=24.22.1 <25 || >=26.12.1'}
     hasBin: true
@@ -1605,20 +1605,20 @@ packages:
     peerDependencies:
       webdriverio: ^10.0.0
 
-  '@wdio/snapshot@https://pkg.pr.new/webdriverio/webdriverio/@wdio/snapshot@16664':
-    resolution: {integrity: sha512-w/jcmpov/eQ94RoEVoGBulpNHRcY4kwwQUpeIvZt64Dyhgx8k2mvCuh5kEbmv5P69h+61c1ZGu8xsmPXo1BNEw==, tarball: https://pkg.pr.new/webdriverio/webdriverio/@wdio/snapshot@16664}
+  '@wdio/snapshot@https://pkg.pr.new/webdriverio/webdriverio/@wdio/snapshot@01d3ee4':
+    resolution: {integrity: sha512-eXlp/2cxe20mWan/3EYWmRrXQV93vlhEDUwB3zDWXfhM1CWJBMZhw1MqiC0chlFSQ5c74KaVYXNhsUpo3C9b5A==, tarball: https://pkg.pr.new/webdriverio/webdriverio/@wdio/snapshot@01d3ee4}
     version: 10.2.0
     engines: {node: '>=22.23.4 <23 || >=24.22.1 <25 || >=26.12.1'}
     peerDependencies:
       webdriverio: ^10.0.0
 
-  '@wdio/types@https://pkg.pr.new/webdriverio/webdriverio/@wdio/types@16664':
-    resolution: {integrity: sha512-Hjf2Tbr0XQF1xPzbAz0+F+osq/EuJUeJayItu11LIax9ihDCqZ88EYd/LPgLe6ecOjoDWPxpw6vluhySEYevog==, tarball: https://pkg.pr.new/webdriverio/webdriverio/@wdio/types@16664}
+  '@wdio/types@https://pkg.pr.new/webdriverio/webdriverio/@wdio/types@01d3ee4':
+    resolution: {integrity: sha512-Hjf2Tbr0XQF1xPzbAz0+F+osq/EuJUeJayItu11LIax9ihDCqZ88EYd/LPgLe6ecOjoDWPxpw6vluhySEYevog==, tarball: https://pkg.pr.new/webdriverio/webdriverio/@wdio/types@01d3ee4}
     version: 10.2.0
     engines: {node: '>=22.23.4 <23 || >=24.22.1 <25 || >=26.12.1'}
 
-  '@wdio/utils@https://pkg.pr.new/webdriverio/webdriverio/@wdio/utils@16664':
-    resolution: {integrity: sha512-q+4jB/Aze+F6na65hGuK0XWTV7OtgHZiFon8CikQG2qq8U3wAHJ1h5qHMeFJZ3+jWPvf5Pcvz3alamlPfi//OA==, tarball: https://pkg.pr.new/webdriverio/webdriverio/@wdio/utils@16664}
+  '@wdio/utils@https://pkg.pr.new/webdriverio/webdriverio/@wdio/utils@01d3ee4':
+    resolution: {integrity: sha512-fZ2nVOFnVTAmfdcLDUBHH1Iw9YJFt61jCFt4XLXAK6RBw3WYJ0YpvyJpKt6K/qbIlnp0/rRSbKhFPRoFLp/zaA==, tarball: https://pkg.pr.new/webdriverio/webdriverio/@wdio/utils@01d3ee4}
     version: 10.2.0
     engines: {node: '>=22.23.4 <23 || >=24.22.1 <25 || >=26.12.1'}
 
@@ -4070,13 +4070,13 @@ packages:
   webdriver-bidi-protocol@1.0.2:
     resolution: {integrity: sha512-nghazPI+J5RrLZ+qb6vMjC6l1/tnwqr2muVEax4Ufd6eIdcjeqNnhLsAxTG9s+7Zf4umgf0DrEwDC8CoU91nAA==}
 
-  webdriver@https://pkg.pr.new/webdriverio/webdriverio/webdriver@16664:
-    resolution: {integrity: sha512-v74/sR1DaTceJ9p3FNGY62LCZXqARSW9e0ydfp7xZ6dJiOehX4yVDCQZnLA+ycWN61nn29djTOpHC1LfVA4HXQ==, tarball: https://pkg.pr.new/webdriverio/webdriverio/webdriver@16664}
+  webdriver@https://pkg.pr.new/webdriverio/webdriverio/webdriver@01d3ee4:
+    resolution: {integrity: sha512-7qxWrUEZe8BC7h4xRtEjs//T48QxtyNohkZBRqr7xcmpIuRVyETKNdKwA9INXoe/PSfMTPg0yXB5R3xIUD0xDw==, tarball: https://pkg.pr.new/webdriverio/webdriverio/webdriver@01d3ee4}
     version: 10.2.0
     engines: {node: '>=22.23.4 <23 || >=24.22.1 <25 || >=26.12.1'}
 
-  webdriverio@https://pkg.pr.new/webdriverio/webdriverio@16664:
-    resolution: {integrity: sha512-FakNDa8mC1KXTEbNsSyGeRfA1k6DkiOfufjgxqJM6hYzq69fKsN7y8j+l3M6PPNTCvURIY73W4t0Mt8N05+oDg==, tarball: https://pkg.pr.new/webdriverio/webdriverio@16664}
+  webdriverio@https://pkg.pr.new/webdriverio/webdriverio@01d3ee4:
+    resolution: {integrity: sha512-O2zXSins1IGThuYneNA4c/Sr72lXi/boxJmRCuTw/btGyl4ex9O/TyK97K67mnI4ve3jdPGkzHouzCRXw9t9mg==, tarball: https://pkg.pr.new/webdriverio/webdriverio@01d3ee4}
     version: 10.2.0
     engines: {node: '>=22.23.4 <23 || >=24.22.1 <25 || >=26.12.1'}
     peerDependencies:
@@ -5331,11 +5331,11 @@ snapshots:
       convert-source-map: 2.0.0
       tinyrainbow: 3.2.0
 
-  '@wdio/config@https://pkg.pr.new/webdriverio/webdriverio/@wdio/config@16664(yauzl@3.4.0)':
+  '@wdio/config@https://pkg.pr.new/webdriverio/webdriverio/@wdio/config@01d3ee4(yauzl@3.4.0)':
     dependencies:
-      '@wdio/logger': https://pkg.pr.new/webdriverio/webdriverio/@wdio/logger@16664
-      '@wdio/types': https://pkg.pr.new/webdriverio/webdriverio/@wdio/types@16664
-      '@wdio/utils': https://pkg.pr.new/webdriverio/webdriverio/@wdio/utils@16664(yauzl@3.4.0)
+      '@wdio/logger': https://pkg.pr.new/webdriverio/webdriverio/@wdio/logger@01d3ee4
+      '@wdio/types': https://pkg.pr.new/webdriverio/webdriverio/@wdio/types@01d3ee4
+      '@wdio/utils': https://pkg.pr.new/webdriverio/webdriverio/@wdio/utils@01d3ee4(yauzl@3.4.0)
       deepmerge-ts: 8.0.2
       glob: 14.0.9
       import-meta-resolve: 4.2.0
@@ -5345,18 +5345,18 @@ snapshots:
       - supports-color
       - yauzl
 
-  '@wdio/display-server@https://pkg.pr.new/webdriverio/webdriverio/@wdio/display-server@7fb18026ebe85e4ed32dcb241afae0f209a7a683':
+  '@wdio/display-server@https://pkg.pr.new/webdriverio/webdriverio/@wdio/display-server@01d3ee484533ac144fc7f3a4a42c1dff2433c9de':
     dependencies:
-      '@wdio/logger': https://pkg.pr.new/webdriverio/webdriverio/@wdio/logger@16664
-      '@wdio/types': https://pkg.pr.new/webdriverio/webdriverio/@wdio/types@16664
+      '@wdio/logger': https://pkg.pr.new/webdriverio/webdriverio/@wdio/logger@01d3ee4
+      '@wdio/types': https://pkg.pr.new/webdriverio/webdriverio/@wdio/types@01d3ee4
 
-  '@wdio/electron-service@10.4.1(tsx@4.23.16)(webdriverio@https://pkg.pr.new/webdriverio/webdriverio@16664(puppeteer-core@25.19.0(yauzl@3.4.0))(yauzl@3.4.0))(yauzl@3.4.0)':
+  '@wdio/electron-service@10.4.1(tsx@4.23.16)(webdriverio@https://pkg.pr.new/webdriverio/webdriverio@01d3ee4(puppeteer-core@25.19.0(yauzl@3.4.0))(yauzl@3.4.0))(yauzl@3.4.0)':
     dependencies:
       '@babel/parser': 8.0.8
       '@electron/fuses': 2.1.3
       '@electron/packager': 20.3.0
-      '@wdio/globals': 9.31.3(webdriverio@https://pkg.pr.new/webdriverio/webdriverio@16664(puppeteer-core@25.19.0(yauzl@3.4.0))(yauzl@3.4.0))
-      '@wdio/logger': https://pkg.pr.new/webdriverio/webdriverio/@wdio/logger@16664
+      '@wdio/globals': 9.31.3(webdriverio@https://pkg.pr.new/webdriverio/webdriverio@01d3ee4(puppeteer-core@25.19.0(yauzl@3.4.0))(yauzl@3.4.0))
+      '@wdio/logger': https://pkg.pr.new/webdriverio/webdriverio/@wdio/logger@01d3ee4
       '@wdio/native-cdp-bridge': 1.3.1(tsx@4.23.16)
       '@wdio/native-core': 1.3.1(tsx@4.23.16)
       '@wdio/native-types': 2.6.1
@@ -5370,7 +5370,7 @@ snapshots:
       get-port: 7.2.0
       puppeteer-core: 25.19.0(yauzl@3.4.0)
       recast: 0.24.0
-      webdriverio: https://pkg.pr.new/webdriverio/webdriverio@16664(puppeteer-core@25.19.0(yauzl@3.4.0))(yauzl@3.4.0)
+      webdriverio: https://pkg.pr.new/webdriverio/webdriverio@01d3ee4(puppeteer-core@25.19.0(yauzl@3.4.0))(yauzl@3.4.0)
       yaml: 2.9.1
     transitivePeerDependencies:
       - bufferutil
@@ -5381,13 +5381,13 @@ snapshots:
       - utf-8-validate
       - yauzl
 
-  '@wdio/elements@1.3.1(@wdio/snapshot@10.2.0(webdriverio@https://pkg.pr.new/webdriverio/webdriverio@16664(puppeteer-core@25.19.0(yauzl@3.4.0))(yauzl@3.4.0))(yauzl@3.4.0))(webdriverio@https://pkg.pr.new/webdriverio/webdriverio@16664(puppeteer-core@25.19.0(yauzl@3.4.0))(yauzl@3.4.0))':
+  '@wdio/elements@1.3.1(@wdio/snapshot@10.2.0(webdriverio@https://pkg.pr.new/webdriverio/webdriverio@01d3ee4(puppeteer-core@25.19.0(yauzl@3.4.0))(yauzl@3.4.0))(yauzl@3.4.0))(webdriverio@https://pkg.pr.new/webdriverio/webdriverio@01d3ee4(puppeteer-core@25.19.0(yauzl@3.4.0))(yauzl@3.4.0))':
     dependencies:
       '@xmldom/xmldom': 0.9.12
-      webdriverio: https://pkg.pr.new/webdriverio/webdriverio@16664(puppeteer-core@25.19.0(yauzl@3.4.0))(yauzl@3.4.0)
+      webdriverio: https://pkg.pr.new/webdriverio/webdriverio@01d3ee4(puppeteer-core@25.19.0(yauzl@3.4.0))(yauzl@3.4.0)
       xpath: 0.0.36
     optionalDependencies:
-      '@wdio/snapshot': 10.2.0(webdriverio@https://pkg.pr.new/webdriverio/webdriverio@16664(puppeteer-core@25.19.0(yauzl@3.4.0))(yauzl@3.4.0))(yauzl@3.4.0)
+      '@wdio/snapshot': 10.2.0(webdriverio@https://pkg.pr.new/webdriverio/webdriverio@01d3ee4(puppeteer-core@25.19.0(yauzl@3.4.0))(yauzl@3.4.0))(yauzl@3.4.0)
 
   '@wdio/eslint@0.1.3(@typescript-eslint/eslint-plugin@8.57.2(@typescript-eslint/parser@8.57.2(eslint@9.39.4(jiti@2.7.0))(typescript@5.9.3))(eslint@9.39.4(jiti@2.7.0))(typescript@5.9.3))(eslint@9.39.4(jiti@2.7.0))(typescript@5.9.3)':
     dependencies:
@@ -5405,11 +5405,11 @@ snapshots:
       - supports-color
       - typescript
 
-  '@wdio/globals@9.31.3(webdriverio@https://pkg.pr.new/webdriverio/webdriverio@16664(puppeteer-core@25.19.0(yauzl@3.4.0))(yauzl@3.4.0))':
+  '@wdio/globals@9.31.3(webdriverio@https://pkg.pr.new/webdriverio/webdriverio@01d3ee4(puppeteer-core@25.19.0(yauzl@3.4.0))(yauzl@3.4.0))':
     dependencies:
-      webdriverio: https://pkg.pr.new/webdriverio/webdriverio@16664(puppeteer-core@25.19.0(yauzl@3.4.0))(yauzl@3.4.0)
+      webdriverio: https://pkg.pr.new/webdriverio/webdriverio@01d3ee4(puppeteer-core@25.19.0(yauzl@3.4.0))(yauzl@3.4.0)
 
-  '@wdio/logger@https://pkg.pr.new/webdriverio/webdriverio/@wdio/logger@16664':
+  '@wdio/logger@https://pkg.pr.new/webdriverio/webdriverio/@wdio/logger@01d3ee4':
     dependencies:
       chalk: 6.0.1
       loglevel: 1.9.2
@@ -5417,13 +5417,13 @@ snapshots:
       safe-regex2: 5.1.2
       strip-ansi: 7.2.0
 
-  '@wdio/mobilecli-driver@https://pkg.pr.new/webdriverio/webdriverio/@wdio/mobilecli-driver@16664(yauzl@3.4.0)':
+  '@wdio/mobilecli-driver@https://pkg.pr.new/webdriverio/webdriverio/@wdio/mobilecli-driver@01d3ee4(yauzl@3.4.0)':
     dependencies:
-      '@wdio/logger': https://pkg.pr.new/webdriverio/webdriverio/@wdio/logger@16664
-      '@wdio/protocols': https://pkg.pr.new/webdriverio/webdriverio/@wdio/protocols@16664
-      '@wdio/types': https://pkg.pr.new/webdriverio/webdriverio/@wdio/types@16664
-      '@wdio/utils': https://pkg.pr.new/webdriverio/webdriverio/@wdio/utils@16664(yauzl@3.4.0)
-      webdriver: https://pkg.pr.new/webdriverio/webdriverio/webdriver@16664(yauzl@3.4.0)
+      '@wdio/logger': https://pkg.pr.new/webdriverio/webdriverio/@wdio/logger@01d3ee4
+      '@wdio/protocols': https://pkg.pr.new/webdriverio/webdriverio/@wdio/protocols@01d3ee4
+      '@wdio/types': https://pkg.pr.new/webdriverio/webdriverio/@wdio/types@01d3ee4
+      '@wdio/utils': https://pkg.pr.new/webdriverio/webdriverio/@wdio/utils@01d3ee4(yauzl@3.4.0)
+      webdriver: https://pkg.pr.new/webdriverio/webdriverio/webdriver@01d3ee4(yauzl@3.4.0)
     transitivePeerDependencies:
       - bufferutil
       - kerberos
@@ -5445,7 +5445,7 @@ snapshots:
 
   '@wdio/native-core@1.3.1(tsx@4.23.16)':
     dependencies:
-      '@wdio/logger': https://pkg.pr.new/webdriverio/webdriverio/@wdio/logger@16664
+      '@wdio/logger': https://pkg.pr.new/webdriverio/webdriverio/@wdio/logger@01d3ee4
       '@wdio/native-types': 2.6.1
       '@wdio/native-utils': 2.8.1(tsx@4.23.16)
       debug: 4.4.3
@@ -5459,7 +5459,7 @@ snapshots:
 
   '@wdio/native-utils@2.8.1(tsx@4.23.16)':
     dependencies:
-      '@wdio/logger': https://pkg.pr.new/webdriverio/webdriverio/@wdio/logger@16664
+      '@wdio/logger': https://pkg.pr.new/webdriverio/webdriverio/@wdio/logger@01d3ee4
       debug: 4.4.3
       esbuild: 0.28.2
       find-up-simple: 1.0.1
@@ -5471,71 +5471,71 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@wdio/protocols@https://pkg.pr.new/webdriverio/webdriverio/@wdio/protocols@16664': {}
+  '@wdio/protocols@https://pkg.pr.new/webdriverio/webdriverio/@wdio/protocols@01d3ee4': {}
 
-  '@wdio/repl@https://pkg.pr.new/webdriverio/webdriverio/@wdio/repl@16664':
+  '@wdio/repl@https://pkg.pr.new/webdriverio/webdriverio/@wdio/repl@01d3ee4':
     dependencies:
       '@types/node': 22.20.5
 
-  '@wdio/session@https://pkg.pr.new/webdriverio/webdriverio/@wdio/session@16664(@wdio/electron-service@10.4.1(tsx@4.23.16)(webdriverio@https://pkg.pr.new/webdriverio/webdriverio@16664(puppeteer-core@25.19.0(yauzl@3.4.0))(yauzl@3.4.0))(yauzl@3.4.0))(tsx@4.23.16)(webdriverio@https://pkg.pr.new/webdriverio/webdriverio@16664(puppeteer-core@25.19.0(yauzl@3.4.0))(yauzl@3.4.0))(yauzl@3.4.0)':
+  '@wdio/session@https://pkg.pr.new/webdriverio/webdriverio/@wdio/session@01d3ee4(@wdio/electron-service@10.4.1(tsx@4.23.16)(webdriverio@https://pkg.pr.new/webdriverio/webdriverio@01d3ee4(puppeteer-core@25.19.0(yauzl@3.4.0))(yauzl@3.4.0))(yauzl@3.4.0))(tsx@4.23.16)(webdriverio@https://pkg.pr.new/webdriverio/webdriverio@01d3ee4(puppeteer-core@25.19.0(yauzl@3.4.0))(yauzl@3.4.0))(yauzl@3.4.0)':
     dependencies:
       '@types/node': 22.20.5
-      '@wdio/config': https://pkg.pr.new/webdriverio/webdriverio/@wdio/config@16664(yauzl@3.4.0)
-      '@wdio/display-server': https://pkg.pr.new/webdriverio/webdriverio/@wdio/display-server@7fb18026ebe85e4ed32dcb241afae0f209a7a683
-      '@wdio/logger': https://pkg.pr.new/webdriverio/webdriverio/@wdio/logger@16664
-      '@wdio/snapshot': https://pkg.pr.new/webdriverio/webdriverio/@wdio/snapshot@16664(webdriverio@https://pkg.pr.new/webdriverio/webdriverio@16664(puppeteer-core@25.19.0(yauzl@3.4.0))(yauzl@3.4.0))(yauzl@3.4.0)
-      '@wdio/types': https://pkg.pr.new/webdriverio/webdriverio/@wdio/types@16664
-      '@wdio/utils': https://pkg.pr.new/webdriverio/webdriverio/@wdio/utils@16664(yauzl@3.4.0)
+      '@wdio/config': https://pkg.pr.new/webdriverio/webdriverio/@wdio/config@01d3ee4(yauzl@3.4.0)
+      '@wdio/display-server': https://pkg.pr.new/webdriverio/webdriverio/@wdio/display-server@01d3ee484533ac144fc7f3a4a42c1dff2433c9de
+      '@wdio/logger': https://pkg.pr.new/webdriverio/webdriverio/@wdio/logger@01d3ee4
+      '@wdio/snapshot': https://pkg.pr.new/webdriverio/webdriverio/@wdio/snapshot@01d3ee4(webdriverio@https://pkg.pr.new/webdriverio/webdriverio@01d3ee4(puppeteer-core@25.19.0(yauzl@3.4.0))(yauzl@3.4.0))(yauzl@3.4.0)
+      '@wdio/types': https://pkg.pr.new/webdriverio/webdriverio/@wdio/types@01d3ee4
+      '@wdio/utils': https://pkg.pr.new/webdriverio/webdriverio/@wdio/utils@01d3ee4(yauzl@3.4.0)
       acorn: 8.16.0
       get-port: 7.2.0
       image-size: 2.0.4
       picomatch: 4.0.7
       semver: 7.8.6
-      webdriverio: https://pkg.pr.new/webdriverio/webdriverio@16664(puppeteer-core@25.19.0(yauzl@3.4.0))(yauzl@3.4.0)
+      webdriverio: https://pkg.pr.new/webdriverio/webdriverio@01d3ee4(puppeteer-core@25.19.0(yauzl@3.4.0))(yauzl@3.4.0)
       yargs: 18.2.1
     optionalDependencies:
-      '@wdio/electron-service': 10.4.1(tsx@4.23.16)(webdriverio@https://pkg.pr.new/webdriverio/webdriverio@16664(puppeteer-core@25.19.0(yauzl@3.4.0))(yauzl@3.4.0))(yauzl@3.4.0)
+      '@wdio/electron-service': 10.4.1(tsx@4.23.16)(webdriverio@https://pkg.pr.new/webdriverio/webdriverio@01d3ee4(puppeteer-core@25.19.0(yauzl@3.4.0))(yauzl@3.4.0))(yauzl@3.4.0)
       tsx: 4.23.16
     transitivePeerDependencies:
       - proxy-agent
       - supports-color
       - yauzl
 
-  '@wdio/snapshot@10.2.0(webdriverio@https://pkg.pr.new/webdriverio/webdriverio@16664(puppeteer-core@25.19.0(yauzl@3.4.0))(yauzl@3.4.0))(yauzl@3.4.0)':
+  '@wdio/snapshot@10.2.0(webdriverio@https://pkg.pr.new/webdriverio/webdriverio@01d3ee4(puppeteer-core@25.19.0(yauzl@3.4.0))(yauzl@3.4.0))(yauzl@3.4.0)':
     dependencies:
-      '@wdio/utils': https://pkg.pr.new/webdriverio/webdriverio/@wdio/utils@16664(yauzl@3.4.0)
-      webdriverio: https://pkg.pr.new/webdriverio/webdriverio@16664(puppeteer-core@25.19.0(yauzl@3.4.0))(yauzl@3.4.0)
+      '@wdio/utils': https://pkg.pr.new/webdriverio/webdriverio/@wdio/utils@01d3ee4(yauzl@3.4.0)
+      webdriverio: https://pkg.pr.new/webdriverio/webdriverio@01d3ee4(puppeteer-core@25.19.0(yauzl@3.4.0))(yauzl@3.4.0)
     transitivePeerDependencies:
       - proxy-agent
       - supports-color
       - yauzl
     optional: true
 
-  '@wdio/snapshot@https://pkg.pr.new/webdriverio/webdriverio/@wdio/snapshot@16664(webdriverio@https://pkg.pr.new/webdriverio/webdriverio@16664(puppeteer-core@25.19.0(yauzl@3.4.0))(yauzl@3.4.0))(yauzl@3.4.0)':
+  '@wdio/snapshot@https://pkg.pr.new/webdriverio/webdriverio/@wdio/snapshot@01d3ee4(webdriverio@https://pkg.pr.new/webdriverio/webdriverio@01d3ee4(puppeteer-core@25.19.0(yauzl@3.4.0))(yauzl@3.4.0))(yauzl@3.4.0)':
     dependencies:
-      '@wdio/utils': https://pkg.pr.new/webdriverio/webdriverio/@wdio/utils@16664(yauzl@3.4.0)
-      webdriverio: https://pkg.pr.new/webdriverio/webdriverio@16664(puppeteer-core@25.19.0(yauzl@3.4.0))(yauzl@3.4.0)
+      '@wdio/utils': https://pkg.pr.new/webdriverio/webdriverio/@wdio/utils@01d3ee4(yauzl@3.4.0)
+      webdriverio: https://pkg.pr.new/webdriverio/webdriverio@01d3ee4(puppeteer-core@25.19.0(yauzl@3.4.0))(yauzl@3.4.0)
     transitivePeerDependencies:
       - proxy-agent
       - supports-color
       - yauzl
 
-  '@wdio/types@https://pkg.pr.new/webdriverio/webdriverio/@wdio/types@16664':
+  '@wdio/types@https://pkg.pr.new/webdriverio/webdriverio/@wdio/types@01d3ee4':
     dependencies:
       '@types/node': 22.20.5
 
-  '@wdio/utils@https://pkg.pr.new/webdriverio/webdriverio/@wdio/utils@16664(yauzl@3.4.0)':
+  '@wdio/utils@https://pkg.pr.new/webdriverio/webdriverio/@wdio/utils@01d3ee4(yauzl@3.4.0)':
     dependencies:
       '@puppeteer/browsers': 3.3.1(yauzl@3.4.0)
       '@types/split2': 4.2.3
-      '@wdio/logger': https://pkg.pr.new/webdriverio/webdriverio/@wdio/logger@16664
-      '@wdio/types': https://pkg.pr.new/webdriverio/webdriverio/@wdio/types@16664
+      '@wdio/logger': https://pkg.pr.new/webdriverio/webdriverio/@wdio/logger@01d3ee4
+      '@wdio/types': https://pkg.pr.new/webdriverio/webdriverio/@wdio/types@01d3ee4
       aria-query: 5.3.2
       decamelize: 7.0.0
       deepmerge-ts: 8.0.2
-      edgedriver: 8.0.0(@wdio/logger@https://pkg.pr.new/webdriverio/webdriverio/@wdio/logger@16664)
+      edgedriver: 8.0.0(@wdio/logger@https://pkg.pr.new/webdriverio/webdriverio/@wdio/logger@01d3ee4)
       electron-to-chromium: 1.5.495
-      geckodriver: 8.0.0(@wdio/logger@https://pkg.pr.new/webdriverio/webdriverio/@wdio/logger@16664)
+      geckodriver: 8.0.0(@wdio/logger@https://pkg.pr.new/webdriverio/webdriverio/@wdio/logger@01d3ee4)
       get-port: 7.2.0
       import-meta-resolve: 4.2.0
       locate-app: 2.5.0
@@ -6136,9 +6136,9 @@ snapshots:
       es-errors: 1.3.0
       gopd: 1.2.0
 
-  edgedriver@8.0.0(@wdio/logger@https://pkg.pr.new/webdriverio/webdriverio/@wdio/logger@16664):
+  edgedriver@8.0.0(@wdio/logger@https://pkg.pr.new/webdriverio/webdriverio/@wdio/logger@01d3ee4):
     dependencies:
-      '@wdio/logger': https://pkg.pr.new/webdriverio/webdriverio/@wdio/logger@16664
+      '@wdio/logger': https://pkg.pr.new/webdriverio/webdriverio/@wdio/logger@01d3ee4
       '@zip.js/zip.js': 2.23.0
       decamelize: 6.0.1
       undici: 8.13.1
@@ -6527,9 +6527,9 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  geckodriver@8.0.0(@wdio/logger@https://pkg.pr.new/webdriverio/webdriverio/@wdio/logger@16664):
+  geckodriver@8.0.0(@wdio/logger@https://pkg.pr.new/webdriverio/webdriverio/@wdio/logger@01d3ee4):
     dependencies:
-      '@wdio/logger': https://pkg.pr.new/webdriverio/webdriverio/@wdio/logger@16664
+      '@wdio/logger': https://pkg.pr.new/webdriverio/webdriverio/@wdio/logger@01d3ee4
       '@zip.js/zip.js': 2.23.0
       decamelize: 6.0.1
       modern-tar: 0.8.7
@@ -8070,15 +8070,15 @@ snapshots:
 
   webdriver-bidi-protocol@1.0.2: {}
 
-  webdriver@https://pkg.pr.new/webdriverio/webdriverio/webdriver@16664(yauzl@3.4.0):
+  webdriver@https://pkg.pr.new/webdriverio/webdriverio/webdriver@01d3ee4(yauzl@3.4.0):
     dependencies:
       '@types/node': 22.20.5
       '@types/ws': 8.18.2
-      '@wdio/config': https://pkg.pr.new/webdriverio/webdriverio/@wdio/config@16664(yauzl@3.4.0)
-      '@wdio/logger': https://pkg.pr.new/webdriverio/webdriverio/@wdio/logger@16664
-      '@wdio/protocols': https://pkg.pr.new/webdriverio/webdriverio/@wdio/protocols@16664
-      '@wdio/types': https://pkg.pr.new/webdriverio/webdriverio/@wdio/types@16664
-      '@wdio/utils': https://pkg.pr.new/webdriverio/webdriverio/@wdio/utils@16664(yauzl@3.4.0)
+      '@wdio/config': https://pkg.pr.new/webdriverio/webdriverio/@wdio/config@01d3ee4(yauzl@3.4.0)
+      '@wdio/logger': https://pkg.pr.new/webdriverio/webdriverio/@wdio/logger@01d3ee4
+      '@wdio/protocols': https://pkg.pr.new/webdriverio/webdriverio/@wdio/protocols@01d3ee4
+      '@wdio/types': https://pkg.pr.new/webdriverio/webdriverio/@wdio/types@01d3ee4
+      '@wdio/utils': https://pkg.pr.new/webdriverio/webdriverio/@wdio/utils@01d3ee4(yauzl@3.4.0)
       deepmerge-ts: 8.0.2
       https-proxy-agent: 9.1.0
       undici: 8.13.1
@@ -8091,16 +8091,16 @@ snapshots:
       - utf-8-validate
       - yauzl
 
-  webdriverio@https://pkg.pr.new/webdriverio/webdriverio@16664(puppeteer-core@25.19.0(yauzl@3.4.0))(yauzl@3.4.0):
+  webdriverio@https://pkg.pr.new/webdriverio/webdriverio@01d3ee4(puppeteer-core@25.19.0(yauzl@3.4.0))(yauzl@3.4.0):
     dependencies:
       '@types/node': 22.20.5
       '@types/sinonjs__fake-timers': 15.0.1
-      '@wdio/config': https://pkg.pr.new/webdriverio/webdriverio/@wdio/config@16664(yauzl@3.4.0)
-      '@wdio/logger': https://pkg.pr.new/webdriverio/webdriverio/@wdio/logger@16664
-      '@wdio/protocols': https://pkg.pr.new/webdriverio/webdriverio/@wdio/protocols@16664
-      '@wdio/repl': https://pkg.pr.new/webdriverio/webdriverio/@wdio/repl@16664
-      '@wdio/types': https://pkg.pr.new/webdriverio/webdriverio/@wdio/types@16664
-      '@wdio/utils': https://pkg.pr.new/webdriverio/webdriverio/@wdio/utils@16664(yauzl@3.4.0)
+      '@wdio/config': https://pkg.pr.new/webdriverio/webdriverio/@wdio/config@01d3ee4(yauzl@3.4.0)
+      '@wdio/logger': https://pkg.pr.new/webdriverio/webdriverio/@wdio/logger@01d3ee4
+      '@wdio/protocols': https://pkg.pr.new/webdriverio/webdriverio/@wdio/protocols@01d3ee4
+      '@wdio/repl': https://pkg.pr.new/webdriverio/webdriverio/@wdio/repl@01d3ee4
+      '@wdio/types': https://pkg.pr.new/webdriverio/webdriverio/@wdio/types@01d3ee4
+      '@wdio/utils': https://pkg.pr.new/webdriverio/webdriverio/@wdio/utils@01d3ee4(yauzl@3.4.0)
       archiver: 8.0.0
       aria-query: 5.3.2
       cheerio: 1.2.0
@@ -8115,7 +8115,7 @@ snapshots:
       rgb2hex: 0.2.5
       serialize-error: 13.0.2
       urlpattern-polyfill: 10.1.0
-      webdriver: https://pkg.pr.new/webdriverio/webdriverio/webdriver@16664(yauzl@3.4.0)
+      webdriver: https://pkg.pr.new/webdriverio/webdriverio/webdriver@01d3ee4(yauzl@3.4.0)
     optionalDependencies:
       puppeteer-core: 25.19.0(yauzl@3.4.0)
     transitivePeerDependencies:

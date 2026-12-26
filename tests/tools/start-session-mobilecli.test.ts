@@ -116,4 +116,35 @@ describe('start_session with driver: mobilecli', () => {
     expect(result.content[0].text).toContain('needs provider "local"');
     expect(mockRemote).not.toHaveBeenCalled();
   });
+
+  it.each(['browser', 'electron'])('rejects platform %s before connecting, as mobilecli is Android only', async (platform) => {
+    const result = await callTool({ platform, driver: 'mobilecli', noReset: true });
+
+    expect(result.isError).toBe(true);
+    expect(result.content[0].text).toContain('supports Android only');
+    expect(mockRemote).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['browser', { browser: 'chrome' }],
+    ['fullReset', { fullReset: true }],
+    ['appiumConfig', { appiumConfig: { port: 4723 } }],
+  ])('rejects %s before connecting', async (option, extra) => {
+    const result = await callTool({ platform: 'android', driver: 'mobilecli', noReset: true, ...extra });
+
+    expect(result.isError).toBe(true);
+    expect(result.content[0].text).toContain(`driver "mobilecli" does not accept: ${option}`);
+    expect(mockRemote).not.toHaveBeenCalled();
+  });
+
+  it('prints the resolved udid and the mobilecli server in the start result', async () => {
+    mockRemote.mockResolvedValue({ sessionId: 'mobilecli-session-id', capabilities: { 'mobilecli:udid': 'emulator-5554' }, setWindowSize: vi.fn(), overwriteCommand: vi.fn() });
+
+    const result = await callTool({ platform: 'android', driver: 'mobilecli', noReset: true });
+
+    expect(result.content[0].text).toContain('Device: emulator-5554');
+    expect(result.content[0].text).toContain('mobilecli server: localhost:12000/');
+    expect(result.content[0].text).not.toContain('Appium Server');
+    expect(result.content[0].text).toContain('there is no Appium session to end');
+  });
 });

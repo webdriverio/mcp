@@ -9,6 +9,7 @@ export interface SessionMetadata {
   type: 'browser' | 'ios' | 'android';
   /** Browser sessions can have a specialised lifecycle while retaining renderer semantics. */
   runtime?: 'webdriver' | 'electron';
+  driver?: 'mobilecli';
   /** Normalized URI scheme explicitly allowed for Electron deeplink dispatch. */
   electronDeeplinkScheme?: string;
   capabilities: Record<string, unknown>;

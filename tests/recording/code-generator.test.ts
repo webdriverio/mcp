@@ -207,6 +207,7 @@ describe('generateCode - header', () => {
       }],
     };
     const code = generateCode(history);
+    expect(code.split('\n')[0]).toContain('-android uiautomator/xpath selectors that @wdio/mobilecli-driver does not support yet (webdriverio/webdriverio#16664)');
     expect(code).toContain('"automationProtocol": "@wdio/mobilecli-driver"');
     expect(code).toContain('"port": 12000');
   });

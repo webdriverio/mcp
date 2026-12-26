@@ -340,6 +340,15 @@ describe('app tools', () => {
     expect(snapshot).toHaveBeenCalledWith({ interactive: true, scope: undefined, viewport: true, maxChars: 12000 });
   });
 
+  it('snapshot rejects viewport on a mobilecli session before reading the window size', async () => {
+    startSession('android');
+    getState().sessionMetadata.set('s1', { type: 'android', driver: 'mobilecli', capabilities: {}, isAttached: false });
+    const result = await call(snapshotTool, { viewport: true });
+    expect(result.isError).toBe(true);
+    expect(result.content[0].text).toBe('viewport is not supported with driver mobilecli');
+    expect(snapshot).not.toHaveBeenCalled();
+  });
+
   it('snapshot passes selectors to agent.snapshot', async () => {
     startSession('android');
     snapshot.mockResolvedValue({ text: 'button "Go" [ref=e1]  →  #go', tooBig: false });

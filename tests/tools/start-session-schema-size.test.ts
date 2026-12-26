@@ -3,7 +3,8 @@ import { Client } from '@modelcontextprotocol/client';
 import { InMemoryTransport, McpServer } from '@modelcontextprotocol/server';
 import { startSessionToolDefinition } from '../../src/tools/session.tool';
 
-const START_SESSION_SERIALIZED_MAX_CHARS = 4800;
+// Raised for the mobilecli driver param, a new surface every start_session client has to read.
+const START_SESSION_SERIALIZED_MAX_CHARS = 4950;
 
 describe('start_session tools/list payload', () => {
   it('keeps description and inputSchema within the serialized size bound', async () => {

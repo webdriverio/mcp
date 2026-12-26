@@ -3,7 +3,7 @@ import { SessionError } from '@wdio/session/agent';
 import type { ToolCallback, CallToolResult } from '@modelcontextprotocol/server';
 import type { ToolDefinition } from '../types/tool';
 import { coerceBoolean } from '../utils/zod-helpers';
-import { agentFor, errorResult, noSession, runActionWithChanges, withActionTimeout } from '../session/agent';
+import { activeMetadata, agentFor, errorResult, noSession, runActionWithChanges, withActionTimeout } from '../session/agent';
 import { mcpFindText } from '../session/hints';
 import { SNAPSHOT_MAX_CHARS } from '../utils/snapshot-text';
 
@@ -32,6 +32,9 @@ export const snapshotTool: ToolCallback = async ({ find, full = false, scope, vi
     const { result, error } = await runActionWithChanges(agent, 'find', { text: find, ...(scope && { scope }) }, `No match for ${JSON.stringify(find)}.`);
     const content = result.content.map((c) => (c.type === 'text' ? { ...c, text: mcpFindText(c.text) } : c));
     return error instanceof SessionError && error.code === 'NO_MATCH' ? { content } : { ...result, content };
+  }
+  if (viewport && activeMetadata()?.driver === 'mobilecli') {
+    return { isError: true, content: [{ type: 'text', text: 'viewport is not supported with driver mobilecli' }] };
   }
   try {
     const snapshot = await withActionTimeout(agent.snapshot({ interactive: !full, scope, viewport, selectors, urls, maxChars: SNAPSHOT_MAX_CHARS }), 'snapshot', agent);

@@ -15,7 +15,8 @@ import { coerceBoolean } from '../utils/zod-helpers';
 import { startTrace, recordInitialNavigation } from '../trace/recorder.js';
 import { cleanupSessionRuntime, getElectronService } from '../electron/runtime.js';
 import { SessionError } from '@wdio/session/agent';
-import { MOBILECLI_AUTOMATION_PROTOCOL, MOBILECLI_SERVER } from '../mobilecli/config';
+import { RpcClient } from '@wdio/mobilecli-driver';
+import { MOBILECLI_AUTOMATION_PROTOCOL, MOBILECLI_RPC_TIMEOUT_MS, MOBILECLI_SERVER } from '../mobilecli/config';
 import { mobilecliToAndroidXml } from '../mobilecli/page-source';
 import { findMobilecliNodes, isPageSourceStrategy } from '../mobilecli/selectors';
 import { pageReport, agentFor, withActionTimeout, errorResult } from '../session/agent';
@@ -31,12 +32,12 @@ const uriScheme = z.string().regex(/^[A-Za-z][A-Za-z0-9+.-]*$/, 'Must be a URI s
 
 export const startSessionToolDefinition: ToolDefinition = {
   name: 'start_session',
-  description: 'Starts a browser, Electron or mobile session. Headless at 1280x800 by default.',
+  description: 'Starts a browser, Electron or mobile session. Browsers run headless at 1280x800 by default; attach: true connects to a running Chrome via CDP.',
   annotations: { title: 'Start Session', destructiveHint: false },
   sessionless: true,
   inputSchema: {
     name: z.string().min(1).optional().describe('Unique name for this live session; target it with session: <name>.'),
-    onExisting: z.enum(['close', 'keep']).optional().default('close').describe('close (default) replaces the active session. keep runs alongside it.'),
+    onExisting: z.enum(['close', 'keep']).optional().default('close').describe('close (default) replaces the active session. keep runs alongside it, not made the default; target it with session: <name>.'),
     provider: z.enum(['local', 'browserstack', 'saucelabs', 'testmu', 'testingbot', 'digitalai', 'external']).optional().default('local').describe('Default local; cloud providers read env credentials; external connects to a W3C WebDriver endpoint in webdriverConfig.'),
     platform: platformEnum,
     browser: browserEnum.optional().describe('Required for platform browser'),
@@ -64,7 +65,7 @@ export const startSessionToolDefinition: ToolDefinition = {
     autoAcceptAlerts: coerceBoolean.optional().describe('Mobile, default true'),
     autoDismissAlerts: coerceBoolean.optional(),
     appWaitActivity: z.string().optional().describe('Android activity to wait for'),
-    udid: z.string().optional().describe('iOS real device UDID'),
+    udid: z.string().optional().describe('iOS real device UDID; Android device for mobilecli'),
     noReset: coerceBoolean.optional(),
     fullReset: coerceBoolean.optional(),
     newCommandTimeout: z.number().min(0).optional().default(300).describe('Appium, seconds'),
@@ -528,15 +529,9 @@ type OverwriteCommand = (
   fn: (originalCommand: (...args: string[]) => Promise<unknown>, ...args: string[]) => Promise<unknown>
 ) => void;
 
-async function takeMobilecliScreenshot(deviceId: string): Promise<string> {
-  const response = await fetch(`http://${MOBILECLI_SERVER.hostname}:${MOBILECLI_SERVER.port}${MOBILECLI_SERVER.path}rpc`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'device.screenshot', params: { deviceId } }),
-  });
-  const { result, error } = await response.json() as { result?: { data: string }; error?: { message: string } };
-  if (error) throw new Error(`mobilecli device.screenshot failed: ${error.message}`);
-  return result.data.replace(/^data:image\/png;base64,/, '');
+async function takeMobilecliScreenshot(rpc: RpcClient, deviceId: string): Promise<string> {
+  const { data } = await rpc.call<{ data: string }>('device.screenshot', { deviceId });
+  return data.replace(/^data:image\/png;base64,/, '');
 }
 
 async function startMobileSession(args: StartSessionArgs): Promise<CallToolResult> {
@@ -555,12 +550,11 @@ async function startMobileSession(args: StartSessionArgs): Promise<CallToolResul
   }
 
   const isMobilecli = args.driver === 'mobilecli';
-  if (isMobilecli && args.platform === 'ios') {
-    throw new Error('driver "mobilecli" supports Android only: its page source is converted from UiAutomator2 XML.');
-  }
   if (isMobilecli && (args.provider ?? 'local') !== 'local') {
     throw new Error('driver "mobilecli" needs provider "local": it connects to a mobilecli server on localhost.');
   }
+  const unsupportedOptions = isMobilecli ? (['browser', 'fullReset', 'appiumConfig'] as const).filter((key) => args[key] !== undefined) : [];
+  if (unsupportedOptions.length) throw new Error(`driver "mobilecli" does not accept: ${unsupportedOptions.join(', ')}`);
 
   const provider = getProvider(args.provider ?? 'local', args.platform);
   const serverConfig = isMobilecli
@@ -585,7 +579,8 @@ async function startMobileSession(args: StartSessionArgs): Promise<CallToolResul
     capabilities: mergedCapabilities,
   });
   // Workaround for webdriverio/webdriverio#16664: @wdio/mobilecli-driver serves JSON page source, locates only by accessibility id, id and class name, and has no takeScreenshot. Remove these overrides once it does.
-  if (isMobilecli && args.platform === 'android') {
+  if (isMobilecli) {
+    const rpc = new RpcClient(`http://${MOBILECLI_SERVER.hostname}:${MOBILECLI_SERVER.port}${MOBILECLI_SERVER.path}rpc`, MOBILECLI_RPC_TIMEOUT_MS);
     // the installed typings leave getPageSource out of the browser command names overwriteCommand accepts
     const overwriteCommand = browser.overwriteCommand as unknown as OverwriteCommand;
     overwriteCommand('getPageSource', async (originalCommand) => mobilecliToAndroidXml(await originalCommand() as string));
@@ -607,7 +602,7 @@ async function startMobileSession(args: StartSessionArgs): Promise<CallToolResul
       const [element] = await browser.findElements(using, value);
       return element ?? { error: 'no such element', message: `No element on the screen matches the selector "${value}" (${using})`, stacktrace: '' };
     });
-    overwriteCommand('takeScreenshot', () => takeMobilecliScreenshot(browser.capabilities['mobilecli:udid'] as string));
+    overwriteCommand('takeScreenshot', () => takeMobilecliScreenshot(rpc, browser.capabilities['mobilecli:udid'] as string));
   }
 
   const { sessionId } = browser;
@@ -623,6 +618,7 @@ async function startMobileSession(args: StartSessionArgs): Promise<CallToolResul
     tunnelName,
     tunnelHandle,
     trace: args.trace ?? false,
+    driver: isMobilecli ? 'mobilecli' : undefined,
   };
 
   await registerOrDispose(sessionId, () => registerSession(sessionId, browser, metadata, {
@@ -646,9 +642,13 @@ async function startMobileSession(args: StartSessionArgs): Promise<CallToolResul
   const appInfo = isMobileBrowser
     ? `\nBrowser: ${args.browser}`
     : `\nApp: ${appSource ?? '(connected to running app)'}`;
-  const detachNote = noReset === true
-    ? '\n\n(noReset: app data is kept. close_session ends the Appium session; close_session({ detach: true }) leaves it running.)'
-    : '';
+  const device = isMobilecli ? browser.capabilities['mobilecli:udid'] : deviceName;
+  const serverLabel = isMobilecli ? 'mobilecli server' : 'Appium Server';
+  const detachNote = isMobilecli
+    ? '\n\n(mobilecli: there is no Appium session to end. close_session only ends the local session; the app stays on the device.)'
+    : noReset === true
+      ? '\n\n(noReset: app data is kept. close_session ends the Appium session; close_session({ detach: true }) leaves it running.)'
+      : '';
 
   const reportNote = provider.getStartNote?.(browser) ?? '';
 
@@ -656,7 +656,7 @@ async function startMobileSession(args: StartSessionArgs): Promise<CallToolResul
     content: [
       {
         type: 'text',
-        text: `${platform} ${sessionKind} session started with sessionId: ${sessionId}\nDevice: ${deviceName}${appInfo}\nAppium Server: ${serverConfig.hostname}:${serverConfig.port}${serverConfig.path}${detachNote}${reportNote}`,
+        text: `${platform} ${sessionKind} session started with sessionId: ${sessionId}\nDevice: ${device}${appInfo}\n${serverLabel}: ${serverConfig.hostname}:${serverConfig.port}${serverConfig.path}${detachNote}${reportNote}`,
       },
     ],
   };
@@ -817,6 +817,9 @@ export function parseNetworkLogsMode(value: string | undefined): NetworkLogsMode
 export function createStartSessionTool(defaultNetworkLogs: NetworkLogsMode = 'none'): ToolCallback {
   return async (args: StartSessionArgs): Promise<CallToolResult> => {
     try {
+      if (args.driver === 'mobilecli' && args.platform !== 'android') {
+        throw new Error('driver "mobilecli" supports Android only: its page source is converted from UiAutomator2 XML.');
+      }
       if (args.provider === 'external' && args.platform !== 'browser') {
         return {
           isError: true,

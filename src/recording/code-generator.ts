@@ -445,7 +445,15 @@ function bsStatusUpdateLines(sessionType: 'browser' | 'ios' | 'android'): string
   ];
 }
 
+const MOBILECLI_SELECTOR_NOTE = '// The exported script uses -android uiautomator/xpath selectors that @wdio/mobilecli-driver does not support yet (webdriverio/webdriverio#16664), so replay needs those strategies.';
+
 export function generateCode(history: SessionHistory): string {
+  const code = generateScript(history);
+  const isMobilecli = history.steps.some(step => step.tool === 'start_session' && step.params.driver === 'mobilecli');
+  return isMobilecli ? `${MOBILECLI_SELECTOR_NOTE}\n${code}` : code;
+}
+
+function generateScript(history: SessionHistory): string {
   const bstackOptions = history.capabilities['bstack:options'] as Record<string, unknown> | undefined;
   const sauceOptions = history.capabilities['sauce:options'] as Record<string, unknown> | undefined;
   const ltOptions = history.capabilities['lt:options'] as Record<string, unknown> | undefined;
