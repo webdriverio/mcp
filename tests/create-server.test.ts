@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
-import { ToolListChangedNotificationSchema } from '@modelcontextprotocol/sdk/types.js';
+import { Client } from '@modelcontextprotocol/client';
+import { InMemoryTransport } from '@modelcontextprotocol/server';
 import { createServer, serverInstructions } from '../src/create-server';
 import { closeSession, registerSession } from '../src/session/lifecycle';
 import type { SessionHistory } from '../src/types/recording';
@@ -82,7 +81,7 @@ describe('tool listing', () => {
   it('notifies a connected client when an android session shows mobile tools, and again when it closes', async () => {
     const { client, close } = await connect('test-client', true);
     const changed = vi.fn();
-    client.setNotificationHandler(ToolListChangedNotificationSchema, changed);
+    client.setNotificationHandler('notifications/tools/list_changed', changed);
     const browser = { deleteSession: vi.fn().mockResolvedValue(undefined) } as unknown as WebdriverIO.Browser;
     const history: SessionHistory = { sessionId: 'a1', type: 'android', startedAt: new Date().toISOString(), capabilities: {}, steps: [] };
     const names = async () => (await client.listTools()).tools.map((tool) => tool.name);
@@ -105,8 +104,7 @@ describe('tool listing', () => {
     const history: SessionHistory = { sessionId: 'b1', type: 'browser', startedAt: new Date().toISOString(), capabilities: {}, steps: [] };
     try {
       registerSession('b1', browser, { type: 'browser', capabilities: {}, isAttached: false }, history);
-      const result = await client.callTool({ name: 'tap_element', arguments: {} });
-      expect(result).toMatchObject({ isError: true, content: [{ type: 'text', text: expect.stringContaining('Tool tap_element disabled') }] });
+      await expect(client.callTool({ name: 'tap_element', arguments: {} })).rejects.toMatchObject({ code: -32602, message: expect.stringContaining('Tool tap_element disabled') });
     } finally {
       await closeSession('b1', false, false);
       await close();

@@ -1,17 +1,18 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it } from 'vitest';
-import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
-import { ToolListChangedNotificationSchema } from '@modelcontextprotocol/sdk/types.js';
+import { Client, type ClientOptions } from '@modelcontextprotocol/client';
+import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 import { BOOT_TIMEOUT_MS, POLL_MS, ROOT, SERVER, TSX, baseEnv } from './harness';
 
 const CLIENT_NAMES = ['codex-mcp-client', 'some-unknown-client'];
+const MODERN_PROTOCOL_VERSION = '2026-07-28';
+const LEGACY_PROTOCOL_VERSION = '2025-11-25';
 
-async function connect(clientName: string, env: Record<string, string> = {}) {
+async function connect(clientName: string, env: Record<string, string> = {}, versionNegotiation: ClientOptions['versionNegotiation'] = { mode: 'legacy' }) {
   const transport = new StdioClientTransport({ command: TSX, args: [SERVER], cwd: ROOT, env: baseEnv(env), stderr: 'pipe' });
   let stderr = '';
   transport.stderr?.on('data', (chunk: Buffer) => { stderr += chunk.toString(); });
-  const client = new Client({ name: clientName, version: '1.0.0' });
+  const client = new Client({ name: clientName, version: '1.0.0' }, { versionNegotiation });
   try {
     await client.connect(transport);
   } catch (error) {
@@ -85,11 +86,33 @@ describe('stdio server, WDIO_MCP_TOOLS=gated', () => {
     expect(before).not.toContain('get_cookies');
 
     const changed = new Promise<void>((resolve) => {
-      client.setNotificationHandler(ToolListChangedNotificationSchema, () => resolve());
+      client.setNotificationHandler('notifications/tools/list_changed', () => resolve());
     });
     await client.callTool({ name: 'enable_tools', arguments: { groups: ['cookies'] } });
     await changed;
 
     expect(await listToolNames(client)).toContain('get_cookies');
+  }, BOOT_TIMEOUT_MS * 2);
+});
+
+describe('stdio server, protocol era', () => {
+  it('negotiates 2026-07-28 in auto mode', async () => {
+    const { client } = await connect('modern-client', {}, { mode: 'auto' });
+    try {
+      expect(client.getNegotiatedProtocolVersion()).toBe(MODERN_PROTOCOL_VERSION);
+      expect(await listToolNames(client)).toContain('enable_tools');
+    } finally {
+      await client.close();
+    }
+  }, BOOT_TIMEOUT_MS * 2);
+
+  it('negotiates 2025-11-25 in legacy mode and lists tools', async () => {
+    const { client } = await connect('legacy-client', {}, { mode: 'legacy' });
+    try {
+      expect(client.getNegotiatedProtocolVersion()).toBe(LEGACY_PROTOCOL_VERSION);
+      expect(await listToolNames(client)).toContain('enable_tools');
+    } finally {
+      await client.close();
+    }
   }, BOOT_TIMEOUT_MS * 2);
 });

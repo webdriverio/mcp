@@ -1,6 +1,6 @@
 // tests/recording/redact-params.test.ts
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { ToolCallback } from '@modelcontextprotocol/sdk/server/mcp';
+import type { ToolCallback } from '@modelcontextprotocol/server';
 import { getState } from '../../src/session/state';
 import { redactParams } from '../../src/recording/redact-params';
 import { getSessionHistory, withRecording } from '../../src/recording/step-recorder';
