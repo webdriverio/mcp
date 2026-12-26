@@ -1,6 +1,7 @@
 // src/recording/code-generator.ts
 import type { RecordedStep, SessionHistory } from '../types/recording';
 import { normalizeBrowserMethod, respondParams } from '../utils/browser-mock';
+import { MOBILECLI_AUTOMATION_PROTOCOL } from '../mobilecli/config';
 import { scriptBody } from './script-body';
 
 /** Escape single quotes so generated JS string literals are valid. */
@@ -293,6 +294,7 @@ function generateStep(step: RecordedStep, history: SessionHistory, hasDeviceRese
         hostname: history.appiumConfig?.hostname ?? 'localhost',
         port: history.appiumConfig?.port ?? 4723,
         path: history.appiumConfig?.path ?? '/',
+        ...(p.driver === 'mobilecli' ? { automationProtocol: MOBILECLI_AUTOMATION_PROTOCOL } : {}),
         capabilities: history.capabilities,
       };
       return `const browser = await remote(${indentJson(config)});`;

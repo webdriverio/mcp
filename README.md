@@ -263,6 +263,10 @@ appium
 # Server runs at http://127.0.0.1:4723 by default
 ```
 
+### mobilecli driver (Android, local)
+
+`start_session` with `driver: "mobilecli"` connects through `@wdio/mobilecli-driver` to a mobilecli server on `localhost:12000` instead of Appium. It supports Android only and needs `provider: "local"`. `udid` selects the device, and `appPath` or `app` sets the app to install. Capabilities other than `mobilecli:*` and `appium:app` are rejected. `@wdio/mobilecli-driver` is installed from a pkg.pr.new preview URL in `package.json`.
+
 ## Cloud Providers
 
 Run browser and mobile app tests on cloud real devices and browsers without any local setup. Currently supports

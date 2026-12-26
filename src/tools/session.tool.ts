@@ -15,6 +15,9 @@ import { coerceBoolean } from '../utils/zod-helpers';
 import { startTrace, recordInitialNavigation } from '../trace/recorder.js';
 import { cleanupSessionRuntime, getElectronService } from '../electron/runtime.js';
 import { SessionError } from '@wdio/session/agent';
+import { MOBILECLI_AUTOMATION_PROTOCOL, MOBILECLI_SERVER } from '../mobilecli/config';
+import { mobilecliToAndroidXml } from '../mobilecli/page-source';
+import { findMobilecliNodes, isPageSourceStrategy } from '../mobilecli/selectors';
 import { pageReport, agentFor, withActionTimeout, errorResult } from '../session/agent';
 
 const TRACE_V5_NOTE = ' Format, location, player change in v5.';
@@ -28,19 +31,19 @@ const uriScheme = z.string().regex(/^[A-Za-z][A-Za-z0-9+.-]*$/, 'Must be a URI s
 
 export const startSessionToolDefinition: ToolDefinition = {
   name: 'start_session',
-  description: 'Starts a browser, Electron or mobile session. Browsers run headless at 1280x800 by default; attach: true connects to a running Chrome via CDP.',
+  description: 'Starts a browser, Electron or mobile session. Headless at 1280x800 by default.',
   annotations: { title: 'Start Session', destructiveHint: false },
   sessionless: true,
   inputSchema: {
     name: z.string().min(1).optional().describe('Unique name for this live session; target it with session: <name>.'),
-    onExisting: z.enum(['close', 'keep']).optional().default('close').describe('close (default) replaces the active session. keep runs alongside it, not made the default; target it with session: <name>.'),
-    provider: z.enum(['local', 'browserstack', 'saucelabs', 'testmu', 'testingbot', 'digitalai', 'external']).optional().default('local').describe('Default local; cloud providers read credentials from env; external connects to a W3C WebDriver endpoint in webdriverConfig.'),
+    onExisting: z.enum(['close', 'keep']).optional().default('close').describe('close (default) replaces the active session. keep runs alongside it.'),
+    provider: z.enum(['local', 'browserstack', 'saucelabs', 'testmu', 'testingbot', 'digitalai', 'external']).optional().default('local').describe('Default local; cloud providers read env credentials; external connects to a W3C WebDriver endpoint in webdriverConfig.'),
     platform: platformEnum,
     browser: browserEnum.optional().describe('Required for platform browser'),
     browserVersion: z.string().optional().describe('Cloud only'),
     electronRootDir: z.string().min(1).optional().describe('Electron: project root for Builder/Forge discovery'),
     electronDeeplinkScheme: uriScheme.optional().describe('Electron: URI scheme without ":", for trigger_electron_deeplink.'),
-    os: z.string().optional().describe('Cloud browser OS, provider-native, as-is: BrowserStack "OS X"/"Windows", Sauce/TestMu "macOS"/"Windows", TestingBot "SEQUOIA"/"WIN11".'),
+    os: z.string().optional().describe('Cloud browser OS, provider-native: BrowserStack "OS X"/"Windows", Sauce/TestMu "macOS"/"Windows", TestingBot "SEQUOIA"/"WIN11".'),
     osVersion: z.string().optional().describe('Cloud OS version, provider-native: BrowserStack/TestMu "Sequoia", Sauce "15", Windows "11"; omit for TestingBot.'),
     app: z.string().optional().describe('Cloud app URL from upload_app (bs://, storage:filename=, lt://, tb://, cloud:<name>)'),
     reporting: z.object({
@@ -52,20 +55,21 @@ export const startSessionToolDefinition: ToolDefinition = {
     windowWidth: z.number().min(400).max(3840).optional().default(1280),
     windowHeight: z.number().min(400).max(2160).optional().default(800),
     deviceName: z.string().optional().describe('Mobile: device, emulator or simulator name (required)'),
-    deviceQuery: z.string().optional().describe('Digital.ai mobile device query'),
+    deviceQuery: z.string().optional().describe('Digital.ai device query'),
     platformVersion: z.string().optional().describe('Mobile OS version, e.g. "17.0"'),
     appPath: z.string().optional().describe('Mobile: local .app/.apk/.ipa'),
     automationName: automationEnum.optional(),
+    driver: z.enum(['appium', 'mobilecli']).optional().describe('appium (default) or mobilecli (Android, local)'),
     autoGrantPermissions: coerceBoolean.optional().describe('Mobile, default true'),
     autoAcceptAlerts: coerceBoolean.optional().describe('Mobile, default true'),
     autoDismissAlerts: coerceBoolean.optional(),
-    appWaitActivity: z.string().optional().describe('Android launch activity to wait for'),
+    appWaitActivity: z.string().optional().describe('Android activity to wait for'),
     udid: z.string().optional().describe('iOS real device UDID'),
     noReset: coerceBoolean.optional(),
     fullReset: coerceBoolean.optional(),
     newCommandTimeout: z.number().min(0).optional().default(300).describe('Appium, seconds'),
     trace: coerceBoolean.optional().default(false).describe('Playwright-compatible trace zip saved to .trace/ on close_session.' + TRACE_V5_NOTE),
-    attach: coerceBoolean.optional().default(false).describe('Attach to a running Chrome (attachConfig, default localhost:9222)'),
+    attach: coerceBoolean.optional().default(false).describe('Attach to a running Chrome via CDP (attachConfig, default localhost:9222)'),
     attachConfig: z.object({
       port: z.number().optional().default(9222),
       host: z.string().optional().default('localhost'),
@@ -143,6 +147,7 @@ type StartSessionArgs = {
   platformVersion?: string;
   appPath?: string;
   automationName?: 'XCUITest' | 'UiAutomator2';
+  driver?: 'appium' | 'mobilecli';
   autoGrantPermissions?: boolean;
   autoAcceptAlerts?: boolean;
   autoDismissAlerts?: boolean;
@@ -502,6 +507,38 @@ async function startElectronSession(args: StartSessionArgs): Promise<CallToolRes
   ].filter(Boolean).join('\n') }] };
 }
 
+function buildMobilecliCapabilities(args: StartSessionArgs): Record<string, unknown> {
+  const userCapabilities = args.capabilities ?? {};
+  const rejected = Object.keys(userCapabilities).filter((key) => key !== 'appium:app' && !key.startsWith('mobilecli:'));
+  if (rejected.length) {
+    throw new Error(`driver "mobilecli" accepts only "mobilecli:*" capabilities and "appium:app"; rejected: ${rejected.join(', ')}`);
+  }
+  const userMobilecliCapabilities = Object.fromEntries(Object.entries(userCapabilities).filter(([key]) => key.startsWith('mobilecli:')));
+  const app = args.appPath ?? args.app ?? userCapabilities['appium:app'] as string | undefined;
+  return {
+    ...userMobilecliCapabilities,
+    platformName: 'Android',
+    ...(args.udid ? { 'mobilecli:udid': args.udid } : {}),
+    ...(app ? { 'mobilecli:app': app } : {}),
+  };
+}
+
+type OverwriteCommand = (
+  name: string,
+  fn: (originalCommand: (...args: string[]) => Promise<unknown>, ...args: string[]) => Promise<unknown>
+) => void;
+
+async function takeMobilecliScreenshot(deviceId: string): Promise<string> {
+  const response = await fetch(`http://${MOBILECLI_SERVER.hostname}:${MOBILECLI_SERVER.port}${MOBILECLI_SERVER.path}rpc`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'device.screenshot', params: { deviceId } }),
+  });
+  const { result, error } = await response.json() as { result?: { data: string }; error?: { message: string } };
+  if (error) throw new Error(`mobilecli device.screenshot failed: ${error.message}`);
+  return result.data.replace(/^data:image\/png;base64,/, '');
+}
+
 async function startMobileSession(args: StartSessionArgs): Promise<CallToolResult> {
   const { platform, appPath, app, deviceName, noReset } = args;
 
@@ -517,20 +554,61 @@ async function startMobileSession(args: StartSessionArgs): Promise<CallToolResul
     };
   }
 
+  const isMobilecli = args.driver === 'mobilecli';
+  if (isMobilecli && args.platform === 'ios') {
+    throw new Error('driver "mobilecli" supports Android only: its page source is converted from UiAutomator2 XML.');
+  }
+  if (isMobilecli && (args.provider ?? 'local') !== 'local') {
+    throw new Error('driver "mobilecli" needs provider "local": it connects to a mobilecli server on localhost.');
+  }
+
   const provider = getProvider(args.provider ?? 'local', args.platform);
-  const serverConfig = provider.getConnectionConfig(args as Record<string, unknown>);
+  const serverConfig = isMobilecli
+    ? MOBILECLI_SERVER
+    : provider.getConnectionConfig(args as Record<string, unknown>);
 
   // MUST compute tunnelName BEFORE buildCapabilities so it is available in the capabilities
   const tunnelEnabled = args.tunnel === true;
   const tunnelName = tunnelEnabled && !args.tunnelName ? `wdio-mcp-${Date.now()}` : args.tunnelName;
 
-  const mergedCapabilities = provider.buildCapabilities({ ...args as Record<string, unknown>, tunnelName });
+  const mergedCapabilities = isMobilecli
+    ? buildMobilecliCapabilities(args)
+    : provider.buildCapabilities({ ...args as Record<string, unknown>, tunnelName });
 
   const tunnelHandle = tunnelEnabled
     ? await provider.startTunnel?.({ ...args as Record<string, unknown>, tunnelName })
     : undefined;
 
-  const browser = await remote({ ...serverConfig, capabilities: mergedCapabilities });
+  const browser = await remote({
+    ...serverConfig,
+    ...(isMobilecli ? { automationProtocol: MOBILECLI_AUTOMATION_PROTOCOL } : {}),
+    capabilities: mergedCapabilities,
+  });
+  // Workaround for webdriverio/webdriverio#16664: @wdio/mobilecli-driver serves JSON page source, locates only by accessibility id, id and class name, and has no takeScreenshot. Remove these overrides once it does.
+  if (isMobilecli && args.platform === 'android') {
+    // the installed typings leave getPageSource out of the browser command names overwriteCommand accepts
+    const overwriteCommand = browser.overwriteCommand as unknown as OverwriteCommand;
+    overwriteCommand('getPageSource', async (originalCommand) => mobilecliToAndroidXml(await originalCommand() as string));
+    overwriteCommand('findElements', async (originalCommand, using, value) => {
+      if (!isPageSourceStrategy(using)) return originalCommand(using, value);
+      const matches = findMobilecliNodes(using, value, await browser.getPageSource());
+      const refsByType = new Map<string, unknown[]>();
+      for (const type of new Set(matches.map((match) => match.type))) {
+        refsByType.set(type, await originalCommand('class name', type) as unknown[]);
+      }
+      return matches.map(({ type, index }) => {
+        const ref = refsByType.get(type)?.[index];
+        if (!ref) throw new Error(`mobilecli lists no ${type} at index ${index}: the page source and the device tree disagree`);
+        return ref;
+      });
+    });
+    overwriteCommand('findElement', async (originalCommand, using, value) => {
+      if (!isPageSourceStrategy(using)) return originalCommand(using, value);
+      const [element] = await browser.findElements(using, value);
+      return element ?? { error: 'no such element', message: `No element on the screen matches the selector "${value}" (${using})`, stacktrace: '' };
+    });
+    overwriteCommand('takeScreenshot', () => takeMobilecliScreenshot(browser.capabilities['mobilecli:udid'] as string));
+  }
 
   const { sessionId } = browser;
   const shouldAutoDetach = provider.shouldAutoDetach(args as Record<string, unknown>);
