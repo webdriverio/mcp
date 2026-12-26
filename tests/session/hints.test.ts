@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { mcpFindText, mcpHint } from '../../src/session/hints';
+import { mcpFindText, mcpHint, mcpHintFor } from '../../src/session/hints';
+import type { ToolPlatform } from '../../src/toolsets';
 
 describe('mcpFindText', () => {
   it('drops the CLI regex advice from the no-match hint', () => {
@@ -32,13 +33,22 @@ describe('mcpHint', () => {
     ['select', { target: 'e2', value: 'A' }, 'select_option({"selector":"e2","value":"A"})'],
     ['press', { keys: 'Enter' }, 'press_key({"keys":"Enter"})'],
     ['navigate', { url: 'https://a.test' }, 'navigate({"url":"https://a.test"})'],
-    ['open', { target: 'chrome' }, 'start_session()'],
-    ['open', { target: 'chrome', headed: true }, 'start_session({"headless":false})'],
-    ['open', { target: 'chrome', url: 'https://a.test', headed: true }, 'start_session({"navigationUrl":"https://a.test","headless":false})'],
     ['close', undefined, 'close_session()'],
     ['exec', undefined, 'execute_script()'],
   ])('%s %j -> %s', (command, args, expected) => {
     expect(mcpHint(command, args)).toBe(expected);
+  });
+
+  it.each<[ToolPlatform | undefined, Record<string, unknown>, string]>([
+    ['browser', { target: 'chrome' }, 'start_session({"platform":"browser"})'],
+    ['browser', { target: 'chrome', headed: true }, 'start_session({"platform":"browser","headless":false})'],
+    ['browser', { target: 'chrome', url: 'https://a.test', headed: true }, 'start_session({"platform":"browser","navigationUrl":"https://a.test","headless":false})'],
+    ['ios', { target: 'simulator' }, 'start_session({"platform":"ios"})'],
+    ['electron', { url: 'https://a.test' }, 'start_session({"platform":"electron","navigationUrl":"https://a.test"})'],
+    [undefined, { target: 'chrome', url: 'https://a.test', headed: true }, 'start_session({"navigationUrl":"https://a.test","headless":false})'],
+    [undefined, {}, 'start_session()'],
+  ])('mcpHintFor(%s) open %j -> %s', (platform, args, expected) => {
+    expect(mcpHintFor(platform)('open', args)).toBe(expected);
   });
 
   describe('gaps', () => {

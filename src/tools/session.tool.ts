@@ -48,7 +48,7 @@ export const startSessionToolDefinition: ToolDefinition = {
       build: z.string().optional(),
       session: z.string().optional(),
     }).optional().describe('Cloud reporting labels'),
-    headless: coerceBoolean.optional().default(true).describe('false: visible window; needs display'),
+    headless: coerceBoolean.optional().default(true).describe('false: visible; needs display'),
     windowWidth: z.number().min(400).max(3840).optional().default(1280),
     windowHeight: z.number().min(400).max(2160).optional().default(800),
     deviceName: z.string().optional().describe('Mobile: device, emulator or simulator name (required)'),
@@ -757,7 +757,7 @@ export function createStartSessionTool(defaultNetworkLogs: NetworkLogsMode = 'no
       }
       return await startMobileSession(args);
     } catch (e) {
-      return errorResult(e, 'Error starting session');
+      return errorResult(e, 'Error starting session', { ended: false });
     }
   };
 }
@@ -776,7 +776,7 @@ export const attachSessionTool: ToolCallback = async (args: AttachSessionArgs): 
     assertNameAvailable(name, replacedSessionId(args));
     return await attachExistingSession({ ...args, sessionId, platform });
   } catch (e) {
-    return errorResult(e, 'Error attaching to session');
+    return errorResult(e, 'Error attaching to session', { ended: false });
   }
 };
 

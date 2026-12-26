@@ -1,9 +1,9 @@
 import { createAgentSession, SessionError, type ActionArgsOf, type AgentActionName, type AgentActionResult, type AgentSession, type PageChange } from '@wdio/session/agent';
 import type { CallToolResult } from '@modelcontextprotocol/server';
 import { z } from 'zod';
-import { getBrowser, getState } from './state';
+import { getBrowser, getState, platformOf, type SessionMetadata } from './state';
 import { activeSessionId } from './context';
-import { mcpHint } from './hints';
+import { mcpHint, mcpHintFor } from './hints';
 import { recordCode } from '../recording/step-recorder';
 import { withTimeout } from '../utils/with-timeout';
 
@@ -15,15 +15,19 @@ import { withTimeout } from '../utils/with-timeout';
  */
 const agents = new WeakMap<WebdriverIO.Browser, Promise<AgentSession>>();
 
+function activeMetadata(): SessionMetadata | undefined {
+  return activeSessionId() ? getState().sessionMetadata.get(activeSessionId()) : undefined;
+}
+
 /** the agent session of the active session, undefined before one starts */
+
 export function agentFor(): Promise<AgentSession> | undefined {
-  const state = getState();
-  const metadata = activeSessionId() ? state.sessionMetadata.get(activeSessionId()) : undefined;
+  const metadata = activeMetadata();
   if (!metadata) return undefined;
   const browser = getBrowser();
   let agent = agents.get(browser);
   if (!agent) {
-    agent = createAgentSession(browser, { name: 'mcp', hint: mcpHint, recordPage: metadata.type === 'browser' });
+    agent = createAgentSession(browser, { name: 'mcp', hint: mcpHintFor(platformOf(metadata)), recordPage: metadata.type === 'browser' });
     agents.set(browser, agent);
   }
   return agent;
@@ -50,17 +54,24 @@ function errorMessage(e: unknown): string {
   return named ? [e.name, e.message].filter(Boolean).join(': ') : e.message;
 }
 
-const endedHint = (e: unknown) => (sessionEnded(e) ? `This browser session has ended. If you did not close it, start a new one with \`${mcpHint('open')}\`.` : undefined);
+const endedHint = (e: unknown) => {
+  if (!sessionEnded(e)) return undefined;
+  const metadata = activeMetadata();
+  return `This session has ended. If you did not close it, start a new one with \`${mcpHintFor(metadata ? platformOf(metadata) : undefined)('open')}\`.`;
+};
 
-function errorText(e: unknown, context?: string): string {
+function errorText(e: unknown, context?: string, { ended: showEnded = true }: ErrorResultOptions = {}): string {
   const message = errorMessage(e);
   const hint = e instanceof SessionError ? e.hint : undefined;
-  const ended = endedHint(e);
+  const ended = showEnded ? endedHint(e) : undefined;
   return [context ? `${context}: ${message}` : message, hint, ended].filter(Boolean).join('\n');
 }
 
-export function errorResult(e: unknown, context?: string): CallToolResult {
-  return { isError: true, content: [{ type: 'text', text: errorText(e, context) }] };
+/** ended: false for start/attach: the current session may not be the one that failed, so the hint could name the wrong platform */
+interface ErrorResultOptions { ended?: boolean }
+
+export function errorResult(e: unknown, context?: string, options?: ErrorResultOptions): CallToolResult {
+  return { isError: true, content: [{ type: 'text', text: errorText(e, context, options) }] };
 }
 
 /**

@@ -14,7 +14,6 @@ vi.mock('@wdio/session/agent', async (importOriginal) => ({
 
 const { SessionError } = await import('@wdio/session/agent');
 const { agentFor, errorResult, pageReport, runAction, APP_CHANGES_HINT } = await import('../../src/session/agent');
-const { mcpHint } = await import('../../src/session/hints');
 const { performActionsTool, pressKeyTool, selectOptionTool } = await import('../../src/tools/page-input.tool');
 const { clickTool } = await import('../../src/tools/click.tool');
 const { snapshotTool } = await import('../../src/tools/snapshot.tool');
@@ -23,12 +22,12 @@ const { tapElementTool } = await import('../../src/tools/gestures.tool');
 type Result = { content: { type: string; text: string }[]; isError?: boolean };
 const call = (tool: unknown, args: Record<string, unknown>) => (tool as (a: Record<string, unknown>) => Promise<Result>)(args);
 
-function startSession(type: 'browser' | 'android') {
+function startSession(type: 'browser' | 'android' | 'ios', runtime?: 'electron') {
   const state = getState();
   state.browsers.set('s1', { getUrl: vi.fn() } as unknown as WebdriverIO.Browser);
   state.currentSession = 's1';
   session.isWeb = type === 'browser';
-  state.sessionMetadata.set('s1', { type, capabilities: {}, isAttached: false });
+  state.sessionMetadata.set('s1', { type, ...(runtime ? { runtime } : {}), capabilities: {}, isAttached: false });
 }
 
 beforeEach(() => {
@@ -51,13 +50,24 @@ describe('agentFor', () => {
     const second = await agentFor();
     expect(first).toBe(second);
     expect(createAgentSession).toHaveBeenCalledTimes(1);
-    expect(createAgentSession).toHaveBeenCalledWith(expect.anything(), { name: 'mcp', hint: mcpHint, recordPage: true });
+    expect(createAgentSession).toHaveBeenCalledWith(expect.anything(), { name: 'mcp', hint: expect.any(Function), recordPage: true });
   });
 
   it('creates an agent session for app sessions without recording the page', async () => {
     startSession('android');
     expect(await agentFor()).toBeDefined();
-    expect(createAgentSession).toHaveBeenCalledWith(expect.anything(), { name: 'mcp', hint: mcpHint, recordPage: false });
+    expect(createAgentSession).toHaveBeenCalledWith(expect.anything(), { name: 'mcp', hint: expect.any(Function), recordPage: false });
+  });
+
+  it.each([
+    ['ios', undefined, 'start_session({"platform":"ios"})'],
+    ['android', undefined, 'start_session({"platform":"android"})'],
+    ['browser', 'electron', 'start_session({"platform":"electron"})'],
+  ] as const)('names the %s platform in hints (runtime %s)', async (type, runtime, expected) => {
+    startSession(type, runtime);
+    await agentFor();
+    const [, options] = createAgentSession.mock.calls[0] as unknown as [unknown, { hint: (command: string) => string }];
+    expect(options.hint('open')).toBe(expected);
   });
 
   it('has none before a session starts', () => {
@@ -94,9 +104,17 @@ describe('runAction', () => {
 });
 
 describe('errorResult', () => {
-  const ENDED = 'This browser session has ended. If you did not close it, start a new one with `start_session()`.';
+  const endedWith = (platform: string) => `This session has ended. If you did not close it, start a new one with \`start_session({"platform":"${platform}"})\`.`;
+  const ENDED = endedWith('browser');
   const CLOSED_MESSAGE = 'WebDriver Bidi command "script.callFunction" with id 7 got no result: the browser or the driver closed the connection';
   const closed = () => Object.assign(new Error(CLOSED_MESSAGE), { name: 'session ended' });
+
+  beforeEach(() => startSession('browser'));
+
+  it.each([['ios', undefined, 'ios'], ['browser', 'electron', 'electron']] as const)('names the %s session platform when it has ended', (type, runtime, platform) => {
+    startSession(type, runtime);
+    expect(errorResult(closed())).toEqual({ isError: true, content: [{ type: 'text', text: `${CLOSED_MESSAGE}\n${endedWith(platform)}` }] });
+  });
 
   it('reports an ended session wrapped by SessionError', () => {
     const wrapped = new SessionError('INTERNAL', 'got no result', { cause: closed() });
@@ -109,6 +127,10 @@ describe('errorResult', () => {
 
   it('keeps the message of a SESSION_DIED SessionError and adds the ended-session note', () => {
     expect(errorResult(new SessionError('SESSION_DIED', 'gone')).content[0]).toEqual({ type: 'text', text: `gone\n${ENDED}` });
+  });
+
+  it('leaves out the ended-session note when asked, as start and attach do', () => {
+    expect(errorResult(closed(), 'Error starting session', { ended: false }).content[0]).toEqual({ type: 'text', text: `Error starting session: ${CLOSED_MESSAGE}` });
   });
 
   it('keeps a distinctive error name and adds the context prefix', () => {
@@ -373,6 +395,22 @@ describe('app tools', () => {
     expect(result.content[0].text).toContain('find does not support viewport');
     expect(run).not.toHaveBeenCalled();
     expect(snapshot).not.toHaveBeenCalled();
+  });
+
+  it('snapshot rejects find together with urls', async () => {
+    startSession('browser');
+    const result = await call(snapshotTool, { find: 'Docs', urls: true });
+    expect(result.isError).toBe(true);
+    expect(result.content[0].text).toBe('find does not support urls. Use find alone to search the whole page, or urls without find.');
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it('snapshot rejects find together with selectors', async () => {
+    startSession('browser');
+    const result = await call(snapshotTool, { find: 'Docs', selectors: true });
+    expect(result.isError).toBe(true);
+    expect(result.content[0].text).toBe('find does not support selectors. Use find alone to search the whole page, or selectors without find.');
+    expect(run).not.toHaveBeenCalled();
   });
 });
 
