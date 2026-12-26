@@ -1,5 +1,11 @@
 # Changelog
 
+## [4.4.1](https://github.com/webdriverio/mcp/compare/v4.4.0...v4.4.1) (2026-12-26)
+
+### Bug Fixes
+
+* **release:** build after the version bump so lib/ reports the published version ([#260](https://github.com/webdriverio/mcp/issues/260)) ([cbc9b6f](https://github.com/webdriverio/mcp/commit/cbc9b6f0ed9bb8167dcf6250d6ecb2154ce2c945))
+
 ## [4.4.0](https://github.com/webdriverio/mcp/compare/v4.3.0...v4.4.0) (2026-12-26)
 
 ### Features
