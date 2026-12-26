@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { getSnapshot } from '@wdio/elements';
-import { getBrowser } from '../../src/session/state';
+import { getBrowser, getState } from '../../src/session/state';
 import { getElementsTool } from '../../src/tools/get-elements.tool';
 import { SNAPSHOT_MAX_CHARS } from '../../src/utils/snapshot-text';
 
@@ -10,12 +10,7 @@ vi.mock('@wdio/elements', () => ({
 
 vi.mock('../../src/session/state', () => ({
   getBrowser: vi.fn(),
-  getState: vi.fn(() => ({
-    browsers: new Map(),
-    currentSession: null,
-    sessionMetadata: new Map(),
-    sessionHistory: new Map(),
-  })),
+  getState: vi.fn(),
 }));
 
 type ToolFn = (args: Record<string, unknown>) => Promise<{
@@ -26,12 +21,14 @@ const callTool = getElementsTool as unknown as ToolFn;
 
 const mockGetSnapshot = getSnapshot as ReturnType<typeof vi.fn>;
 const mockGetBrowser = getBrowser as ReturnType<typeof vi.fn>;
+const mockGetState = getState as ReturnType<typeof vi.fn>;
 
 const snapshotText = '[Page: Login — https://example.com]\n  e1  button "Save"  →  #save';
 
 beforeEach(() => {
   vi.clearAllMocks();
   mockGetBrowser.mockReturnValue({ isAndroid: false, isIOS: false });
+  mockGetState.mockReturnValue({ browsers: new Map(), currentSession: null, sessionMetadata: new Map(), sessionHistory: new Map() });
   mockGetSnapshot.mockResolvedValue({ format: 'legacy', text: snapshotText, elements: {} });
 });
 
@@ -58,6 +55,19 @@ describe('get_elements tool', () => {
     const result = await callTool({});
     expect(result.content[0].text.length).toBeLessThanOrEqual(SNAPSHOT_MAX_CHARS);
     expect(result.content[0].text).toContain('… truncated: showing');
+  });
+
+  it('rejects inViewportOnly on a mobilecli session without reading the page', async () => {
+    mockGetState.mockReturnValue({
+      browsers: new Map(),
+      currentSession: 'mobilecli',
+      sessionMetadata: new Map([['mobilecli', { driver: 'mobilecli' }]]),
+      sessionHistory: new Map(),
+    });
+    const result = await callTool({ inViewportOnly: true });
+    expect(result.isError).toBe(true);
+    expect(result.content).toEqual([{ type: 'text', text: 'inViewportOnly is not supported with driver mobilecli' }]);
+    expect(mockGetSnapshot).not.toHaveBeenCalled();
   });
 
   it('returns isError true on failure', async () => {

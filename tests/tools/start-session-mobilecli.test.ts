@@ -137,6 +137,13 @@ describe('start_session with driver: mobilecli', () => {
     expect(mockRemote).not.toHaveBeenCalled();
   });
 
+  it('accepts fullReset: false, since only an explicit true is rejected', async () => {
+    const result = await callTool({ platform: 'android', driver: 'mobilecli', noReset: true, fullReset: false });
+
+    expect(result.isError).toBeUndefined();
+    expect(mockRemote).toHaveBeenCalledTimes(1);
+  });
+
   it('prints the resolved udid and the mobilecli server in the start result', async () => {
     mockRemote.mockResolvedValue({ sessionId: 'mobilecli-session-id', capabilities: { 'mobilecli:udid': 'emulator-5554' }, setWindowSize: vi.fn(), overwriteCommand: vi.fn() });
 

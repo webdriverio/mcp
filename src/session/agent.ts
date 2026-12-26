@@ -19,6 +19,10 @@ export function activeMetadata(): SessionMetadata | undefined {
   return activeSessionId() ? getState().sessionMetadata.get(activeSessionId()) : undefined;
 }
 
+export function isMobilecliSession(): boolean {
+  return activeMetadata()?.driver === 'mobilecli';
+}
+
 /** the agent session of the active session, undefined before one starts */
 
 export function agentFor(): Promise<AgentSession> | undefined {

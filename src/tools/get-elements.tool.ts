@@ -3,7 +3,7 @@ import type { ToolDefinition } from '../types/tool';
 import { getBrowser } from '../session/state';
 import { getSnapshot } from '@wdio/elements';
 import { coerceBoolean } from '../utils/zod-helpers';
-import { errorResult } from '../session/agent';
+import { errorResult, isMobilecliSession } from '../session/agent';
 import { SNAPSHOT_MAX_CHARS, truncateSnapshot } from '../utils/snapshot-text';
 
 export const getElementsToolDefinition: ToolDefinition = {
@@ -16,6 +16,9 @@ export const getElementsToolDefinition: ToolDefinition = {
 };
 
 export const getElementsTool: ToolCallback = async ({ inViewportOnly = false }: { inViewportOnly?: boolean }) => {
+  if (inViewportOnly && isMobilecliSession()) {
+    return { isError: true, content: [{ type: 'text' as const, text: 'inViewportOnly is not supported with driver mobilecli' }] };
+  }
   try {
     const browser = getBrowser();
     const { text } = await getSnapshot(browser, { inViewportOnly });

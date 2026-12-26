@@ -12,6 +12,20 @@ const START_BROWSER_STEP: RecordedStep = {
   timestamp: '2026-01-01T00:00:00.000Z',
 };
 
+function mobilecliHistory(selector: string): SessionHistory {
+  return {
+    sessionId: 'mobilecli-123',
+    type: 'android',
+    startedAt: '2026-01-01T00:00:00.000Z',
+    capabilities: { platformName: 'Android', 'mobilecli:udid': 'emulator-5554' },
+    appiumConfig: { hostname: 'localhost', port: 12000, path: '/' },
+    steps: [
+      { index: 1, tool: 'start_session', params: { platform: 'android', driver: 'mobilecli' }, status: 'ok', durationMs: 100, timestamp: '2026-01-01T00:00:00.000Z' },
+      { index: 2, tool: 'click_element', params: { selector }, status: 'ok', durationMs: 10, timestamp: '2026-01-01T00:00:00.000Z' },
+    ],
+  };
+}
+
 function makeHistory(steps: Partial<RecordedStep>[]): SessionHistory {
   const extraSteps = steps.map((s, i) => ({
     index: i + 2,
@@ -191,25 +205,22 @@ describe('generateCode - header', () => {
   });
 
   it('adds the mobilecli automationProtocol to a mobilecli start_session', () => {
-    const history: SessionHistory = {
-      sessionId: 'mobilecli-123',
-      type: 'android',
-      startedAt: '2026-01-01T00:00:00.000Z',
-      capabilities: { platformName: 'Android', 'mobilecli:udid': 'emulator-5554' },
-      appiumConfig: { hostname: 'localhost', port: 12000, path: '/' },
-      steps: [{
-        index: 1,
-        tool: 'start_session',
-        params: { platform: 'android', driver: 'mobilecli' },
-        status: 'ok',
-        durationMs: 100,
-        timestamp: '2026-01-01T00:00:00.000Z',
-      }],
-    };
-    const code = generateCode(history);
-    expect(code.split('\n')[0]).toContain('-android uiautomator/xpath selectors that @wdio/mobilecli-driver does not support yet (webdriverio/webdriverio#16664)');
+    const code = generateCode(mobilecliHistory('#btn'));
     expect(code).toContain('"automationProtocol": "@wdio/mobilecli-driver"');
     expect(code).toContain('"port": 12000');
+  });
+
+  it.each([
+    ['an xpath selector', '//android.widget.Button'],
+    ['a grouped xpath selector', '(//android.widget.Button)[1]'],
+    ['an android= selector', 'android=new UiSelector().textContains(Save)'],
+  ])('prepends the mobilecli selector note when the script has %s', (_, selector) => {
+    const code = generateCode(mobilecliHistory(selector));
+    expect(code.split('\n')[0]).toContain('-android uiautomator/xpath selectors that @wdio/mobilecli-driver does not support yet (webdriverio/webdriverio#16664)');
+  });
+
+  it('omits the mobilecli selector note when the script has only CSS selectors', () => {
+    expect(generateCode(mobilecliHistory('#btn'))).not.toContain('does not support yet');
   });
 
   it('generates attach_session with attach() and preserves the external session', () => {

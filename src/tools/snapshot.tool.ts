@@ -3,7 +3,7 @@ import { SessionError } from '@wdio/session/agent';
 import type { ToolCallback, CallToolResult } from '@modelcontextprotocol/server';
 import type { ToolDefinition } from '../types/tool';
 import { coerceBoolean } from '../utils/zod-helpers';
-import { activeMetadata, agentFor, errorResult, noSession, runActionWithChanges, withActionTimeout } from '../session/agent';
+import { agentFor, errorResult, isMobilecliSession, noSession, runActionWithChanges, withActionTimeout } from '../session/agent';
 import { mcpFindText } from '../session/hints';
 import { SNAPSHOT_MAX_CHARS } from '../utils/snapshot-text';
 
@@ -33,7 +33,7 @@ export const snapshotTool: ToolCallback = async ({ find, full = false, scope, vi
     const content = result.content.map((c) => (c.type === 'text' ? { ...c, text: mcpFindText(c.text) } : c));
     return error instanceof SessionError && error.code === 'NO_MATCH' ? { content } : { ...result, content };
   }
-  if (viewport && activeMetadata()?.driver === 'mobilecli') {
+  if (viewport && isMobilecliSession()) {
     return { isError: true, content: [{ type: 'text', text: 'viewport is not supported with driver mobilecli' }] };
   }
   try {

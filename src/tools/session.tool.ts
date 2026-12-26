@@ -553,7 +553,7 @@ async function startMobileSession(args: StartSessionArgs): Promise<CallToolResul
   if (isMobilecli && (args.provider ?? 'local') !== 'local') {
     throw new Error('driver "mobilecli" needs provider "local": it connects to a mobilecli server on localhost.');
   }
-  const unsupportedOptions = isMobilecli ? (['browser', 'fullReset', 'appiumConfig'] as const).filter((key) => args[key] !== undefined) : [];
+  const unsupportedOptions = isMobilecli ? (['browser', 'fullReset', 'appiumConfig'] as const).filter((key) => (key === 'fullReset' ? args.fullReset === true : args[key] !== undefined)) : [];
   if (unsupportedOptions.length) throw new Error(`driver "mobilecli" does not accept: ${unsupportedOptions.join(', ')}`);
 
   const provider = getProvider(args.provider ?? 'local', args.platform);
