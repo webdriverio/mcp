@@ -45,10 +45,27 @@ function unmatched(lines: string[], others: string[]): string[] {
 
 const indentOf = (line: string) => line.match(/^ */)?.[0].length ?? 0;
 
+const CONTAINER_LINE = /^- (group|view|list|scrollview|document)$/;
+const SNAPSHOT_INDENT = 2;
+
+// children of a dropped container move up with it, so they do not read as nested under its previous sibling
+function withoutWrappers(lines: string[]): string[] {
+  const wrappers: number[] = [];
+  return lines.flatMap((line) => {
+    const indent = indentOf(line);
+    if (line.trim()) while (wrappers.length && indent <= wrappers[wrappers.length - 1]) wrappers.pop();
+    if (CONTAINER_LINE.test(line.trim())) {
+      wrappers.push(indent);
+      return [];
+    }
+    return [' '.repeat(Math.max(0, indent - SNAPSHOT_INDENT * wrappers.length)) + line.trimStart()];
+  });
+}
+
 function formatScreen(lines: string[]): string[] {
   const indents = lines.filter((line) => line.trim()).map(indentOf);
   const shared = indents.length ? Math.min(...indents) : 0;
-  return lines.map((line) => ' '.repeat(Math.floor(Math.max(0, indentOf(line) - shared) / 2)) + line.trimStart());
+  return lines.map((line) => ' '.repeat(Math.floor(Math.max(0, indentOf(line) - shared) / SNAPSHOT_INDENT)) + line.trimStart());
 }
 
 function capped(lines: string[]): string[] {
@@ -119,9 +136,9 @@ async function readScreen(agent: AgentSession, action: string, read: number): Pr
     lastScreens.set(agent, lines);
     namedLines.set(agent, lines);
   }
-  if (!before) return ['Screen:', ...capped(formatScreen(lines))].join('\n');
+  if (!before) return ['Screen:', ...capped(formatScreen(withoutWrappers(lines)))].join('\n');
   if (!removed.length && !added.length) return `Screen unchanged after ${action}.`;
-  if (removed.length + added.length >= lines.length) return [`Screen after ${action}:`, ...capped(formatScreen(lines))].join('\n');
+  if (removed.length + added.length >= lines.length) return [`Screen after ${action}:`, ...capped(formatScreen(withoutWrappers(lines)))].join('\n');
   const changed = [...removed.map((line) => `- ${line}`), ...added.map((line) => `+ ${line}`)];
   return [`Changes after ${action}:`, ...capped(changed)].join('\n');
 }

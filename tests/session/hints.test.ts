@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mcpFindText, mcpHint, mcpHintFor } from '../../src/session/hints';
+import { mcpFindText, mcpHint, mcpHintFor, webOnlySelectorHint } from '../../src/session/hints';
 import type { ToolPlatform } from '../../src/toolsets';
 
 describe('mcpFindText', () => {
@@ -9,6 +9,16 @@ describe('mcpFindText', () => {
 
   it('replaces the next-page and --scope advice of a long find', () => {
     expect(mcpFindText('… 37 more matching lines not shown. `snapshot({"find":"x"})` shows the next ones, or search for a longer text, or narrow it with --scope.')).toBe('… 37 more matching lines not shown: use a longer find text or scope (ref or CSS selector) to narrow it.');
+  });
+});
+
+describe('webOnlySelectorHint', () => {
+  it.each(['*=History', '=History', 'button*=Save'])('flags the web-only form %s', (selector) => {
+    expect(webOnlySelectorHint(selector)).toContain('web-only');
+  });
+
+  it.each(['e12', '~Save', 'id=Save', 'android=new UiSelector().text("Save")', '//button'])('does not flag %s', (selector) => {
+    expect(webOnlySelectorHint(selector)).toBeUndefined();
   });
 });
 

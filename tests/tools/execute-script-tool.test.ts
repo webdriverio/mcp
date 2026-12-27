@@ -57,6 +57,14 @@ describe('execute_script on native sessions', () => {
     expect(result.content[0].text).toContain('Parameter "keycode" is required');
   });
 
+  it('reports a W3C error returned by a mobile: command as an error, without its stacktrace', async () => {
+    getState().sessionMetadata.set('s1', { type: 'android', capabilities: {}, isAttached: false });
+    execute.mockResolvedValueOnce({ error: 'no such element', message: 'An element could not be located.', stacktrace: 'at Object.<anonymous>' });
+    const result = await call({ script: 'mobile: longClickGesture', args: [{ elementId: 'e12' }] });
+    expect(result.isError).toBe(true);
+    expect(result.content[0].text).toBe('Error executing script: no such element: An element could not be located.');
+  });
+
   it('appends the screen after a mobile: command on a native session', async () => {
     getState().sessionMetadata.set('s1', { type: 'android', capabilities: {}, isAttached: false });
     const scope = { execute, $, isNativeContext: true } as unknown as WebdriverIO.Browser;

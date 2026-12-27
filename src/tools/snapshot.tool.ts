@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { SessionError } from '@wdio/session/agent';
+import { SessionError, type AgentSession } from '@wdio/session/agent';
 import type { ToolCallback, CallToolResult } from '@modelcontextprotocol/server';
 import type { ToolDefinition } from '../types/tool';
 import { coerceBoolean } from '../utils/zod-helpers';
@@ -7,6 +7,7 @@ import { agentFor, errorResult, noSession, runActionWithChanges, withActionTimeo
 import { forgetScreen } from '../session/native-observe';
 import { mcpFindText } from '../session/hints';
 import { SNAPSHOT_MAX_CHARS } from '../utils/snapshot-text';
+import { isSnapshotRef } from '../utils/snapshot-ref';
 
 export const snapshotToolDefinition: ToolDefinition = {
   name: 'snapshot',
@@ -22,6 +23,29 @@ export const snapshotToolDefinition: ToolDefinition = {
   },
 };
 
+type SnapshotOptions = Parameters<AgentSession['snapshot']>[0];
+
+const isMissingScope = (e: unknown) => e instanceof Error && /^Scope .+ is not in this snapshot\./.test(e.message);
+const isBareName = (scope: string) => !scope.includes('=') && !isSnapshotRef(scope) && !/^[~#/]/.test(scope);
+
+async function snapshotWithScope(agent: AgentSession, options: SnapshotOptions) {
+  const take = (scope?: string) => withActionTimeout(agent.snapshot({ ...options, scope }), 'snapshot', agent);
+  try {
+    return await take(options.scope);
+  } catch (e) {
+    const name = options.scope;
+    if (!name || !isBareName(name) || !isMissingScope(e)) throw e;
+    for (const scope of [`id=${name}`, `~${name}`]) {
+      try {
+        return await take(scope);
+      } catch (retry) {
+        if (!isMissingScope(retry)) throw retry;
+      }
+    }
+    throw e;
+  }
+}
+
 export const snapshotTool: ToolCallback = async ({ find, full = false, scope, viewport = false, selectors, urls }: { find?: string; full?: boolean; scope?: string; viewport?: boolean; selectors?: boolean; urls?: boolean }): Promise<CallToolResult> => {
   const agent = await agentFor();
   if (!agent) return noSession();
@@ -36,7 +60,7 @@ export const snapshotTool: ToolCallback = async ({ find, full = false, scope, vi
     return error instanceof SessionError && error.code === 'NO_MATCH' ? { content } : { ...result, content };
   }
   try {
-    const snapshot = await withActionTimeout(agent.snapshot({ interactive: !full, scope, viewport, selectors, urls, maxChars: SNAPSHOT_MAX_CHARS }), 'snapshot', agent);
+    const snapshot = await snapshotWithScope(agent, { interactive: !full, scope, viewport, selectors, urls, maxChars: SNAPSHOT_MAX_CHARS });
     forgetScreen(agent, snapshot.text);
     return { content: [{ type: 'text', text: [snapshot.text, ...(snapshot.notes ?? [])].join('\n') }] };
   } catch (e) {

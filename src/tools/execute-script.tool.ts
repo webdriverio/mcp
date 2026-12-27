@@ -18,6 +18,9 @@ export const executeScriptToolDefinition: ToolDefinition = {
   },
 };
 
+const isW3cError = (value: unknown): value is { error: string; message: string } =>
+  typeof value === 'object' && value !== null && typeof (value as { error?: unknown }).error === 'string' && typeof (value as { message?: unknown }).message === 'string';
+
 export const executeScriptTool: ToolCallback = async (args: {
   script: string;
   args?: unknown[];
@@ -55,6 +58,10 @@ export const executeScriptTool: ToolCallback = async (args: {
     const body = scriptBody(script);
     const result = await browser.execute(body, ...resolvedArgs.map(({ value }) => value));
     recordCode(executeScriptCode(body, resolvedArgs.map(({ replay }) => replay)));
+
+    if (!isBrowserScript && isW3cError(result)) {
+      return { isError: true, content: [{ type: 'text', text: `Error executing script: ${result.error}: ${result.message}` }] };
+    }
 
     // Format result for display
     let resultText: string;

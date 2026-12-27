@@ -134,6 +134,41 @@ describe('observeScreen', () => {
     expect(await observe('tap')).toBe('Screen after tap:\nx\ny\nz');
   });
 
+  it('leaves wrapper lines out of the screen', async () => {
+    snapshot.mockResolvedValue({ text: '- group\n- button "Go" [ref=e2]\n- view\n- text "Hi" [ref=e3]' });
+    expect(await observe()).toBe('Screen:\n- button "Go" [ref=e2]\n- text "Hi" [ref=e3]');
+  });
+
+  it('lists wrapper lines in a change as they are', async () => {
+    const heads = '- heading "A" [ref=e1]\n- heading "B" [ref=e5]\n- heading "C" [ref=e6]';
+    snapshot.mockResolvedValueOnce({ text: `${heads}\n- button "Go" [ref=e2]` }).mockResolvedValueOnce({ text: `${heads}\n- button "Stop" [ref=e4]\n- group` });
+    await observe();
+    expect(await observe()).toBe('Changes after click:\n- - button "Go" [ref=e2]\n+ - button "Stop" [ref=e4]\n+ - group');
+  });
+
+  it('shows both lines when a bare container line replaces a selected one', async () => {
+    snapshot.mockResolvedValueOnce({ text: 'keep 1\nkeep 2\nkeep 3\n- group [selected]' }).mockResolvedValueOnce({ text: 'keep 1\nkeep 2\nkeep 3\n- group' });
+    await observe();
+    expect(await observe()).toBe('Changes after click:\n- - group [selected]\n+ - group');
+  });
+
+  it('keeps container-like lines other than the container roles', async () => {
+    snapshot.mockResolvedValue({ text: '- progressbar\n- button "Go" [ref=e2]' });
+    expect(await observe()).toBe('Screen:\n- progressbar\n- button "Go" [ref=e2]');
+  });
+
+  it('lifts the children of a dropped wrapper to its level', async () => {
+    snapshot.mockResolvedValue({ text: '- group\n  - button "A" [ref=e1]\n  - group\n    - text "B" [ref=e2]\n- button "C" [ref=e3]' });
+    expect(await observe()).toBe('Screen:\n- button "A" [ref=e1]\n- text "B" [ref=e2]\n- button "C" [ref=e3]');
+  });
+
+  it('shows a change made only of wrapper lines instead of calling the screen unchanged', async () => {
+    const heads = '- heading "A" [ref=e1]\n- heading "B" [ref=e5]\n- heading "C" [ref=e6]';
+    snapshot.mockResolvedValueOnce({ text: heads }).mockResolvedValueOnce({ text: `${heads}\n- view` });
+    await observe();
+    expect(await observe()).toBe('Changes after click:\n+ - view');
+  });
+
   it('caps the changed lines and names how many are left', async () => {
     const keep = Array.from({ length: 100 }, (_, i) => `keep ${i}`);
     const lines = Array.from({ length: SCREEN_MAX_LINES + 5 }, (_, i) => `new ${i}`);

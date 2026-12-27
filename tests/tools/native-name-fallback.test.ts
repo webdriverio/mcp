@@ -95,6 +95,33 @@ describe('tap_element', () => {
   });
 });
 
+describe('web-only selectors on native sessions', () => {
+  it('adds the native selector hint when a web-only selector fails', async () => {
+    run.mockRejectedValueOnce(new Error("Locator Strategy 'partial link text' is not supported"));
+    const result = await tapAction({ selector: '*=History' });
+    expect(result.content.at(-1)).toEqual({ type: 'text', text: expect.stringContaining('web-only') });
+  });
+
+  it('adds no hint when the selector is not web-only', async () => {
+    run.mockRejectedValueOnce(new Error('boom'));
+    const result = await tapAction({ selector: 'Save' });
+    expect(JSON.stringify(result)).not.toContain('web-only');
+  });
+
+  it('adds the hint when a web-only selector misses and no name resolves', async () => {
+    run.mockRejectedValueOnce(notFound());
+    const result = await tapAction({ selector: '=Carousel' });
+    expect(JSON.stringify(result.content)).toContain('web-only');
+  });
+
+  it('omits the hint in a webview', async () => {
+    (getState().browsers.get('s1') as unknown as { isNativeContext: boolean }).isNativeContext = false;
+    run.mockRejectedValueOnce(notFound());
+    const result = await tapAction({ selector: '=Carousel' });
+    expect(JSON.stringify(result.content)).not.toContain('web-only');
+  });
+});
+
 describe('redaction of the Resolved prefix', () => {
   const ENV = 'WDIO_MCP_FALLBACK_SECRET';
   const SECRET = 'hunter2-s3cret';

@@ -2,6 +2,7 @@ import type { CallToolResult } from '@modelcontextprotocol/server';
 import { SessionError, type ActionArgsOf, type AgentActionName, type AgentSession } from '@wdio/session/agent';
 import { isSnapshotRef } from '../utils/snapshot-ref';
 import { redactRemembered, runActionWithChanges, type Secret } from './agent';
+import { webOnlySelectorHint } from './hints';
 
 const NOT_A_NAME = /^(android=|-ios|\/\/|\(|xpath)/;
 
@@ -60,6 +61,9 @@ export function resolvedPrefix(agent: AgentSession, selector: string, resolved: 
   return name === selector ? redactRemembered(agent, `Resolved "${selector}" to ${resolved}.\n`) : `Resolved "${name}" by name.\n`;
 }
 
+const withHint = (result: CallToolResult, hint?: string): CallToolResult =>
+  hint ? { ...result, content: [...result.content, { type: 'text', text: hint }] } : result;
+
 /**
  * Runs an agent action; when it misses its selector, retries once with the resolved name. The caller sets its args'
  * selector to `resolved`: withRecording reads the params after the handler returns, so the replay uses the resolved one.
@@ -72,11 +76,13 @@ export async function runNativeAction<A extends AgentActionName>(
   done: string,
   secret?: Secret,
 ): Promise<{ result: CallToolResult; resolved?: string }> {
-  const first = await runActionWithChanges(agent, action, args, done, true, secret);
-  if (agent.session.isWeb || !isMissedName(first.error)) return { result: first.result };
   const target = String((args as { target?: unknown }).target);
+  const first = await runActionWithChanges(agent, action, args, done, true, secret);
+  if (agent.session.isWeb) return { result: first.result };
+  const hint = first.error && browser.isNativeContext === true ? webOnlySelectorHint(target) : undefined;
+  if (!isMissedName(first.error)) return { result: withHint(first.result, hint) };
   const resolved = await resolveNativeName(browser, target);
-  if (!resolved) return { result: first.result };
+  if (!resolved) return { result: withHint(first.result, hint) };
   const retry = await runActionWithChanges(agent, action, { ...args, target: resolved } as ActionArgsOf<A>, done, true, secret);
   const content = retry.result.content.map((c) => (c.type === 'text' ? { ...c, text: resolvedPrefix(agent, target, resolved) + c.text } : c));
   return { result: { ...retry.result, content }, resolved };

@@ -23,7 +23,7 @@ export const selectOptionTool: ToolCallback = async ({ selector, value }: { sele
 
 export const pressKeyToolDefinition: ToolDefinition = {
   name: 'press_key',
-  description: 'Presses a key or combination in the focused element, e.g. Enter, Tab, Escape, Control+a. The result lists what changed on the page. Several steps in a row: perform_actions.',
+  description: 'Presses a key or combination in the focused element, e.g. Enter, Tab, Escape, Control+a. The result lists what changed on the page. Several steps in a row: perform_actions. On Android native apps, use execute_script with "mobile: pressKey" and {keycode}.',
   annotations: { title: 'Press Key', destructiveHint: false },
   inputSchema: {
     keys: z.string().describe('Key or combination'),
