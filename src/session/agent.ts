@@ -227,7 +227,7 @@ function secretErrorText(e: unknown, secret: Secret, target: string, inline: boo
   if (!inline) return line;
   const message = errorMessage(e);
   const hint = e instanceof SessionError ? e.hint : undefined;
-  return [line, ECHOES_VALUE.test(message) ? undefined : redact(message), hint && redact(hint), endedHint(e)].filter(Boolean).join('\n');
+  return [line, ECHOES_VALUE.test(message) ? undefined : redact(message), hint && redact(mcpHintText(hint)), endedHint(e)].filter(Boolean).join('\n');
 }
 
 /** the screen after a native action, undefined on web where the page changes are reported instead */

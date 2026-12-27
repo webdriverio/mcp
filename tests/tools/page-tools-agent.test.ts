@@ -202,6 +202,12 @@ describe('fromEnv secrets', () => {
     expect(result.content[0].text).toBe(`Could not type process.env.${ENV} into e1: USAGE.\nA text input takes values like 12.`);
   });
 
+  it('names the MCP tool in the hint of a secret failure', async () => {
+    run.mockRejectedValue(new SessionError('USAGE', 'e1 is gone', { hint: 'Run `wdio session snapshot` for fresh refs.' }));
+    const result = await call(setValueTool, { selector: 'e1', fromEnv: ENV });
+    expect(result.content[0].text).toBe(`Could not type process.env.${ENV} into e1: USAGE.\ne1 is gone\nRun \`snapshot()\` for fresh refs.`);
+  });
+
   it('redacts the value from a secret failure message that does not name it as a take', async () => {
     run.mockRejectedValue(new SessionError('USAGE', `e1 rejected "${SECRET}"`, { hint: 'Use a shorter value.' }));
     const result = await call(setValueTool, { selector: 'e1', fromEnv: ENV });
