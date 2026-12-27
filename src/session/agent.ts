@@ -254,11 +254,11 @@ export function selectorForRef(agent: AgentSession | undefined, value: string): 
   return selector;
 }
 
-export async function runActionWithChanges<A extends AgentActionName>(agent: AgentSession, action: A, args: ActionArgsOf<A>, done: string, observe = true, secret?: Secret): Promise<{ result: CallToolResult; changes?: PageChange; error?: unknown }> {
+export async function runActionWithChanges<A extends AgentActionName>(agent: AgentSession, action: A, args: ActionArgsOf<A>, done: string, observe = true, secret?: Secret, withhold = false): Promise<{ result: CallToolResult; changes?: PageChange; error?: unknown }> {
   const secrets = rememberSecrets(agent, secret ? [secret] : []);
   const redact = (text: string) => redactText(text, secrets);
   const target = redact(String((args as { target?: unknown }).target));
-  const inline = secrets.every(redactable);
+  const inline = !withhold && (!secret || redactable(secret));
   try {
     const result = await withActionTimeout(agent.run(action, args), action, agent);
     recordCode(redactCode(result.code, secret, secrets));

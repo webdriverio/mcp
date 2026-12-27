@@ -36,10 +36,10 @@ export const pressKeyTool: ToolCallback = async ({ keys, times }: { keys: string
   return agent ? runAction(agent, 'press', { keys, times }, `Pressed ${keys}${times && times > 1 ? ` ${times} times` : ''}.`) : noSession();
 };
 
-type StepRunner = (agent: AgentSession, selector: string, value: string, done: string, times?: number, secret?: Secret) => ReturnType<typeof runActionWithChanges>;
+type StepRunner = (agent: AgentSession, selector: string, value: string, done: string, times?: number, secret?: Secret, withhold?: boolean) => ReturnType<typeof runActionWithChanges>;
 const STEP_ACTIONS = {
   click: (agent, target, _value, done) => runActionWithChanges(agent, 'click', { target }, done, false),
-  fill: (agent, target, text, done, _times, secret) => runActionWithChanges(agent, 'fill', { target, text }, done, false, secret),
+  fill: (agent, target, text, done, _times, secret, withhold) => runActionWithChanges(agent, 'fill', { target, text }, done, false, secret, withhold),
   select: (agent, target, value, done) => runActionWithChanges(agent, 'select', { target, value }, done, false),
   check: (agent, target, _value, done) => runActionWithChanges(agent, 'check', { target }, done, false),
   uncheck: (agent, target, _value, done) => runActionWithChanges(agent, 'uncheck', { target }, done, false),
@@ -87,7 +87,7 @@ export const performActionsTool: ToolCallback = async ({ actions }: { actions: {
   for (const [i, step] of actions.entries()) {
     const label = `${step.action} ${step.action === 'press' ? step.value ?? '' : step.selector ?? ''}`.trim();
     const secret = step.fromEnv === undefined ? undefined : secretFromEnv(step.fromEnv);
-    const { result, changes } = await STEP_ACTIONS[step.action](agent, step.selector ?? '', secret?.value ?? step.value ?? '', label, step.times, secret);
+    const { result, changes } = await STEP_ACTIONS[step.action](agent, step.selector ?? '', secret?.value ?? step.value ?? '', label, step.times, secret, hideScreen);
     const text = result.content.map((c) => c.type === 'text' ? c.text : '').join('\n');
     const skipped = actions.length - i - 1;
     const skippedText = `${skipped} later action${skipped === 1 ? '' : 's'} skipped`;

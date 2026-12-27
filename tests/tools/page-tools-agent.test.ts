@@ -277,6 +277,22 @@ describe('fromEnv secrets', () => {
     }
   });
 
+  it('perform_actions collapses the changed lines of a later fill in the call that typed a short value', async () => {
+    process.env.WDIO_MCP_TEST_SHORT = '12';
+    process.env.WDIO_MCP_TEST_LONG = 'password1';
+    run
+      .mockResolvedValueOnce({ text: '' })
+      .mockResolvedValueOnce({ text: '', changes: { kind: 'changed', added: ['- textbox "PIN" value="12" [ref=e1]'] } });
+    try {
+      const result = await call(performActionsTool, { actions: [{ action: 'fill', selector: 'e1', fromEnv: 'WDIO_MCP_TEST_SHORT' }, { action: 'fill', selector: 'e2', fromEnv: 'WDIO_MCP_TEST_LONG' }] });
+      expect(result.content[0].text).not.toContain('value="12"');
+      expect(result.content[0].text).toContain('Changes: 1 lines changed.');
+    } finally {
+      delete process.env.WDIO_MCP_TEST_SHORT;
+      delete process.env.WDIO_MCP_TEST_LONG;
+    }
+  });
+
   it('collapses changed lines when the value is too short to redact', async () => {
     process.env[ENV] = '12';
     run.mockResolvedValue({ text: '', changes: { kind: 'changed', added: ['- textbox "PIN" value="12" [ref=e1]'], omitted: 1 } });
@@ -593,6 +609,35 @@ describe('perform_actions withholds the screen for a short fromEnv secret', () =
     expect(result.content[0].text).toContain('✖ click e2: e2 stale');
     expect(result.content[0].text).not.toContain('Screen');
     expect(snapshot).not.toHaveBeenCalled();
+  });
+});
+
+describe('set_value withholds the screen only in the call that types a short fromEnv secret', () => {
+  const ENV = 'WDIO_MCP_TEST_PIN';
+  const snapshot = vi.fn();
+  beforeEach(() => {
+    process.env[ENV] = '123';
+    snapshot.mockReset().mockResolvedValue({ text: 'button "Go" [ref=e9]' });
+    agent.session = { isWeb: false };
+    Object.assign(agent, { snapshot, browser: { getPageSource: vi.fn(async () => '<p/>') } });
+  });
+  afterEach(() => {
+    delete process.env[ENV];
+  });
+
+  it('reports the screen after a later click or set_value that gives no secret', async () => {
+    run.mockResolvedValueOnce({ text: 'Set e1' });
+    const typed = await call(setValueTool, { selector: 'e1', fromEnv: ENV });
+    expect(typed.content[0].text).not.toContain('Screen');
+    expect(snapshot).not.toHaveBeenCalled();
+
+    run.mockResolvedValueOnce({ text: 'Clicked e9' });
+    const clicked = await call(clickTool, { selector: 'e9' });
+    expect(clicked.content[0].text).toContain('Screen:\nbutton "Go" [ref=e9]');
+
+    run.mockResolvedValueOnce({ text: 'Set e2' });
+    const later = await call(setValueTool, { selector: 'e2', value: 'x' });
+    expect(later.content[0].text).toContain('Screen');
   });
 });
 
