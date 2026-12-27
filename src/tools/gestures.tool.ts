@@ -94,7 +94,7 @@ export const tapElementTool: ToolCallback = async (args: {
 // Swipe Tool
 export const swipeToolDefinition: ToolDefinition = {
   name: 'swipe',
-  description: 'Swipes across the middle of the screen when no selector is given; pass a ref or selector for lists, pagers or carousels. direction is the finger movement: "left" drags right to left (next carousel card), "up" drags bottom to top (scrolls down). Mobile-only.',
+  description: 'Swipes across the middle of the screen when no selector is given; pass a ref or selector for lists, pagers or carousels. direction is the finger movement: "left" drags right to left (next carousel card), "up" drags bottom to top (scrolls down). Mobile-only. On native apps the result shows the screen or its changes.',
   annotations: { title: 'Swipe Screen', destructiveHint: false },
   inputSchema: {
     direction: z.enum(['up', 'down', 'left', 'right']).describe('Direction the finger moves'),

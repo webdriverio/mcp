@@ -132,6 +132,7 @@ export function serverInstructions(gated: boolean): string {
     '',
     'Workflow:',
     '- snapshot, then act with refs.',
+    '- On native apps, tap, click, fill, swipe and drag results show the screen or its changes; snapshot when a result shows none.',
     '- Several steps in a row (fill a form, then submit): ONE perform_actions call.',
     '- Refs from the latest result stay valid until the page changes.',
     '',

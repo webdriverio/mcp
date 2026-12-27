@@ -14,6 +14,8 @@ const lastScreens = new WeakMap<AgentSession, string[]>();
 const namedLines = new WeakMap<AgentSession, string[]>();
 const reads = new WeakMap<AgentSession, number>();
 
+const pause = () => new Promise((resolve) => setTimeout(resolve, SETTLE_POLL_MS));
+
 async function settle(browser: WebdriverIO.Browser): Promise<void> {
   const deadline = Date.now() + SETTLE_MAX_MS;
   let previous: string | undefined;
@@ -22,7 +24,7 @@ async function settle(browser: WebdriverIO.Browser): Promise<void> {
       const source = await browser.getPageSource();
       if (source === previous) return;
       previous = source;
-      await new Promise((resolve) => setTimeout(resolve, SETTLE_POLL_MS));
+      await pause();
     }
   } catch {
     // the snapshot that follows reports a session that stopped answering
@@ -89,20 +91,35 @@ export function refsNamed(agent: AgentSession, name: string): string[] {
     .slice(0, NAMED_REFS_MAX);
 }
 
+async function snapshotLines(agent: AgentSession): Promise<string[]> {
+  const { text } = await agent.snapshot({ interactive: false });
+  return text.split('\n');
+}
+
+function changesBetween(before: string[], lines: string[]): { removed: string[]; added: string[] } {
+  const trimmed = lines.map((line) => line.trimStart());
+  const previous = before.map((line) => line.trimStart());
+  return { removed: unmatched(previous, trimmed), added: unmatched(trimmed, previous) };
+}
+
 async function readScreen(agent: AgentSession, action: string, read: number): Promise<string> {
+  const started = Date.now();
   await settle(agent.browser);
   if (reads.get(agent) !== read) throw new ScreenSuperseded();
-  const { text } = await agent.snapshot({ interactive: false });
-  const lines = text.split('\n');
+  let lines = await snapshotLines(agent);
   const before = lastScreens.get(agent);
+  let { removed, added } = changesBetween(before ?? [], lines);
+  while (before && !removed.length && !added.length && Date.now() - started < SETTLE_MAX_MS) {
+    await pause();
+    if (reads.get(agent) !== read) throw new ScreenSuperseded();
+    lines = await snapshotLines(agent);
+    ({ removed, added } = changesBetween(before, lines));
+  }
   if (reads.get(agent) === read) {
     lastScreens.set(agent, lines);
     namedLines.set(agent, lines);
   }
   if (!before) return ['Screen:', ...capped(formatScreen(lines))].join('\n');
-  const trimmed = lines.map((line) => line.trimStart());
-  const removed = unmatched(before.map((line) => line.trimStart()), trimmed);
-  const added = unmatched(trimmed, before.map((line) => line.trimStart()));
   if (!removed.length && !added.length) return `Screen unchanged after ${action}.`;
   if (removed.length + added.length >= lines.length) return [`Screen after ${action}:`, ...capped(formatScreen(lines))].join('\n');
   const changed = [...removed.map((line) => `- ${line}`), ...added.map((line) => `+ ${line}`)];

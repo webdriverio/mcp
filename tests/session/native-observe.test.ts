@@ -144,6 +144,25 @@ describe('observeScreen', () => {
   });
 });
 
+describe('settling after an action', () => {
+  beforeEach(() => {
+    getPageSource.mockResolvedValue('same');
+  });
+
+  it('waits for the screen to change instead of reporting it unchanged', async () => {
+    snapshot.mockResolvedValueOnce({ text: 'a\nb\nkeep' }).mockResolvedValueOnce({ text: 'a\nb\nkeep' }).mockResolvedValueOnce({ text: 'a\nc\nkeep' });
+    await observe();
+    expect(await observe('tap')).toBe('Changes after tap:\n- b\n+ c');
+  });
+
+  it('reports unchanged once the screen stays the same for SETTLE_MAX_MS', async () => {
+    snapshot.mockResolvedValue({ text: 'a\nb' });
+    await observe();
+    expect(await observe('tap')).toBe('Screen unchanged after tap.');
+    expect(snapshot.mock.calls.length).toBeGreaterThan(SETTLE_MAX_MS / SETTLE_POLL_MS);
+  });
+});
+
 describe('indentation-only moves', () => {
   it('does not report a line whose depth alone changed', async () => {
     snapshot.mockResolvedValueOnce({ text: 'a\n  b\n  c\n  d' }).mockResolvedValueOnce({ text: 'a\n  b\n    c\n  e' });

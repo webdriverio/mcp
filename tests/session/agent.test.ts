@@ -422,12 +422,12 @@ describe('app tools', () => {
     expect(run).not.toHaveBeenCalled();
   });
 
-  it('snapshot rejects find together with selectors', async () => {
+  it('snapshot runs find together with selectors and notes that selectors is ignored', async () => {
     startSession('browser');
+    run.mockResolvedValue({ text: 'Found "Docs"' });
     const result = await call(snapshotTool, { find: 'Docs', selectors: true });
-    expect(result.isError).toBe(true);
-    expect(result.content[0].text).toBe('find does not support selectors. Use find alone to search the whole page, or selectors without find.');
-    expect(run).not.toHaveBeenCalled();
+    expect(run).toHaveBeenCalledWith('find', { text: 'Docs' });
+    expect(result.content[0].text).toBe('Found "Docs"\nselectors is ignored with find.');
   });
 });
 

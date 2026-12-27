@@ -39,4 +39,16 @@ describe('snapshot find on an app session', () => {
     expect(snapshot).not.toHaveBeenCalled();
     expect(result.content[0].text).toContain('Found "Save"');
   });
+
+  it('runs find and notes that selectors is ignored', async () => {
+    const result = await call({ find: 'Save', selectors: true });
+    expect(run).toHaveBeenCalledWith('find', { text: 'Save' });
+    expect(result.content[0].text).toBe('Found "Save"\nselectors is ignored with find.');
+  });
+
+  it('still refuses viewport with find', async () => {
+    const result = await call({ find: 'Save', viewport: true }) as unknown as { isError?: boolean };
+    expect(result.isError).toBe(true);
+    expect(run).not.toHaveBeenCalled();
+  });
 });
