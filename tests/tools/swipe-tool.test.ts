@@ -12,9 +12,16 @@ const swipe = vi.fn();
 const execute = vi.fn();
 const getWindowRect = vi.fn();
 const $ = vi.fn();
+const $$ = vi.fn();
 const getPageSource = vi.fn();
 const snapshot = vi.fn();
-const element = { elementId: 'el-1' };
+const rects = new Map<string, { x: number; y: number; width: number; height: number }>();
+const getElementRect = vi.fn(async (elementId: string) => rects.get(elementId));
+const elementAt = (x: number, y: number, width: number, height: number, elementId: string) => {
+  rects.set(elementId, { x, y, width, height });
+  return { elementId };
+};
+const element = elementAt(100, 500, 200, 100, 'el-1');
 let agent: AgentSession;
 let browser: { isAndroid: boolean; isIOS: boolean; isNativeContext: boolean } & Record<string, unknown>;
 
@@ -23,13 +30,14 @@ beforeEach(() => {
   execute.mockReset().mockResolvedValue(undefined);
   getWindowRect.mockReset().mockResolvedValue({ x: 0, y: 0, width: 1000, height: 2000 });
   $.mockReset().mockResolvedValue(element);
+  $$.mockReset().mockResolvedValue([]);
   getPageSource.mockReset().mockResolvedValue('<page/>');
   snapshot.mockReset().mockResolvedValue({ text: 'button "Save" [ref=e1]' });
   agent = { session: { isWeb: false }, browser: { getPageSource }, snapshot, ref: vi.fn() } as unknown as AgentSession;
   const state = getState();
   state.browsers.clear();
   state.sessionMetadata.clear();
-  browser = { swipe, $, getPageSource, execute, getWindowRect, isAndroid: false, isIOS: true, isNativeContext: true };
+  browser = { swipe, $, $$, getPageSource, execute, getWindowRect, getElementRect, isAndroid: false, isIOS: true, isNativeContext: true };
   state.browsers.set('s1', browser as unknown as WebdriverIO.Browser);
   state.currentSession = 's1';
 });
@@ -68,11 +76,26 @@ describe('swipe', () => {
     expect(execute).not.toHaveBeenCalled();
   });
 
-  it('swipes the selector element with mobile: swipeGesture on Android', async () => {
+  it('swipes the smallest scrollable that holds the center of the selector element with mobile: swipeGesture on Android', async () => {
     browser.isAndroid = true;
+    $$.mockResolvedValueOnce([elementAt(0, 300, 1000, 1500, 'big'), elementAt(100, 400, 400, 300, 'small'), elementAt(0, 0, 100, 100, 'outside')]);
     await swipeAction({ direction: 'left', percent: 0.3, selector: '~carousel' });
-    expect(execute).toHaveBeenCalledWith('mobile: swipeGesture', { elementId: 'el-1', direction: 'left', percent: 0.3 });
+    expect($$).toHaveBeenCalledWith('//*[@scrollable="true"]');
+    expect(execute).toHaveBeenCalledWith('mobile: swipeGesture', { elementId: 'small', direction: 'left', percent: 0.3 });
     expect(swipe).not.toHaveBeenCalled();
+  });
+
+  it('swipes the window rect with mobile: swipeGesture on Android when no scrollable holds the selector element', async () => {
+    browser.isAndroid = true;
+    await swipeAction({ direction: 'left', selector: '~carousel' });
+    expect(execute).toHaveBeenCalledWith('mobile: swipeGesture', { left: 100, top: 400, width: 800, height: 1200, direction: 'left', percent: 0.6 });
+  });
+
+  it('swipes the window rect with mobile: swipeGesture on Android when the scrollable lookup throws', async () => {
+    browser.isAndroid = true;
+    $$.mockRejectedValueOnce(new Error('xpath failed'));
+    await swipeAction({ direction: 'left', selector: '~carousel' });
+    expect(execute).toHaveBeenCalledWith('mobile: swipeGesture', { left: 100, top: 400, width: 800, height: 1200, direction: 'left', percent: 0.6 });
   });
 
   it('swipes the window rect inset from its edges with mobile: swipeGesture on Android without a selector', async () => {
@@ -81,6 +104,22 @@ describe('swipe', () => {
     expect(getWindowRect).toHaveBeenCalled();
     expect(execute).toHaveBeenCalledWith('mobile: swipeGesture', { left: 100, top: 400, width: 800, height: 1200, direction: 'up', percent: 0.6 });
     expect(swipe).not.toHaveBeenCalled();
+  });
+
+  it('keeps a full-width row as the swiped element on Android when swiped left', async () => {
+    browser.isAndroid = true;
+    $.mockResolvedValueOnce(elementAt(0, 800, 1000, 150, 'row'));
+    $$.mockResolvedValueOnce([elementAt(0, 300, 1000, 1500, 'list')]);
+    await swipeAction({ direction: 'left', selector: '~row' });
+    expect(execute).toHaveBeenCalledWith('mobile: swipeGesture', { elementId: 'row', direction: 'left', percent: 0.6 });
+  });
+
+  it('swipes the container of a row too short along the swipe axis on Android', async () => {
+    browser.isAndroid = true;
+    $.mockResolvedValueOnce(elementAt(0, 800, 1000, 150, 'row'));
+    $$.mockResolvedValueOnce([elementAt(0, 300, 1000, 1500, 'list')]);
+    await swipeAction({ direction: 'up', selector: '~row' });
+    expect(execute).toHaveBeenCalledWith('mobile: swipeGesture', { elementId: 'list', direction: 'up', percent: 0.6 });
   });
 
   it('keeps browser.swipe in an Android webview context', async () => {

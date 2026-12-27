@@ -2,7 +2,7 @@
 import type { RecordedStep, SessionHistory } from '../types/recording';
 import { normalizeBrowserMethod, respondParams } from '../utils/browser-mock';
 import { isSnapshotRef } from '../utils/snapshot-ref';
-import { SWIPE_DURATION_MS, SWIPE_PERCENT, SWIPE_WINDOW_INSET } from '../utils/swipe-defaults';
+import { SCROLLABLE_XPATH, SWIPE_DURATION_MS, SWIPE_ELEMENT_MIN_SHARE, SWIPE_PERCENT, SWIPE_WINDOW_INSET } from '../utils/swipe-defaults';
 import { scriptBody } from './script-body';
 
 /** Escape single quotes so generated JS string literals are valid. */
@@ -138,11 +138,12 @@ function generateAttachSessionStep(params: Record<string, unknown>, history: Ses
 function androidSwipeCode(p: Record<string, unknown>): string {
   const direction = escapeStr(p.direction);
   const percent = p.percent ?? SWIPE_PERCENT;
-  if (p.selector !== undefined) {
-    return `await browser.execute('mobile: swipeGesture', { elementId: (await browser.$('${escapeStr(p.selector)}')).elementId, direction: '${direction}', percent: ${percent} });`;
-  }
   const area = `left: Math.round(width * ${SWIPE_WINDOW_INSET.left}), top: Math.round(height * ${SWIPE_WINDOW_INSET.top}), width: Math.round(width * ${SWIPE_WINDOW_INSET.width}), height: Math.round(height * ${SWIPE_WINDOW_INSET.height})`;
-  return `{ const { width, height } = await browser.getWindowRect(); await browser.execute('mobile: swipeGesture', { ${area}, direction: '${direction}', percent: ${percent} }); }`;
+  const windowSwipe = `{ const { width, height } = await browser.getWindowRect(); await browser.execute('mobile: swipeGesture', { ${area}, direction: '${direction}', percent: ${percent} }); }`;
+  if (p.selector === undefined) return windowSwipe;
+  const axis = p.direction === 'left' || p.direction === 'right' ? 'width' : 'height';
+  const lookup = `const el = await browser.$('${escapeStr(p.selector)}'); await el.waitForExist(); const { width, height } = await browser.getWindowRect(); const box = await browser.getElementRect(el.elementId); let area; if (box.${axis} >= ${axis} * ${SWIPE_ELEMENT_MIN_SHARE}) area = { elementId: el.elementId }; else { try { const cx = box.x + box.width / 2; const cy = box.y + box.height / 2; const rects = await Promise.all(Array.from(await browser.$$('${SCROLLABLE_XPATH}')).map(async (s) => ({ id: s.elementId, ...(await browser.getElementRect(s.elementId)) }))); let least = Infinity; for (const r of rects) { if (r.x <= cx && cx <= r.x + r.width && r.y <= cy && cy <= r.y + r.height && r.width * r.height < least) { area = { elementId: r.id }; least = r.width * r.height; } } } catch {} }`;
+  return `{ ${lookup} await browser.execute('mobile: swipeGesture', { ...(area ?? { ${area} }), direction: '${direction}', percent: ${percent} }); }`;
 }
 
 /** refs only exist in the live page model, so they cannot be replayed as selectors */

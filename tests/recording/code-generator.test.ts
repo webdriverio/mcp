@@ -482,9 +482,17 @@ describe('generateCode - tool mappings', () => {
     }
   });
 
-  it('swipe on Android → mobile: swipeGesture on the selector element', () => {
+  it('swipe on Android → mobile: swipeGesture on the smallest scrollable holding the selector element', () => {
     const history = { ...makeHistory([{ tool: 'swipe', params: { direction: 'left', percent: 0.3, selector: '~carousel' } }]), type: 'android' as const };
-    expect(generateCode(history)).toContain("await browser.execute('mobile: swipeGesture', { elementId: (await browser.$('~carousel')).elementId, direction: 'left', percent: 0.3 });");
+    expect(generateCode(history)).toContain('{ const el = await browser.$(\'~carousel\'); await el.waitForExist(); const { width, height } = await browser.getWindowRect(); const box = await browser.getElementRect(el.elementId); let area; if (box.width >= width * 0.3333333333333333) area = { elementId: el.elementId }; else { try { const cx = box.x + box.width / 2; const cy = box.y + box.height / 2; const rects = await Promise.all(Array.from(await browser.$$(\'//*[@scrollable="true"]\')).map(async (s) => ({ id: s.elementId, ...(await browser.getElementRect(s.elementId)) }))); let least = Infinity; for (const r of rects) { if (r.x <= cx && cx <= r.x + r.width && r.y <= cy && cy <= r.y + r.height && r.width * r.height < least) { area = { elementId: r.id }; least = r.width * r.height; } } } catch {} } await browser.execute(\'mobile: swipeGesture\', { ...(area ?? { left: Math.round(width * 0.1), top: Math.round(height * 0.2), width: Math.round(width * 0.8), height: Math.round(height * 0.6) }), direction: \'left\', percent: 0.3 }); }');
+  });
+
+  it('swipe on Android with a missing element waits for it before the scrollable lookup', () => {
+    const history = { ...makeHistory([{ tool: 'swipe', params: { direction: 'left', selector: '~gone' } }]), type: 'android' as const };
+    const code = generateCode(history);
+    const wait = code.indexOf('await el.waitForExist();');
+    expect(wait).toBeGreaterThan(-1);
+    expect(code.indexOf('try { const cx')).toBeGreaterThan(wait);
   });
 
   it('swipe without selector on Android → window rect inset via getWindowRect', () => {

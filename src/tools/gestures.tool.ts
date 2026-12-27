@@ -7,7 +7,7 @@ import { refsNamed } from '../session/native-observe';
 import { nameOf, resolveNativeName, resolvedPrefix, runNativeAction } from '../session/native-name';
 import { isSnapshotRef } from '../utils/snapshot-ref';
 import type { AgentSession } from '@wdio/session/agent';
-import { SWIPE_DURATION_MS, SWIPE_PERCENT, SWIPE_WINDOW_INSET } from '../utils/swipe-defaults';
+import { SCROLLABLE_XPATH, SWIPE_DURATION_MS, SWIPE_ELEMENT_MIN_SHARE, SWIPE_PERCENT, SWIPE_WINDOW_INSET } from '../utils/swipe-defaults';
 
 function missingElementText(agent: AgentSession | undefined, selector: string): string {
   const name = nameOf(selector);
@@ -113,7 +113,7 @@ export const tapElementTool: ToolCallback = async (args: {
 // Swipe Tool
 export const swipeToolDefinition: ToolDefinition = {
   name: 'swipe',
-  description: 'Swipes across the middle of the screen when no selector is given; pass a ref or selector for lists, pagers or carousels. direction is the finger movement: "left" drags right to left (next carousel card), "up" drags bottom to top (scrolls down). Mobile-only. On native apps the result shows the screen or its changes.',
+  description: 'Swipes across the middle of the screen when no selector is given; pass a ref or selector for lists, pagers or carousels; in Android native apps a selector shorter than a third of the screen along the swipe swipes the smallest scrollable containing it (the screen area if none), otherwise the element itself. direction is the finger movement: "left" drags right to left (next carousel card), "up" drags bottom to top (scrolls down). Mobile-only. On native apps the result shows the screen or its changes.',
   annotations: { title: 'Swipe Screen', destructiveHint: false },
   inputSchema: {
     direction: z.enum(['up', 'down', 'left', 'right']).describe('Direction the finger moves'),
@@ -137,14 +137,51 @@ export const swipeToolDefinition: ToolDefinition = {
 };
 
 // Android's swipeGesture takes its area from a rect, so a swipe without a selector stays off the system gesture zones and bars.
-async function swipeArea(browser: WebdriverIO.Browser): Promise<{ left: number; top: number; width: number; height: number }> {
-  const { width, height } = await browser.getWindowRect();
+function swipeArea({ width, height }: { width: number; height: number }): { left: number; top: number; width: number; height: number } {
   return {
     left: Math.round(width * SWIPE_WINDOW_INSET.left),
     top: Math.round(height * SWIPE_WINDOW_INSET.top),
     width: Math.round(width * SWIPE_WINDOW_INSET.width),
     height: Math.round(height * SWIPE_WINDOW_INSET.height),
   };
+}
+
+type Rect = { x: number; y: number; width: number; height: number };
+
+// UiAutomator2 scopes an element XPath to the element itself, so the scrollables are queried from the root and matched by rect.
+async function containingScrollable(browser: WebdriverIO.Browser, rect: Rect): Promise<WebdriverIO.Element | undefined> {
+  try {
+    const centerX = rect.x + rect.width / 2;
+    const centerY = rect.y + rect.height / 2;
+    const elements = Array.from(await browser.$$(SCROLLABLE_XPATH));
+    const candidates = await Promise.all(elements.map(async (element) => ({ element, ...(await browser.getElementRect(element.elementId)) })));
+    let smallest: { element: WebdriverIO.Element; area: number } | undefined;
+    for (const { element, x, y, width, height } of candidates) {
+      const area = width * height;
+      const holds = x <= centerX && centerX <= x + width && y <= centerY && centerY <= y + height;
+      if (holds && (!smallest || area < smallest.area)) {
+        smallest = { element, area };
+      }
+    }
+    return smallest?.element;
+  } catch {
+    return undefined;
+  }
+}
+
+// a swipe inside a thin row registers as a tap, so it moves to the row's container; one at least a third of the screen keeps the element
+const isShortAlong = (direction: 'up' | 'down' | 'left' | 'right', rect: Rect, windowRect: { width: number; height: number }) =>
+  direction === 'left' || direction === 'right'
+    ? rect.width < windowRect.width * SWIPE_ELEMENT_MIN_SHARE
+    : rect.height < windowRect.height * SWIPE_ELEMENT_MIN_SHARE;
+
+async function androidSwipeArea(browser: WebdriverIO.Browser, direction: 'up' | 'down' | 'left' | 'right', element?: WebdriverIO.Element) {
+  const windowRect = await browser.getWindowRect();
+  if (!element) return swipeArea(windowRect);
+  const rect = await browser.getElementRect(element.elementId);
+  if (!isShortAlong(direction, rect, windowRect)) return { elementId: element.elementId };
+  const scrollable = await containingScrollable(browser, rect);
+  return scrollable ? { elementId: scrollable.elementId } : swipeArea(windowRect);
 }
 
 export const swipeAction = async (args: {
@@ -166,7 +203,7 @@ export const swipeAction = async (args: {
     if (found?.resolved) { args.selector = found.resolved; }
     const swipePercent = percent ?? SWIPE_PERCENT;
     if (browser.isAndroid && browser.isNativeContext) {
-      const area = found ? { elementId: found.element.elementId } : await swipeArea(browser);
+      const area = await androidSwipeArea(browser, direction, found?.element);
       await browser.execute('mobile: swipeGesture', { ...area, direction, percent: swipePercent });
     } else {
       await browser.swipe({ direction, duration: duration ?? SWIPE_DURATION_MS, percent: swipePercent, scrollableElement: found?.element });

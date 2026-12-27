@@ -23,6 +23,8 @@ const run = vi.fn();
 const $ = vi.fn();
 const $$ = vi.fn();
 const execute = vi.fn();
+const getWindowRect = vi.fn();
+const getElementRect = vi.fn();
 const screen = 'Screen:\nbutton "Go" [ref=e2]';
 const textOf = (result: { content: unknown[] }) => (result.content[0] as { text: string }).text;
 const notFound = () => new SessionError('ELEMENT_NOT_FOUND', 'No element matches "Carousel".');
@@ -39,11 +41,13 @@ beforeEach(() => {
   $.mockReset().mockImplementation(async (selector: string) => (selector === 'Carousel' ? {} : { elementId: selector, dragAndDrop: vi.fn() }));
   $$.mockReset().mockResolvedValue([]);
   execute.mockReset().mockResolvedValue(undefined);
+  getWindowRect.mockReset().mockResolvedValue({ x: 0, y: 0, width: 1000, height: 2000 });
+  getElementRect.mockReset().mockResolvedValue({ x: 100, y: 500, width: 200, height: 100 });
   agent = { session: { isWeb: false }, run } as unknown as AgentSession;
   const state = getState();
   state.browsers.clear();
   state.sessionMetadata.clear();
-  state.browsers.set('s1', { isAndroid: true, isIOS: false, isNativeContext: true, $, $$, execute } as unknown as WebdriverIO.Browser);
+  state.browsers.set('s1', { isAndroid: true, isIOS: false, isNativeContext: true, $, $$, execute, getWindowRect, getElementRect } as unknown as WebdriverIO.Browser);
   state.currentSession = 's1';
 });
 
@@ -220,17 +224,21 @@ describe('set_value', () => {
 describe('swipe', () => {
   it('swipes inside the resolved element and prefixes the result', async () => {
     matchingOnly('~Carousel');
+    const list = { elementId: 'list-1' };
+    $$.mockImplementation(async (s: string) => (s === '~Carousel' ? [{}] : [list]));
+    getElementRect.mockImplementation(async (id: string) => (id === 'list-1' ? { x: 0, y: 300, width: 1000, height: 1500 } : { x: 100, y: 500, width: 200, height: 100 }));
     const args = { direction: 'left' as const, selector: 'Carousel' };
     const result = await swipeAction(args);
     expect($).toHaveBeenCalledWith('~Carousel');
-    expect(execute).toHaveBeenCalledWith('mobile: swipeGesture', { elementId: '~Carousel', direction: 'left', percent: 0.6 });
+    expect(execute).toHaveBeenCalledWith('mobile: swipeGesture', { elementId: 'list-1', direction: 'left', percent: 0.6 });
     expect(args.selector).toBe('~Carousel');
     expect(result.content).toEqual([{ type: 'text', text: `Resolved "Carousel" to ~Carousel.\nSwiped left\n${screen}` }]);
   });
 
   it('makes no name lookup when the selector matches', async () => {
     const result = await swipeAction({ direction: 'left', selector: '~Carousel' });
-    expect($$).not.toHaveBeenCalled();
+    expect($$).toHaveBeenCalledTimes(1);
+    expect($$).toHaveBeenCalledWith('//*[@scrollable="true"]');
     expect(textOf(result)).not.toContain('Resolved');
   });
 });
