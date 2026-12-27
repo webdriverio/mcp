@@ -26,6 +26,10 @@ const execute = vi.fn();
 const screen = 'Screen:\nbutton "Go" [ref=e2]';
 const textOf = (result: { content: unknown[] }) => (result.content[0] as { text: string }).text;
 const notFound = () => new SessionError('ELEMENT_NOT_FOUND', 'No element matches "Carousel".');
+const invalidCss = () => {
+  const cause = Object.assign(new Error("Invalid CSS selector 'Display & touch'. Reason: 'css-selector-parser parse error'"), { name: 'invalid selector' });
+  return new SessionError('INTERNAL', cause.message, { cause });
+};
 let agent: AgentSession;
 
 const matchingOnly = (selector: string) => $$.mockImplementation(async (s: string) => (s === selector ? [{}] : []));
@@ -52,6 +56,25 @@ describe('tap_element', () => {
     expect(run).toHaveBeenNthCalledWith(2, 'tap', { target: '~Carousel' });
     expect(args.selector).toBe('~Carousel');
     expect(result.content).toEqual([{ type: 'text', text: `Resolved "Carousel" to ~Carousel.\nTapped Carousel.\n${screen}` }]);
+  });
+
+  it('retries an invalid CSS selector with the resolved name', async () => {
+    run.mockRejectedValueOnce(invalidCss());
+    matchingOnly('~Display & touch');
+    const args = { selector: 'Display & touch' };
+    const result = await tapAction(args);
+    expect(run).toHaveBeenNthCalledWith(2, 'tap', { target: '~Display & touch' });
+    expect(args.selector).toBe('~Display & touch');
+    expect(textOf(result).startsWith('Resolved "Display & touch" to ~Display & touch.')).toBe(true);
+  });
+
+  it('does not retry an error that is neither a missing element nor an invalid selector', async () => {
+    const cause = Object.assign(new Error('stale'), { name: 'stale element reference' });
+    run.mockRejectedValueOnce(new SessionError('INTERNAL', 'stale', { cause }));
+    matchingOnly('~Display & touch');
+    const result = await tapAction({ selector: 'Display & touch' });
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(result.isError).toBe(true);
   });
 
   it('makes one agent call and no name lookup when the selector matches', async () => {

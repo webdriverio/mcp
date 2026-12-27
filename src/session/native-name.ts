@@ -5,6 +5,10 @@ import { redactRemembered, runActionWithChanges, type Secret } from './agent';
 
 const NOT_A_NAME = /^(android=|-ios|\/\/|\(|xpath)/;
 
+// the session wraps a driver's "invalid selector" (a name the driver cannot parse as CSS) as INTERNAL and keeps the driver error as cause
+const isMissedName = (error: unknown) =>
+  error instanceof SessionError && (error.code === 'ELEMENT_NOT_FOUND' || (error.cause instanceof Error && error.cause.name === 'invalid selector'));
+
 export function nameOf(selector: string): string | undefined {
   if (isSnapshotRef(selector) || NOT_A_NAME.test(selector) || selector.replace(/^id=/, '').includes('=')) return undefined;
   const name = selector.replace(/^(~|id=)/, '').replace(/^(["'])(.*)\1$/, '$2');
@@ -69,7 +73,7 @@ export async function runNativeAction<A extends AgentActionName>(
   secret?: Secret,
 ): Promise<{ result: CallToolResult; resolved?: string }> {
   const first = await runActionWithChanges(agent, action, args, done, true, secret);
-  if (agent.session.isWeb || !(first.error instanceof SessionError && first.error.code === 'ELEMENT_NOT_FOUND')) return { result: first.result };
+  if (agent.session.isWeb || !isMissedName(first.error)) return { result: first.result };
   const target = String((args as { target?: unknown }).target);
   const resolved = await resolveNativeName(browser, target);
   if (!resolved) return { result: first.result };

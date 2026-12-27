@@ -4,7 +4,7 @@ import { withTimeout } from '../utils/with-timeout';
 export const SETTLE_POLL_MS = 150;
 export const SETTLE_MAX_MS = 1500;
 export const SCREEN_MAX_LINES = 60;
-export const SCREEN_READ_TIMEOUT_MS = 5000;
+export const SCREEN_READ_TIMEOUT_MS = 8000;
 const NAMED_REFS_MAX = 3;
 
 export class ScreenSuperseded extends Error {}
