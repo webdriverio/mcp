@@ -1,11 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { getSnapshot } from '@wdio/elements';
-import { getBrowser } from '../../src/session/state';
+import type { AgentSession } from '@wdio/session/agent';
+import { agentFor } from '../../src/session/agent';
+import { refsNamed } from '../../src/session/native-observe';
 import { getElementsTool } from '../../src/tools/get-elements.tool';
 import { SNAPSHOT_MAX_CHARS } from '../../src/utils/snapshot-text';
 
-vi.mock('@wdio/elements', () => ({
-  getSnapshot: vi.fn(),
+vi.mock('../../src/session/agent', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  agentFor: vi.fn(),
 }));
 
 vi.mock('../../src/session/state', () => ({
@@ -24,44 +26,58 @@ type ToolFn = (args: Record<string, unknown>) => Promise<{
 }>;
 const callTool = getElementsTool as unknown as ToolFn;
 
-const mockGetSnapshot = getSnapshot as ReturnType<typeof vi.fn>;
-const mockGetBrowser = getBrowser as ReturnType<typeof vi.fn>;
-
-const snapshotText = '[Page: Login — https://example.com]\n  e1  button "Save"  →  #save';
+const agentSnapshot = vi.fn();
+const agent = { snapshot: agentSnapshot } as unknown as AgentSession;
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mockGetBrowser.mockReturnValue({ isAndroid: false, isIOS: false });
-  mockGetSnapshot.mockResolvedValue({ format: 'legacy', text: snapshotText, elements: {} });
+  vi.mocked(agentFor).mockResolvedValue(agent);
+  agentSnapshot.mockReset().mockResolvedValue({ text: '- button "Save" [ref=e1]', notes: [] });
 });
 
 describe('get_elements tool', () => {
-  it('forwards inViewportOnly to getSnapshot', async () => {
+  it('reports no session when none is active', async () => {
+    vi.mocked(agentFor).mockReturnValue(undefined);
+    const result = await callTool({});
+    expect(result.isError).toBe(true);
+    expect(result.content[0].text).toContain('No active session');
+    expect(agentSnapshot).not.toHaveBeenCalled();
+  });
+
+  it('forwards inViewportOnly to the agent snapshot', async () => {
     await callTool({ inViewportOnly: true });
-    expect(mockGetSnapshot).toHaveBeenCalledWith(expect.anything(), { inViewportOnly: true });
+    expect(agentSnapshot).toHaveBeenCalledWith({ interactive: false, selectors: true, viewport: true });
   });
 
   it('covers the whole page when inViewportOnly is omitted', async () => {
     await callTool({});
-    expect(mockGetSnapshot).toHaveBeenCalledWith(expect.anything(), { inViewportOnly: false });
+    expect(agentSnapshot).toHaveBeenCalledWith({ interactive: false, selectors: true, viewport: false });
   });
 
-  it('returns the snapshot text verbatim', async () => {
-    const result = await callTool({});
-    expect(result.isError).toBeFalsy();
-    expect(result.content).toEqual([{ type: 'text', text: snapshotText }]);
+  it('uses the session snapshot and appends its notes', async () => {
+    agentSnapshot.mockResolvedValue({ text: '- button "Save" [ref=e1]  →  #save', notes: ['page changed'] });
+    const result = await callTool({ inViewportOnly: true });
+    expect(result.content).toEqual([{ type: 'text', text: '- button "Save" [ref=e1]  →  #save\npage changed' }]);
   });
 
-  it('applies the snapshot cap to oversized text', async () => {
+  it('cuts an oversized snapshot instead of returning a summary', async () => {
     const text = 'x'.repeat(SNAPSHOT_MAX_CHARS + 1);
-    mockGetSnapshot.mockResolvedValue({ format: 'legacy', text, elements: {} });
+    agentSnapshot.mockResolvedValue({ text, notes: [] });
     const result = await callTool({});
+    expect(agentSnapshot).toHaveBeenCalledWith({ interactive: false, selectors: true, viewport: false });
+    expect(result.content[0].text.startsWith('xxx')).toBe(true);
     expect(result.content[0].text.length).toBeLessThanOrEqual(SNAPSHOT_MAX_CHARS);
     expect(result.content[0].text).toContain('… truncated: showing');
+    expect(result.content[0].text).not.toContain('too big');
+  });
+
+  it('makes the refs it returns session refs', async () => {
+    await callTool({});
+    expect(refsNamed(agent, 'Save')).toEqual(['button "Save" [ref=e1]']);
   });
 
   it('returns isError true on failure', async () => {
-    mockGetSnapshot.mockRejectedValue(new Error('browser disconnected'));
+    agentSnapshot.mockRejectedValue(new Error('browser disconnected'));
     const result = await callTool({});
     expect(result.isError).toBe(true);
     expect(result.content[0].text).toContain('browser disconnected');
