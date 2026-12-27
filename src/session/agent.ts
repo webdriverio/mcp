@@ -3,8 +3,10 @@ import type { CallToolResult } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { getBrowser, getState, platformOf, type SessionMetadata } from './state';
 import { activeSessionId } from './context';
-import { mcpHint, mcpHintFor } from './hints';
+import { mcpHint, mcpHintFor, mcpHintText } from './hints';
+import { observeScreen, ScreenSuperseded } from './native-observe';
 import { recordCode } from '../recording/step-recorder';
+import { isSnapshotRef } from '../utils/snapshot-ref';
 import { withTimeout } from '../utils/with-timeout';
 
 /**
@@ -62,7 +64,7 @@ const endedHint = (e: unknown) => {
 
 function errorText(e: unknown, context?: string, { ended: showEnded = true }: ErrorResultOptions = {}): string {
   const message = errorMessage(e);
-  const hint = e instanceof SessionError ? e.hint : undefined;
+  const hint = e instanceof SessionError && e.hint ? mcpHintText(e.hint) : undefined;
   const ended = showEnded ? endedHint(e) : undefined;
   return [context ? `${context}: ${message}` : message, hint, ended].filter(Boolean).join('\n');
 }
@@ -86,8 +88,6 @@ export async function withActionTimeout<T>(work: Promise<T>, label: string, agen
     });
   });
 }
-
-export const APP_CHANGES_HINT = "App screens don't report changes: snapshot to see the result, and snapshot again if it is still loading.";
 
 export interface Secret {
   name: string;
@@ -230,7 +230,31 @@ function secretErrorText(e: unknown, secret: Secret, target: string, inline: boo
   return [line, ECHOES_VALUE.test(message) ? undefined : redact(message), hint && redact(hint), endedHint(e)].filter(Boolean).join('\n');
 }
 
-export async function runActionWithChanges<A extends AgentActionName>(agent: AgentSession, action: A, args: ActionArgsOf<A>, done: string, appHint = true, secret?: Secret): Promise<{ result: CallToolResult; changes?: PageChange; error?: unknown }> {
+/** the screen after a native action, undefined on web where the page changes are reported instead */
+export async function screenAfter(agent: AgentSession, action: string): Promise<string | undefined> {
+  if (agent.session.isWeb) return undefined;
+  try {
+    return await observeScreen(agent, action);
+  } catch (e) {
+    return e instanceof ScreenSuperseded ? undefined : errorText(e, 'Screen not read');
+  }
+}
+
+export async function withScreen(agent: AgentSession | undefined, text: string, action: string): Promise<string> {
+  if (!agent) return text;
+  const screen = await screenAfter(agent, action);
+  return screen === undefined ? text : `${text}\n${redactRemembered(agent, screen)}`;
+}
+
+export function selectorForRef(agent: AgentSession | undefined, value: string): string {
+  if (!isSnapshotRef(value)) return value;
+  const entry = agent?.ref(value);
+  const selector = entry?.selector ?? entry?.candidates[0];
+  if (!selector) throw new Error(`Unknown ref ${value}; take a snapshot first.`);
+  return selector;
+}
+
+export async function runActionWithChanges<A extends AgentActionName>(agent: AgentSession, action: A, args: ActionArgsOf<A>, done: string, observe = true, secret?: Secret): Promise<{ result: CallToolResult; changes?: PageChange; error?: unknown }> {
   const secrets = rememberSecrets(agent, secret ? [secret] : []);
   const redact = (text: string) => redactText(text, secrets);
   const target = redact(String((args as { target?: unknown }).target));
@@ -239,7 +263,8 @@ export async function runActionWithChanges<A extends AgentActionName>(agent: Age
     const result = await withActionTimeout(agent.run(action, args), action, agent);
     recordCode(redactCode(result.code, secret, secrets));
     const body = secret ? [`Typed ${envReference(secret.name)} into ${target}.`, ...changeLines(result, inline).map(redact)].join('\n') : redact(result.text || done);
-    const text = appHint && !agent.session.isWeb ? `${body}\n${APP_CHANGES_HINT}` : body;
+    const screen = observe && inline ? await screenAfter(agent, action) : undefined;
+    const text = screen === undefined ? body : `${body}\n${redact(screen)}`;
     return { result: { content: [{ type: 'text', text }] }, changes: result.changes };
   } catch (e) {
     if (secret) return { result: { isError: true, content: [{ type: 'text', text: secretErrorText(e, secret, target, inline, redact) }] } };

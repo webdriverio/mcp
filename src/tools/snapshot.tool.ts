@@ -4,6 +4,7 @@ import type { ToolCallback, CallToolResult } from '@modelcontextprotocol/server'
 import type { ToolDefinition } from '../types/tool';
 import { coerceBoolean } from '../utils/zod-helpers';
 import { agentFor, errorResult, noSession, runActionWithChanges, withActionTimeout } from '../session/agent';
+import { forgetScreen } from '../session/native-observe';
 import { mcpFindText } from '../session/hints';
 import { SNAPSHOT_MAX_CHARS } from '../utils/snapshot-text';
 
@@ -29,12 +30,13 @@ export const snapshotTool: ToolCallback = async ({ find, full = false, scope, vi
     if (unsupported) {
       return { isError: true, content: [{ type: 'text', text: `find does not support ${unsupported}. Use find alone to search the whole page, or ${unsupported} without find.` }] };
     }
-    const { result, error } = await runActionWithChanges(agent, 'find', { text: find, ...(scope && { scope }) }, `No match for ${JSON.stringify(find)}.`);
+    const { result, error } = await runActionWithChanges(agent, 'find', { text: find, ...(scope && { scope }) }, `No match for ${JSON.stringify(find)}.`, false);
     const content = result.content.map((c) => (c.type === 'text' ? { ...c, text: mcpFindText(c.text) } : c));
     return error instanceof SessionError && error.code === 'NO_MATCH' ? { content } : { ...result, content };
   }
   try {
     const snapshot = await withActionTimeout(agent.snapshot({ interactive: !full, scope, viewport, selectors, urls, maxChars: SNAPSHOT_MAX_CHARS }), 'snapshot', agent);
+    forgetScreen(agent, snapshot.text);
     return { content: [{ type: 'text', text: [snapshot.text, ...(snapshot.notes ?? [])].join('\n') }] };
   } catch (e) {
     return errorResult(e);

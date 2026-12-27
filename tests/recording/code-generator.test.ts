@@ -460,9 +460,20 @@ describe('generateCode - tool mappings', () => {
     expect(code).toContain('await browser.tap({ x: 100, y: 200 });');
   });
 
-  it('swipe → mobile: swipe execute', () => {
+  it('swipe → browser.swipe() with the tool default percent', () => {
     const code = generateCode(makeHistory([{ tool: 'swipe', params: { direction: 'up' } }]));
-    expect(code).toContain("await browser.execute('mobile: swipe', { direction: 'up' });");
+    expect(code).toContain("await browser.swipe({ direction: 'up', duration: 500, percent: 0.6 });");
+  });
+
+  it('swipe or drag with a snapshot ref is not replayable', () => {
+    for (const step of [{ tool: 'swipe', params: { direction: 'left', selector: 'e12' } }, { tool: 'drag_and_drop', params: { sourceSelector: 'e1', targetSelector: '~drop' } }]) {
+      expect(generateCode(makeHistory([step]))).not.toContain("browser.$('e");
+    }
+  });
+
+  it('swipe with selector → scrollableElement of the selector', () => {
+    const code = generateCode(makeHistory([{ tool: 'swipe', params: { direction: 'left', percent: 0.3, selector: '~carousel' } }]));
+    expect(code).toContain("await browser.swipe({ direction: 'left', duration: 500, percent: 0.3, scrollableElement: await browser.$('~carousel') });");
   });
 
   it('execute_script → browser.execute with single-quoted script string', () => {

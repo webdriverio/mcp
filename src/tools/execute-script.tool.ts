@@ -2,7 +2,7 @@ import type { ToolCallback, CallToolResult } from '@modelcontextprotocol/server'
 import type { ToolDefinition } from '../types/tool';
 import { z } from 'zod';
 import { getBrowser } from '../session/state';
-import { agentFor, errorResult } from '../session/agent';
+import { agentFor, errorResult, withScreen } from '../session/agent';
 import { escapeStr, executeScriptCode, indentJson } from '../recording/code-generator';
 import { scriptBody } from '../recording/script-body';
 import { recordCode } from '../recording/step-recorder';
@@ -23,11 +23,16 @@ export const executeScriptTool: ToolCallback = async (args: {
   args?: unknown[];
 }): Promise<CallToolResult> => {
   try {
+    const { script, args: scriptArgs = [] } = args;
+    const isBrowserScript = !script.startsWith('mobile:');
     const agent = await agentFor();
     const browser = agent?.scope ?? getBrowser();
-    const { script, args: scriptArgs = [] } = args;
-
-    const isBrowserScript = !script.startsWith('mobile:');
+    if (isBrowserScript && browser.isNativeContext === true) {
+      return {
+        isError: true,
+        content: [{ type: 'text', text: 'JavaScript runs only in web contexts. In native apps use mobile: commands, e.g. mobile: swipeGesture, mobile: scrollGesture, mobile: dragGesture, mobile: clickGesture, mobile: pressKey, mobile: queryAppState (UiAutomator2).' }],
+      };
+    }
 
     // For browser scripts with selector arguments, resolve them to elements
     const resolvedArgs = await Promise.all(
@@ -65,8 +70,10 @@ export const executeScriptTool: ToolCallback = async (args: {
       resultText = `Result: ${result}`;
     }
 
+    const text = truncateSnapshot(resultText, 'return only the fields you need from the script.');
+    const nativeCommand = !isBrowserScript && browser.isNativeContext === true;
     return {
-      content: [{ type: 'text', text: truncateSnapshot(resultText, 'return only the fields you need from the script.') }],
+      content: [{ type: 'text', text: nativeCommand ? await withScreen(agent, text, 'execute_script') : text }],
     };
   } catch (e) {
     return errorResult(e, 'Error executing script');

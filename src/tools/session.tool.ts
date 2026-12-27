@@ -15,7 +15,7 @@ import { coerceBoolean } from '../utils/zod-helpers';
 import { startTrace, recordInitialNavigation } from '../trace/recorder.js';
 import { cleanupSessionRuntime, getElectronService } from '../electron/runtime.js';
 import { SessionError } from '@wdio/session/agent';
-import { pageReport, agentFor, withActionTimeout, errorResult } from '../session/agent';
+import { pageReport, agentFor, withActionTimeout, errorResult, screenAfter } from '../session/agent';
 
 const TRACE_V5_NOTE = ' Format, location, player change in v5.';
 
@@ -573,12 +573,14 @@ async function startMobileSession(args: StartSessionArgs): Promise<CallToolResul
     : '';
 
   const reportNote = provider.getStartNote?.(browser) ?? '';
+  const agent = await agentFor();
+  const screen = agent ? await screenAfter(agent, 'start_session') : undefined;
 
   return {
     content: [
       {
         type: 'text',
-        text: `${platform} ${sessionKind} session started with sessionId: ${sessionId}\nDevice: ${deviceName}${appInfo}\nAppium Server: ${serverConfig.hostname}:${serverConfig.port}${serverConfig.path}${detachNote}${reportNote}`,
+        text: [`${platform} ${sessionKind} session started with sessionId: ${sessionId}\nDevice: ${deviceName}${appInfo}\nAppium Server: ${serverConfig.hostname}:${serverConfig.port}${serverConfig.path}${detachNote}${reportNote}`, screen].filter(Boolean).join('\n'),
       },
     ],
   };

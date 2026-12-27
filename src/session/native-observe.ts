@@ -1,0 +1,110 @@
+import type { AgentSession } from '@wdio/session/agent';
+import { withTimeout } from '../utils/with-timeout';
+
+export const SETTLE_POLL_MS = 150;
+export const SETTLE_MAX_MS = 1500;
+export const SCREEN_MAX_LINES = 60;
+export const SCREEN_READ_TIMEOUT_MS = 5000;
+const NAMED_REFS_MAX = 3;
+
+export class ScreenSuperseded extends Error {}
+
+const lastScreens = new WeakMap<AgentSession, string[]>();
+// kept apart from lastScreens: a snapshot forgets the baseline, but its refs still name elements
+const namedLines = new WeakMap<AgentSession, string[]>();
+const reads = new WeakMap<AgentSession, number>();
+
+async function settle(browser: WebdriverIO.Browser): Promise<void> {
+  const deadline = Date.now() + SETTLE_MAX_MS;
+  let previous: string | undefined;
+  try {
+    while (Date.now() < deadline) {
+      const source = await browser.getPageSource();
+      if (source === previous) return;
+      previous = source;
+      await new Promise((resolve) => setTimeout(resolve, SETTLE_POLL_MS));
+    }
+  } catch {
+    // the snapshot that follows reports a session that stopped answering
+  }
+}
+
+const countLines = (lines: string[]) => lines.reduce((counts, line) => counts.set(line, (counts.get(line) ?? 0) + 1), new Map<string, number>());
+
+// the lines of `lines` that `others` does not account for, duplicates counted
+function unmatched(lines: string[], others: string[]): string[] {
+  const spare = countLines(others);
+  return lines.filter((line) => {
+    const count = spare.get(line) ?? 0;
+    spare.set(line, Math.max(0, count - 1));
+    return count === 0;
+  });
+}
+
+const indentOf = (line: string) => line.match(/^ */)?.[0].length ?? 0;
+
+function formatScreen(lines: string[]): string[] {
+  const indents = lines.filter((line) => line.trim()).map(indentOf);
+  const shared = indents.length ? Math.min(...indents) : 0;
+  return lines.map((line) => ' '.repeat(Math.floor(Math.max(0, indentOf(line) - shared) / 2)) + line.trimStart());
+}
+
+function capped(lines: string[]): string[] {
+  const shown = lines.slice(0, SCREEN_MAX_LINES);
+  const more = lines.length - shown.length;
+  return more ? [...shown, `… ${more} more lines, call snapshot for the full tree`] : shown;
+}
+
+/**
+ * Waits for the app screen to settle, then reports it: the whole screen (capped) when there is no earlier
+ * observation of this session, otherwise the lines added and removed since then, or the whole screen when
+ * those are at least as many as its lines.
+ */
+export function observeScreen(agent: AgentSession, action: string): Promise<string> {
+  const read = (reads.get(agent) ?? 0) + 1;
+  reads.set(agent, read);
+  return withTimeout(readScreen(agent, action, read), SCREEN_READ_TIMEOUT_MS, () => {
+    if (reads.get(agent) === read) forgetScreen(agent);
+    return new Error('timed out');
+  });
+}
+
+// a read that timed out, or was overtaken by forgetScreen or a newer read, must not become the baseline
+export function forgetScreen(agent: AgentSession, text?: string): void {
+  lastScreens.delete(agent);
+  if (text === undefined) namedLines.delete(agent);
+  else namedLines.set(agent, text.split('\n'));
+  reads.set(agent, (reads.get(agent) ?? 0) + 1);
+}
+
+/** Ref lines of the last screen whose quoted name equals `name`, ignoring case. */
+export function refsNamed(agent: AgentSession, name: string): string[] {
+  const wanted = name.toLowerCase();
+  return (namedLines.get(agent) ?? [])
+    .flatMap((line) => {
+      const match = line.match(/^\s*- (\S+) ("(?:[^"\\]|\\.)*") \[ref=(e\d+)\]/);
+      // role, name and ref only: the rest of the line can hold typed values
+      return match && (JSON.parse(match[2]) as string).toLowerCase() === wanted ? [`${match[1]} ${match[2]} [ref=${match[3]}]`] : [];
+    })
+    .slice(0, NAMED_REFS_MAX);
+}
+
+async function readScreen(agent: AgentSession, action: string, read: number): Promise<string> {
+  await settle(agent.browser);
+  if (reads.get(agent) !== read) throw new ScreenSuperseded();
+  const { text } = await agent.snapshot({ interactive: false });
+  const lines = text.split('\n');
+  const before = lastScreens.get(agent);
+  if (reads.get(agent) === read) {
+    lastScreens.set(agent, lines);
+    namedLines.set(agent, lines);
+  }
+  if (!before) return ['Screen:', ...capped(formatScreen(lines))].join('\n');
+  const trimmed = lines.map((line) => line.trimStart());
+  const removed = unmatched(before.map((line) => line.trimStart()), trimmed);
+  const added = unmatched(trimmed, before.map((line) => line.trimStart()));
+  if (!removed.length && !added.length) return `Screen unchanged after ${action}.`;
+  if (removed.length + added.length >= lines.length) return [`Screen after ${action}:`, ...capped(formatScreen(lines))].join('\n');
+  const changed = [...removed.map((line) => `- ${line}`), ...added.map((line) => `+ ${line}`)];
+  return [`Changes after ${action}:`, ...capped(changed)].join('\n');
+}

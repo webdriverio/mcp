@@ -1,6 +1,8 @@
 // src/recording/code-generator.ts
 import type { RecordedStep, SessionHistory } from '../types/recording';
 import { normalizeBrowserMethod, respondParams } from '../utils/browser-mock';
+import { isSnapshotRef } from '../utils/snapshot-ref';
+import { SWIPE_DURATION_MS, SWIPE_PERCENT } from '../utils/swipe-defaults';
 import { scriptBody } from './script-body';
 
 /** Escape single quotes so generated JS string literals are valid. */
@@ -130,12 +132,6 @@ function generateAttachSessionStep(params: Record<string, unknown>, history: Ses
     `  requestedCapabilities: ${indentedCapabilities.trimStart()},`,
     '});',
   ].join('\n');
-}
-
-const SNAPSHOT_REF = /^e\d+$/;
-
-function isSnapshotRef(selector: unknown): boolean {
-  return typeof selector === 'string' && SNAPSHOT_REF.test(selector);
 }
 
 /** refs only exist in the live page model, so they cannot be replayed as selectors */
@@ -356,9 +352,13 @@ function generateStep(step: RecordedStep, history: SessionHistory, hasDeviceRese
         return `await browser.$('${escapeStr(p.selector)}').click();`;
       }
       return `await browser.tap({ x: ${p.x}, y: ${p.y} });`;
-    case 'swipe':
-      return `await browser.execute('mobile: swipe', { direction: '${escapeStr(p.direction)}' });`;
+    case 'swipe': {
+      if (isSnapshotRef(p.selector)) return unreplayableRef(step);
+      const scrollable = p.selector !== undefined ? `, scrollableElement: await browser.$('${escapeStr(p.selector)}')` : '';
+      return `await browser.swipe({ direction: '${escapeStr(p.direction)}', duration: ${p.duration ?? SWIPE_DURATION_MS}, percent: ${p.percent ?? SWIPE_PERCENT}${scrollable} });`;
+    }
     case 'drag_and_drop':
+      if (isSnapshotRef(p.sourceSelector) || isSnapshotRef(p.targetSelector)) return unreplayableRef(step);
       if (p.targetSelector !== undefined) {
         return `await browser.$('${escapeStr(p.sourceSelector)}').dragAndDrop(browser.$('${escapeStr(p.targetSelector)}'));`;
       }

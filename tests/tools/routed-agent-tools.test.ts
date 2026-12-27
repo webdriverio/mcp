@@ -9,7 +9,7 @@ vi.mock('../../src/session/agent', async (importOriginal) => ({
 }));
 
 const { setCookieTool, deleteCookiesTool } = await import('../../src/tools/cookies.tool');
-const { agentFor, noSession, APP_CHANGES_HINT } = await import('../../src/session/agent');
+const { agentFor, noSession } = await import('../../src/session/agent');
 
 type Result = { content: { type: string; text: string }[]; isError?: boolean };
 const call = (tool: unknown, args: Record<string, unknown>) => (tool as (a: Record<string, unknown>) => Promise<Result>)(args);
@@ -45,10 +45,10 @@ describe('set_cookie', () => {
     expect(result.content[0].text).toContain('boom');
   });
 
-  it('omits the app-screen hint on non-web sessions', async () => {
+  it('adds no screen report on non-web sessions', async () => {
     agent.session.isWeb = false;
     const result = await call(setCookieTool, { name: 'session', value: 'abc' });
-    expect(result.content[0].text).not.toContain(APP_CHANGES_HINT);
+    expect(result.content[0].text).toBe('Cookie "session" set successfully');
   });
 });
 

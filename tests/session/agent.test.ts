@@ -13,7 +13,7 @@ vi.mock('@wdio/session/agent', async (importOriginal) => ({
 }));
 
 const { SessionError } = await import('@wdio/session/agent');
-const { agentFor, errorResult, pageReport, runAction, APP_CHANGES_HINT } = await import('../../src/session/agent');
+const { agentFor, errorResult, pageReport, runAction } = await import('../../src/session/agent');
 const { performActionsTool, pressKeyTool, selectOptionTool } = await import('../../src/tools/page-input.tool');
 const { clickTool } = await import('../../src/tools/click.tool');
 const { snapshotTool } = await import('../../src/tools/snapshot.tool');
@@ -104,6 +104,11 @@ describe('runAction', () => {
 });
 
 describe('errorResult', () => {
+  it('names the MCP snapshot tool, not the CLI, in the hint of a scope the snapshot lacks', () => {
+    const missing = new SessionError('USAGE', 'Scope ~Carousel is not in this snapshot.', { hint: 'Run `wdio session snapshot` and pass a ref or a selector from that tree.' });
+    expect(errorResult(missing, 'Error swiping').content[0]).toEqual({ type: 'text', text: 'Error swiping: Scope ~Carousel is not in this snapshot.\nRun `snapshot()` and pass a ref or a selector from that tree.' });
+  });
+
   const endedWith = (platform: string) => `This session has ended. If you did not close it, start a new one with \`start_session({"platform":"${platform}"})\`.`;
   const ENDED = endedWith('browser');
   const CLOSED_MESSAGE = 'WebDriver Bidi command "script.callFunction" with id 7 got no result: the browser or the driver closed the connection';
@@ -293,20 +298,32 @@ describe('perform_actions validation and hints', () => {
     expect(result.content[0].text).toBe('No active session. Start one with start_session.');
   });
 
-  it('adds the app hint to a native click and none on web', async () => {
+  it('reports the native screen after a click and none on web', async () => {
     run.mockResolvedValue({ text: 'Clicked e4' });
+    snapshot.mockResolvedValue({ text: 'button "Go" [ref=e1]' });
     startSession('android');
-    expect((await call(clickTool, { selector: 'e4' })).content[0].text).toBe(`Clicked e4\n${APP_CHANGES_HINT}`);
+    expect((await call(clickTool, { selector: 'e4' })).content[0].text).toBe('Clicked e4\nScreen:\nbutton "Go" [ref=e1]');
     getState().sessionMetadata.clear();
     startSession('browser');
     expect((await call(clickTool, { selector: 'e4' })).content[0].text).toBe('Clicked e4');
   });
 
-  it('adds the app hint once per perform_actions batch', async () => {
+  it('reports the native screen once, after the last perform_actions step', async () => {
     startSession('android');
     run.mockResolvedValue({ text: 'step' });
+    snapshot.mockResolvedValue({ text: 'link "Next" [ref=e2]' });
     const result = await call(performActionsTool, { actions: [{ action: 'click', selector: 'e1' }, { action: 'click', selector: 'e2' }] });
-    expect(result.content[0].text).toBe(`step\nstep\n${APP_CHANGES_HINT}`);
+    expect(result.content[0].text).toBe('step\nstep\nScreen:\nlink "Next" [ref=e2]');
+    expect(snapshot).toHaveBeenCalledTimes(1);
+  });
+
+  it('reports the native screen after a tap at coordinates', async () => {
+    startSession('android');
+    const tap = vi.fn();
+    getState().browsers.set('s1', { getUrl: vi.fn(), tap } as unknown as WebdriverIO.Browser);
+    snapshot.mockResolvedValue({ text: 'button "Go" [ref=e1]' });
+    expect((await call(tapElementTool, { x: 3, y: 4 })).content[0].text).toBe('Tapped at coordinates: (3, 4)\nScreen:\nbutton "Go" [ref=e1]');
+    expect(tap).toHaveBeenCalledWith({ x: 3, y: 4 });
   });
 });
 

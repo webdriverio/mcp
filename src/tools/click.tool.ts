@@ -5,10 +5,10 @@ import { runAction, agentFor, noSession } from '../session/agent';
 
 export const clickToolDefinition: ToolDefinition = {
   name: 'click_element',
-  description: 'Clicks an element. On web pages the result lists what changed (new elements with refs, or the new page). In apps it does not: take a snapshot to see the new screen. Several steps in a row: perform_actions.',
+  description: 'Clicks an element. On web pages the result lists what changed (new elements with refs, or the new page). In apps the result reports the screen, or its changes, after it settles. Several steps in a row: perform_actions.',
   annotations: { title: 'Click Element', destructiveHint: false },
   inputSchema: {
-    selector: z.string().describe('Ref from snapshot (e12) or selector: CSS, XPath, "button=Exact text", "a*=Partial text"'),
+    selector: z.string().describe('Ref from snapshot (e12) or selector: CSS, XPath, or web-only "button=Exact text", "a*=Partial text"'),
   },
 };
 

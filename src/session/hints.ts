@@ -55,6 +55,11 @@ export function mcpHintFor(platform?: ToolPlatform): HintFormatter {
 
 export const mcpHint = mcpHintFor();
 
+/** @wdio/snapshot hints name the CLI command in backticks; here they name the MCP tool call */
+export function mcpHintText(text: string): string {
+  return text.replace(/`wdio session (\w+)`/g, (_, command: string) => `\`${mcpHint(command)}\``);
+}
+
 /** @wdio/session's find output names CLI flags and offsets; these are the MCP-facing texts */
 export function mcpFindText(text: string): string {
   return text

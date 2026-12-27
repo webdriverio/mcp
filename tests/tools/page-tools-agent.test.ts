@@ -13,7 +13,7 @@ vi.mock('../../src/session/agent', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   agentFor: vi.fn(async () => agent),
 }));
-vi.mock('../../src/session/state', () => ({ getBrowser: () => browser }));
+vi.mock('../../src/session/state', () => ({ getBrowser: () => browser, getState: () => ({ sessionMetadata: new Map() }) }));
 vi.mock('../../src/recording/step-recorder', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   recordCode: vi.fn(),
@@ -556,5 +556,53 @@ describe('perform_actions time budget', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe('perform_actions withholds the screen for a short fromEnv secret', () => {
+  const ENV = 'WDIO_MCP_TEST_PIN';
+  const snapshot = vi.fn();
+  beforeEach(() => {
+    process.env[ENV] = '123';
+    snapshot.mockReset().mockResolvedValue({ text: 'button "Go" [ref=e9]' });
+    agent.session = { isWeb: false };
+    Object.assign(agent, { snapshot, browser: { getPageSource: vi.fn(async () => '<p/>') } });
+  });
+  afterEach(() => {
+    delete process.env[ENV];
+  });
+
+  it('does not report the screen after a successful step', async () => {
+    run.mockResolvedValueOnce({ text: 'Set e1' });
+    const result = await call(performActionsTool, { actions: [{ action: 'fill', selector: 'e1', fromEnv: ENV }] });
+    expect(result.isError).toBeUndefined();
+    expect(result.content[0].text).not.toContain('Screen');
+    expect(snapshot).not.toHaveBeenCalled();
+  });
+
+  it('does not report the screen after a failed later step', async () => {
+    run.mockResolvedValueOnce({ text: 'Set e1' }).mockRejectedValueOnce(new Error('e2 stale'));
+    const result = await call(performActionsTool, { actions: [{ action: 'fill', selector: 'e1', fromEnv: ENV }, { action: 'click', selector: 'e2' }] });
+    expect(result.isError).toBe(true);
+    expect(result.content[0].text).toContain('✖ click e2: e2 stale');
+    expect(result.content[0].text).not.toContain('Screen');
+    expect(snapshot).not.toHaveBeenCalled();
+  });
+});
+
+describe('perform_actions screen after a failed step', () => {
+  const snapshot = vi.fn();
+  beforeEach(() => {
+    snapshot.mockReset().mockResolvedValue({ text: 'button "Go" [ref=e9]' });
+    agent.session = { isWeb: false };
+    Object.assign(agent, { snapshot, browser: { getPageSource: vi.fn(async () => '<p/>') } });
+  });
+
+  it('appends the screen after the earlier steps when a later one fails', async () => {
+    run.mockResolvedValueOnce({ text: 'Clicked e1' }).mockRejectedValueOnce(new Error('e2 stale'));
+    const result = await call(performActionsTool, { actions: [{ action: 'click', selector: 'e1' }, { action: 'click', selector: 'e2' }] });
+    expect(result.isError).toBe(true);
+    expect(result.content[0].text).toContain('✖ click e2: e2 stale');
+    expect(result.content[0].text).toContain('Screen:\nbutton "Go" [ref=e9]');
   });
 });
