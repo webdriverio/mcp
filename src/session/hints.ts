@@ -53,7 +53,18 @@ export function mcpHintFor(platform?: ToolPlatform): HintFormatter {
   };
 }
 
+const WEB_ONLY_SELECTOR = /^=|^\*=|^\w+\*=/;
+
+export function webOnlySelectorHint(selector: string): string | undefined {
+  return WEB_ONLY_SELECTOR.test(selector) ? 'The *=, = and tag*= selector forms are web-only: on this native app, pass a ref from snapshot, ~name, or android=new UiSelector().textContains("...").' : undefined;
+}
+
 export const mcpHint = mcpHintFor();
+
+/** @wdio/snapshot hints name the CLI command in backticks; here they name the MCP tool call */
+export function mcpHintText(text: string): string {
+  return text.replace(/`wdio session (\w+)`/g, (_, command: string) => `\`${mcpHint(command)}\``);
+}
 
 /** @wdio/session's find output names CLI flags and offsets; these are the MCP-facing texts */
 export function mcpFindText(text: string): string {

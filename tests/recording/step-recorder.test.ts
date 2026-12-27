@@ -140,3 +140,16 @@ describe('withRecording', () => {
     expect(step?.durationMs).toBeGreaterThanOrEqual(0);
   });
 });
+
+describe('withRecording with a resolved selector', () => {
+  it('records the selector the handler set on its args, so the step replays the resolved one', async () => {
+    setupSession('sess-resolved');
+    const handler = async (args: Record<string, unknown>) => {
+      args.selector = '~Carousel';
+      return { content: [{ type: 'text', text: 'ok' }] };
+    };
+    const tool = withRecording('click_element', handler as unknown as ToolCallback);
+    await (tool as AnyToolFn)({ selector: 'Carousel' }, extra);
+    expect(getSessionHistory().get('sess-resolved')?.steps[0].params).toEqual({ selector: '~Carousel' });
+  });
+});

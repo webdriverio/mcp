@@ -1,6 +1,8 @@
 // src/recording/code-generator.ts
 import type { RecordedStep, SessionHistory } from '../types/recording';
 import { normalizeBrowserMethod, respondParams } from '../utils/browser-mock';
+import { isSnapshotRef } from '../utils/snapshot-ref';
+import { SCROLLABLE_XPATH, SWIPE_DURATION_MS, SWIPE_ELEMENT_MIN_SHARE, SWIPE_PERCENT, SWIPE_WINDOW_INSET } from '../utils/swipe-defaults';
 import { scriptBody } from './script-body';
 
 /** Escape single quotes so generated JS string literals are valid. */
@@ -132,10 +134,16 @@ function generateAttachSessionStep(params: Record<string, unknown>, history: Ses
   ].join('\n');
 }
 
-const SNAPSHOT_REF = /^e\d+$/;
-
-function isSnapshotRef(selector: unknown): boolean {
-  return typeof selector === 'string' && SNAPSHOT_REF.test(selector);
+/** Mirrors swipeAction: Android swipes go through mobile: swipeGesture, which ignores duration */
+function androidSwipeCode(p: Record<string, unknown>): string {
+  const direction = escapeStr(p.direction);
+  const percent = p.percent ?? SWIPE_PERCENT;
+  const area = `left: Math.round(width * ${SWIPE_WINDOW_INSET.left}), top: Math.round(height * ${SWIPE_WINDOW_INSET.top}), width: Math.round(width * ${SWIPE_WINDOW_INSET.width}), height: Math.round(height * ${SWIPE_WINDOW_INSET.height})`;
+  const windowSwipe = `{ const { width, height } = await browser.getWindowRect(); await browser.execute('mobile: swipeGesture', { ${area}, direction: '${direction}', percent: ${percent} }); }`;
+  if (p.selector === undefined) return windowSwipe;
+  const axis = p.direction === 'left' || p.direction === 'right' ? 'width' : 'height';
+  const lookup = `const el = await browser.$('${escapeStr(p.selector)}'); await el.waitForExist(); const { width, height } = await browser.getWindowRect(); const box = await browser.getElementRect(el.elementId); let area; if (box.${axis} >= ${axis} * ${SWIPE_ELEMENT_MIN_SHARE}) area = { elementId: el.elementId }; else { try { const cx = box.x + box.width / 2; const cy = box.y + box.height / 2; const rects = await Promise.all(Array.from(await browser.$$('${SCROLLABLE_XPATH}')).map(async (s) => ({ id: s.elementId, ...(await browser.getElementRect(s.elementId)) }))); let least = Infinity; for (const r of rects) { if (r.x <= cx && cx <= r.x + r.width && r.y <= cy && cy <= r.y + r.height && r.width * r.height < least) { area = { elementId: r.id }; least = r.width * r.height; } } } catch {} }`;
+  return `{ ${lookup} await browser.execute('mobile: swipeGesture', { ...(area ?? { ${area} }), direction: '${direction}', percent: ${percent} }); }`;
 }
 
 /** refs only exist in the live page model, so they cannot be replayed as selectors */
@@ -353,12 +361,22 @@ function generateStep(step: RecordedStep, history: SessionHistory, hasDeviceRese
     }
     case 'tap_element':
       if (p.selector !== undefined) {
-        return `await browser.$('${escapeStr(p.selector)}').click();`;
+        return p.duration === undefined
+          ? `await browser.$('${escapeStr(p.selector)}').click();`
+          : `await browser.$('${escapeStr(p.selector)}').longPress({ duration: ${p.duration} });`;
+      }
+      if (p.duration !== undefined) {
+        return `await browser.performActions([{ type: 'pointer', id: 'finger1', parameters: { pointerType: 'touch' }, actions: [{ type: 'pointerMove', duration: 0, x: ${p.x}, y: ${p.y} }, { type: 'pointerDown', button: 0 }, { type: 'pause', duration: ${p.duration} }, { type: 'pointerUp', button: 0 }] }]);`;
       }
       return `await browser.tap({ x: ${p.x}, y: ${p.y} });`;
-    case 'swipe':
-      return `await browser.execute('mobile: swipe', { direction: '${escapeStr(p.direction)}' });`;
+    case 'swipe': {
+      if (isSnapshotRef(p.selector)) return unreplayableRef(step);
+      if (history.type === 'android') return androidSwipeCode(p);
+      const scrollable = p.selector !== undefined ? `, scrollableElement: await browser.$('${escapeStr(p.selector)}')` : '';
+      return `await browser.swipe({ direction: '${escapeStr(p.direction)}', duration: ${p.duration ?? SWIPE_DURATION_MS}, percent: ${p.percent ?? SWIPE_PERCENT}${scrollable} });`;
+    }
     case 'drag_and_drop':
+      if (isSnapshotRef(p.sourceSelector) || isSnapshotRef(p.targetSelector)) return unreplayableRef(step);
       if (p.targetSelector !== undefined) {
         return `await browser.$('${escapeStr(p.sourceSelector)}').dragAndDrop(browser.$('${escapeStr(p.targetSelector)}'));`;
       }

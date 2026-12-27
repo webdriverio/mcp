@@ -460,9 +460,49 @@ describe('generateCode - tool mappings', () => {
     expect(code).toContain('await browser.tap({ x: 100, y: 200 });');
   });
 
-  it('swipe → mobile: swipe execute', () => {
+  it('tap_element with duration (selector form) → longPress()', () => {
+    const code = generateCode(makeHistory([{ tool: 'tap_element', params: { selector: '~btn', duration: 1000 } }]));
+    expect(code).toContain("await browser.$('~btn').longPress({ duration: 1000 });");
+  });
+
+  it('tap_element with duration (coordinate form) → pointer pause, not tap()', () => {
+    const code = generateCode(makeHistory([{ tool: 'tap_element', params: { x: 100, y: 200, duration: 1000 } }]));
+    expect(code).toContain("{ type: 'pause', duration: 1000 }");
+    expect(code).not.toContain('browser.tap(');
+  });
+
+  it('swipe → browser.swipe() with the tool default percent', () => {
     const code = generateCode(makeHistory([{ tool: 'swipe', params: { direction: 'up' } }]));
-    expect(code).toContain("await browser.execute('mobile: swipe', { direction: 'up' });");
+    expect(code).toContain("await browser.swipe({ direction: 'up', duration: 500, percent: 0.6 });");
+  });
+
+  it('swipe or drag with a snapshot ref is not replayable', () => {
+    for (const step of [{ tool: 'swipe', params: { direction: 'left', selector: 'e12' } }, { tool: 'drag_and_drop', params: { sourceSelector: 'e1', targetSelector: '~drop' } }]) {
+      expect(generateCode(makeHistory([step]))).not.toContain("browser.$('e");
+    }
+  });
+
+  it('swipe on Android → mobile: swipeGesture on the smallest scrollable holding the selector element', () => {
+    const history = { ...makeHistory([{ tool: 'swipe', params: { direction: 'left', percent: 0.3, selector: '~carousel' } }]), type: 'android' as const };
+    expect(generateCode(history)).toContain('{ const el = await browser.$(\'~carousel\'); await el.waitForExist(); const { width, height } = await browser.getWindowRect(); const box = await browser.getElementRect(el.elementId); let area; if (box.width >= width * 0.3333333333333333) area = { elementId: el.elementId }; else { try { const cx = box.x + box.width / 2; const cy = box.y + box.height / 2; const rects = await Promise.all(Array.from(await browser.$$(\'//*[@scrollable="true"]\')).map(async (s) => ({ id: s.elementId, ...(await browser.getElementRect(s.elementId)) }))); let least = Infinity; for (const r of rects) { if (r.x <= cx && cx <= r.x + r.width && r.y <= cy && cy <= r.y + r.height && r.width * r.height < least) { area = { elementId: r.id }; least = r.width * r.height; } } } catch {} } await browser.execute(\'mobile: swipeGesture\', { ...(area ?? { left: Math.round(width * 0.1), top: Math.round(height * 0.2), width: Math.round(width * 0.8), height: Math.round(height * 0.6) }), direction: \'left\', percent: 0.3 }); }');
+  });
+
+  it('swipe on Android with a missing element waits for it before the scrollable lookup', () => {
+    const history = { ...makeHistory([{ tool: 'swipe', params: { direction: 'left', selector: '~gone' } }]), type: 'android' as const };
+    const code = generateCode(history);
+    const wait = code.indexOf('await el.waitForExist();');
+    expect(wait).toBeGreaterThan(-1);
+    expect(code.indexOf('try { const cx')).toBeGreaterThan(wait);
+  });
+
+  it('swipe without selector on Android → window rect inset via getWindowRect', () => {
+    const history = { ...makeHistory([{ tool: 'swipe', params: { direction: 'up' } }]), type: 'android' as const };
+    expect(generateCode(history)).toContain("{ const { width, height } = await browser.getWindowRect(); await browser.execute('mobile: swipeGesture', { left: Math.round(width * 0.1), top: Math.round(height * 0.2), width: Math.round(width * 0.8), height: Math.round(height * 0.6), direction: 'up', percent: 0.6 }); }");
+  });
+
+  it('swipe with selector → scrollableElement of the selector', () => {
+    const code = generateCode(makeHistory([{ tool: 'swipe', params: { direction: 'left', percent: 0.3, selector: '~carousel' } }]));
+    expect(code).toContain("await browser.swipe({ direction: 'left', duration: 500, percent: 0.3, scrollableElement: await browser.$('~carousel') });");
   });
 
   it('execute_script → browser.execute with single-quoted script string', () => {
