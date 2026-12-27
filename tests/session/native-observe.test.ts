@@ -1,7 +1,7 @@
 import type { AgentSession } from '@wdio/session/agent';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { screenAfter } from '../../src/session/agent';
-import { forgetScreen, observeScreen, refsNamed, SCREEN_MAX_LINES, SCREEN_READ_TIMEOUT_MS, SETTLE_MAX_MS, SETTLE_POLL_MS } from '../../src/session/native-observe';
+import { FIRST_SCREEN_MAX_LINES, forgetScreen, observeScreen, refsNamed, SCREEN_MAX_LINES, SCREEN_READ_TIMEOUT_MS, SETTLE_MAX_MS, SETTLE_POLL_MS } from '../../src/session/native-observe';
 
 const getPageSource = vi.fn();
 const snapshot = vi.fn();
@@ -98,10 +98,30 @@ describe('observeScreen', () => {
   });
 
   it('returns the whole screen, capped, when there is no earlier observation', async () => {
-    const lines = Array.from({ length: SCREEN_MAX_LINES + 5 }, (_, i) => `line ${i}`);
+    const lines = Array.from({ length: FIRST_SCREEN_MAX_LINES + 5 }, (_, i) => `line ${i}`);
     snapshot.mockResolvedValue({ text: lines.join('\n') });
-    expect(await observe()).toBe(['Screen:', ...lines.slice(0, SCREEN_MAX_LINES), '… 5 more lines, call snapshot for the full tree'].join('\n'));
+    expect(await observe()).toBe(['Screen:', ...lines.slice(0, FIRST_SCREEN_MAX_LINES), '… 5 more lines, call snapshot for the full tree'].join('\n'));
     expect(snapshot).toHaveBeenCalledWith({ interactive: false });
+  });
+
+  it('shows a first screen of 100 lines whole, without a marker', async () => {
+    const lines = Array.from({ length: 100 }, (_, i) => `line ${i}`);
+    snapshot.mockResolvedValue({ text: lines.join('\n') });
+    expect(await observe()).toBe(['Screen:', ...lines].join('\n'));
+  });
+
+  it('caps the screen after a snapshot forgot the baseline at SCREEN_MAX_LINES', async () => {
+    const lines = Array.from({ length: 100 }, (_, i) => `line ${i}`);
+    forgetScreen(agent, 'button "Go" [ref=e1]');
+    snapshot.mockResolvedValue({ text: lines.join('\n') });
+    expect(await observe()).toBe(['Screen:', ...lines.slice(0, SCREEN_MAX_LINES), '… 40 more lines, call snapshot for the full tree'].join('\n'));
+  });
+
+  it('caps a full screen after an action at SCREEN_MAX_LINES', async () => {
+    const lines = Array.from({ length: 100 }, (_, i) => `new ${i}`);
+    snapshot.mockResolvedValueOnce({ text: 'old' }).mockResolvedValueOnce({ text: lines.join('\n') });
+    await observe();
+    expect(await observe()).toBe(['Screen after click:', ...lines.slice(0, SCREEN_MAX_LINES), '… 40 more lines, call snapshot for the full tree'].join('\n'));
   });
 
   it('drops the indentation the whole screen shares, then halves each level', async () => {

@@ -4,6 +4,7 @@ import { withTimeout } from '../utils/with-timeout';
 export const SETTLE_POLL_MS = 150;
 export const SETTLE_MAX_MS = 1500;
 export const SCREEN_MAX_LINES = 60;
+export const FIRST_SCREEN_MAX_LINES = 120;
 export const SCREEN_READ_TIMEOUT_MS = 8000;
 const NAMED_REFS_MAX = 3;
 
@@ -68,8 +69,8 @@ function formatScreen(lines: string[]): string[] {
   return lines.map((line) => ' '.repeat(Math.floor(Math.max(0, indentOf(line) - shared) / SNAPSHOT_INDENT)) + line.trimStart());
 }
 
-function capped(lines: string[]): string[] {
-  const shown = lines.slice(0, SCREEN_MAX_LINES);
+function capped(lines: string[], max: number): string[] {
+  const shown = lines.slice(0, max);
   const more = lines.length - shown.length;
   return more ? [...shown, `… ${more} more lines, call snapshot for the full tree`] : shown;
 }
@@ -125,6 +126,7 @@ async function readScreen(agent: AgentSession, action: string, read: number): Pr
   if (reads.get(agent) !== read) throw new ScreenSuperseded();
   let lines = await snapshotLines(agent);
   const before = lastScreens.get(agent);
+  const screenMax = namedLines.has(agent) ? SCREEN_MAX_LINES : FIRST_SCREEN_MAX_LINES;
   let { removed, added } = changesBetween(before ?? [], lines);
   while (before && !removed.length && !added.length && Date.now() - started < SETTLE_MAX_MS) {
     await pause();
@@ -136,9 +138,9 @@ async function readScreen(agent: AgentSession, action: string, read: number): Pr
     lastScreens.set(agent, lines);
     namedLines.set(agent, lines);
   }
-  if (!before) return ['Screen:', ...capped(formatScreen(withoutWrappers(lines)))].join('\n');
+  if (!before) return ['Screen:', ...capped(formatScreen(withoutWrappers(lines)), screenMax)].join('\n');
   if (!removed.length && !added.length) return `Screen unchanged after ${action}.`;
-  if (removed.length + added.length >= lines.length) return [`Screen after ${action}:`, ...capped(formatScreen(withoutWrappers(lines)))].join('\n');
+  if (removed.length + added.length >= lines.length) return [`Screen after ${action}:`, ...capped(formatScreen(withoutWrappers(lines)), SCREEN_MAX_LINES)].join('\n');
   const changed = [...removed.map((line) => `- ${line}`), ...added.map((line) => `+ ${line}`)];
-  return [`Changes after ${action}:`, ...capped(changed)].join('\n');
+  return [`Changes after ${action}:`, ...capped(changed, SCREEN_MAX_LINES)].join('\n');
 }
