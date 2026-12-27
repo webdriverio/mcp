@@ -35,7 +35,7 @@ async function findNative(browser: WebdriverIO.Browser, agent: AgentSession | un
 // Tap Tool
 export const tapElementToolDefinition: ToolDefinition = {
   name: 'tap_element',
-  description: 'Taps an element (ref from snapshot, or selector) or taps at absolute screen coordinates (x, y). A tap reports what changed on the screen after the UI settles. No scroll-into-view — element must already be visible on screen. Use instead of click_element on iOS where element.click() is ignored. Provide selector OR both x and y. Mobile-only.',
+  description: 'Taps an element (ref from snapshot, or selector) or taps at absolute screen coordinates (x, y). A tap reports what changed on the screen after the UI settles. No scroll-into-view — element must already be visible on screen. Use instead of click_element on iOS where element.click() is ignored. Provide selector OR both x and y; pass duration to long-press (ms). Mobile-only.',
   annotations: { title: 'Tap Element', destructiveHint: false },
   inputSchema: {
     selector: z
@@ -44,35 +44,53 @@ export const tapElementToolDefinition: ToolDefinition = {
       .describe('Ref from snapshot (e12) or element selector (CSS, XPath, accessibility ID, or UiAutomator)'),
     x: z.number().optional().describe('X coordinate for screen tap (if no selector provided)'),
     y: z.number().optional().describe('Y coordinate for screen tap (if no selector provided)'),
+    duration: z.number().int().min(1).max(10000).optional().describe('Hold for this many ms to long-press in a native app (e.g. 1000 opens a context menu)'),
   },
 };
+
+const longPressAt = (browser: WebdriverIO.Browser, x: number, y: number, duration: number) =>
+  browser.performActions([{
+    type: 'pointer',
+    id: 'finger1',
+    parameters: { pointerType: 'touch' },
+    actions: [
+      { type: 'pointerMove', duration: 0, x, y },
+      { type: 'pointerDown', button: 0 },
+      { type: 'pause', duration },
+      { type: 'pointerUp', button: 0 },
+    ],
+  }]);
 
 export const tapAction = async (args: {
   selector?: string;
   x?: number;
   y?: number;
+  duration?: number;
 }): Promise<CallToolResult> => {
   let agent: AgentSession | undefined;
   try {
     const browser = getBrowser();
-    const { selector, x, y } = args;
+    const { selector, x, y, duration } = args;
     agent = await agentFor();
 
     if (selector) {
       if (agent) {
-        const { result, resolved } = await runNativeAction(agent, browser, 'tap', { target: selector }, `Tapped ${selector}.`);
+        const { result, resolved } = duration === undefined
+          ? await runNativeAction(agent, browser, 'tap', { target: selector }, `Tapped ${selector}.`)
+          : await runNativeAction(agent, browser, 'long-press', { target: selector, duration }, `Long-pressed ${selector}.`);
         if (resolved) { args.selector = resolved; }
         return redacted(agent, result);
       }
       const element = await browser.$(selector);
-      await element.tap();
+      await (duration === undefined ? element.tap() : element.longPress({ duration }));
       return {
-        content: [{ type: 'text', text: `Tapped element: ${selector}` }],
+        content: [{ type: 'text', text: `${duration === undefined ? 'Tapped' : 'Long-pressed'} element: ${selector}` }],
       };
     } else if (x !== undefined && y !== undefined) {
-      await browser.tap({ x, y });
+      await (duration === undefined ? browser.tap({ x, y }) : longPressAt(browser, x, y, duration));
+      const done = duration === undefined ? `Tapped at coordinates: (${x}, ${y})` : `Long-pressed at coordinates: (${x}, ${y}) for ${duration} ms`;
       return redacted(agent, {
-        content: [{ type: 'text', text: await withScreen(agent, `Tapped at coordinates: (${x}, ${y})`, 'tap') }],
+        content: [{ type: 'text', text: await withScreen(agent, done, 'tap') }],
       });
     }
 
@@ -89,6 +107,7 @@ export const tapElementTool: ToolCallback = async (args: {
   selector?: string;
   x?: number;
   y?: number;
+  duration?: number;
 }): Promise<CallToolResult> => tapAction(args);
 
 // Swipe Tool

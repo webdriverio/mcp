@@ -3,7 +3,7 @@ import { SessionError } from '@wdio/session/agent';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { getState } from '../../src/session/state';
 import { clickTool } from '../../src/tools/click.tool';
-import { dragAndDropAction, swipeAction, tapAction } from '../../src/tools/gestures.tool';
+import { dragAndDropAction, swipeAction, tapAction, tapElementToolDefinition } from '../../src/tools/gestures.tool';
 import { setValueTool } from '../../src/tools/set-value.tool';
 
 vi.mock('../../src/session/agent', async (importOriginal) => ({
@@ -45,6 +45,46 @@ beforeEach(() => {
   state.sessionMetadata.clear();
   state.browsers.set('s1', { isAndroid: true, isIOS: false, isNativeContext: true, $, $$, execute } as unknown as WebdriverIO.Browser);
   state.currentSession = 's1';
+});
+
+describe('tap_element long-press', () => {
+  it('description tells the agent to pass duration to long-press', () => {
+    expect(tapElementToolDefinition.description).toContain('pass duration to long-press');
+  });
+
+  it('runs the long-press action on a ref with the duration and reports the screen', async () => {
+    const result = await tapAction({ selector: 'e4', duration: 1000 });
+    expect(run).toHaveBeenCalledWith('long-press', { target: 'e4', duration: 1000 });
+    expect(textOf(result)).toBe('Long-pressed e4.\n' + screen);
+  });
+
+  it('runs the tap action when no duration is given', async () => {
+    await tapAction({ selector: 'e4' });
+    expect(run).toHaveBeenCalledWith('tap', { target: 'e4' });
+    expect(run).not.toHaveBeenCalledWith('long-press', expect.anything());
+  });
+
+  it('holds a coordinate press for the duration, and taps when no duration is given', async () => {
+    const performActions = vi.fn();
+    const tap = vi.fn();
+    Object.assign(getState().browsers.get('s1')!, { performActions, tap });
+    await tapAction({ x: 10, y: 20, duration: 1500 });
+    expect(performActions).toHaveBeenCalledWith([{
+      type: 'pointer',
+      id: 'finger1',
+      parameters: { pointerType: 'touch' },
+      actions: [
+        { type: 'pointerMove', duration: 0, x: 10, y: 20 },
+        { type: 'pointerDown', button: 0 },
+        { type: 'pause', duration: 1500 },
+        { type: 'pointerUp', button: 0 },
+      ],
+    }]);
+    expect(tap).not.toHaveBeenCalled();
+    await tapAction({ x: 10, y: 20 });
+    expect(tap).toHaveBeenCalledWith({ x: 10, y: 20 });
+    expect(performActions).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('tap_element', () => {

@@ -2,7 +2,7 @@ import type { AgentSession } from '@wdio/session/agent';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { agentFor } from '../../src/session/agent';
 import { getState } from '../../src/session/state';
-import { executeScriptTool } from '../../src/tools/execute-script.tool';
+import { executeScriptTool, executeScriptToolDefinition } from '../../src/tools/execute-script.tool';
 import type * as Agent from '../../src/session/agent';
 
 vi.mock('../../src/session/agent', async (importOriginal) => ({
@@ -16,6 +16,7 @@ const call = (args: Record<string, unknown>) => (executeScriptTool as unknown as
 const execute = vi.fn();
 const $ = vi.fn();
 const NATIVE_JS_ERROR = 'JavaScript runs only in web contexts. In native apps use mobile: commands, e.g. mobile: swipeGesture, mobile: scrollGesture, mobile: dragGesture, mobile: clickGesture, mobile: pressKey, mobile: queryAppState (UiAutomator2).';
+const NATIVE_JS_HINT = 'In a native app context only "mobile: <command>" scripts run; JavaScript needs a webview context.';
 
 beforeEach(() => {
   execute.mockReset().mockResolvedValue('ok');
@@ -72,6 +73,10 @@ describe('execute_script on native sessions', () => {
     vi.mocked(agentFor).mockReturnValueOnce(Promise.resolve(agent));
     const result = await call({ script: 'mobile: swipeGesture', args: [{ direction: 'up' }] });
     expect(result.content[0].text).toBe('Result: ok\nScreen:\nbutton "Go" [ref=e2]');
+  });
+
+  it('describes the native JavaScript limit in the tool description', () => {
+    expect(executeScriptToolDefinition.description).toContain(NATIVE_JS_HINT);
   });
 
   it('runs plain JavaScript on web sessions', async () => {

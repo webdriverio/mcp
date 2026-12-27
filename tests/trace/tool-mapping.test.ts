@@ -29,6 +29,11 @@ describe('mapToolToTraceAction', () => {
     }
   });
 
+  it('maps tap_element with a duration to Element.longPress', () => {
+    expect(mapToolToTraceAction('tap_element', { selector: 'e1', duration: 1000 })).toEqual({ class: 'Element', method: 'longPress' });
+    expect(mapToolToTraceAction('tap_element', { selector: 'e1' })?.method).toBe('tap');
+  });
+
   it('returns null for unmapped tools', () => {
     expect(mapToolToTraceAction('get_elements')).toBeNull();
     expect(mapToolToTraceAction('get_screenshot')).toBeNull();

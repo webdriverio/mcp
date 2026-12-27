@@ -28,7 +28,8 @@ const TOOL_MAP: Record<string, TraceAction> = {
   perform_actions: { class: 'Page', method: 'performActions' },
 };
 
-export function mapToolToTraceAction(toolName: string): TraceAction | null {
+export function mapToolToTraceAction(toolName: string, params: Record<string, unknown> = {}): TraceAction | null {
+  if (toolName === 'tap_element' && params.duration !== undefined) return { class: 'Element', method: 'longPress' };
   return TOOL_MAP[toolName] ?? null;
 }
 

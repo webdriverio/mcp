@@ -460,6 +460,17 @@ describe('generateCode - tool mappings', () => {
     expect(code).toContain('await browser.tap({ x: 100, y: 200 });');
   });
 
+  it('tap_element with duration (selector form) → longPress()', () => {
+    const code = generateCode(makeHistory([{ tool: 'tap_element', params: { selector: '~btn', duration: 1000 } }]));
+    expect(code).toContain("await browser.$('~btn').longPress({ duration: 1000 });");
+  });
+
+  it('tap_element with duration (coordinate form) → pointer pause, not tap()', () => {
+    const code = generateCode(makeHistory([{ tool: 'tap_element', params: { x: 100, y: 200, duration: 1000 } }]));
+    expect(code).toContain("{ type: 'pause', duration: 1000 }");
+    expect(code).not.toContain('browser.tap(');
+  });
+
   it('swipe → browser.swipe() with the tool default percent', () => {
     const code = generateCode(makeHistory([{ tool: 'swipe', params: { direction: 'up' } }]));
     expect(code).toContain("await browser.swipe({ direction: 'up', duration: 500, percent: 0.6 });");

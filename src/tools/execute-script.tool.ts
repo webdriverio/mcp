@@ -8,9 +8,11 @@ import { scriptBody } from '../recording/script-body';
 import { recordCode } from '../recording/step-recorder';
 import { SNAPSHOT_MAX_CHARS, truncateSnapshot } from '../utils/snapshot-text';
 
+const NATIVE_JS_HINT = 'In a native app context only "mobile: <command>" scripts run; JavaScript needs a webview context.';
+
 export const executeScriptToolDefinition: ToolDefinition = {
   name: 'execute_script',
-  description: 'Runs JavaScript in the page (`return` a value; string args that match a selector are passed as elements) or, on Appium, a "mobile: <command>" with args. Prefer the dedicated tools for clicks and typing. Output over ' + SNAPSHOT_MAX_CHARS + ' chars is cut.',
+  description: 'Runs JavaScript in the page (`return` a value; string args that match a selector are passed as elements) or, on Appium, a "mobile: <command>" with args. ' + NATIVE_JS_HINT + ' Prefer the dedicated tools for clicks and typing. Output over ' + SNAPSHOT_MAX_CHARS + ' chars is cut.',
   annotations: { title: 'Execute Script', destructiveHint: false },
   inputSchema: {
     script: z.string().describe('JavaScript, or "mobile: <command>" on Appium'),

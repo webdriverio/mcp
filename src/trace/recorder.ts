@@ -78,7 +78,7 @@ export function withTrace(toolName: string, callback: ToolCallback): ToolCallbac
     const traceSession = getTraceSession(sessionId);
     if (!traceSession) return callback(params, extra);
 
-    const action = mapToolToTraceAction(toolName);
+    const action = mapToolToTraceAction(toolName, params as Record<string, unknown>);
     if (!action) return callback(params, extra);
 
     // Capture pre-action screenshot synchronously (what the agent sees before acting).

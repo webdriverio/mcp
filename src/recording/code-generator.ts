@@ -360,7 +360,12 @@ function generateStep(step: RecordedStep, history: SessionHistory, hasDeviceRese
     }
     case 'tap_element':
       if (p.selector !== undefined) {
-        return `await browser.$('${escapeStr(p.selector)}').click();`;
+        return p.duration === undefined
+          ? `await browser.$('${escapeStr(p.selector)}').click();`
+          : `await browser.$('${escapeStr(p.selector)}').longPress({ duration: ${p.duration} });`;
+      }
+      if (p.duration !== undefined) {
+        return `await browser.performActions([{ type: 'pointer', id: 'finger1', parameters: { pointerType: 'touch' }, actions: [{ type: 'pointerMove', duration: 0, x: ${p.x}, y: ${p.y} }, { type: 'pointerDown', button: 0 }, { type: 'pause', duration: ${p.duration} }, { type: 'pointerUp', button: 0 }] }]);`;
       }
       return `await browser.tap({ x: ${p.x}, y: ${p.y} });`;
     case 'swipe': {
