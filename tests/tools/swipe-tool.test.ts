@@ -9,14 +9,19 @@ vi.mock('../../src/session/agent', async (importOriginal) => ({
 }));
 
 const swipe = vi.fn();
+const execute = vi.fn();
+const getWindowRect = vi.fn();
 const $ = vi.fn();
 const getPageSource = vi.fn();
 const snapshot = vi.fn();
 const element = { elementId: 'el-1' };
 let agent: AgentSession;
+let browser: { isAndroid: boolean; isIOS: boolean; isNativeContext: boolean } & Record<string, unknown>;
 
 beforeEach(() => {
   swipe.mockReset().mockResolvedValue(undefined);
+  execute.mockReset().mockResolvedValue(undefined);
+  getWindowRect.mockReset().mockResolvedValue({ x: 0, y: 0, width: 1000, height: 2000 });
   $.mockReset().mockResolvedValue(element);
   getPageSource.mockReset().mockResolvedValue('<page/>');
   snapshot.mockReset().mockResolvedValue({ text: 'button "Save" [ref=e1]' });
@@ -24,7 +29,8 @@ beforeEach(() => {
   const state = getState();
   state.browsers.clear();
   state.sessionMetadata.clear();
-  state.browsers.set('s1', { swipe, $, getPageSource } as unknown as WebdriverIO.Browser);
+  browser = { swipe, $, getPageSource, execute, getWindowRect, isAndroid: false, isIOS: true, isNativeContext: true };
+  state.browsers.set('s1', browser as unknown as WebdriverIO.Browser);
   state.currentSession = 's1';
 });
 
@@ -54,6 +60,37 @@ describe('swipe', () => {
     vi.mocked(agent.ref).mockReturnValueOnce({ id: 'e12', candidates: ['~Carousel', 'id=carousel'] } as unknown as RefEntry);
     await swipeAction({ direction: 'left', selector: 'e12' });
     expect($).toHaveBeenCalledWith('~Carousel');
+  });
+
+  it('swipes with browser.swipe on iOS', async () => {
+    await swipeAction({ direction: 'left', percent: 0.3, selector: '~carousel' });
+    expect(swipe).toHaveBeenCalledWith({ direction: 'left', duration: 500, percent: 0.3, scrollableElement: element });
+    expect(execute).not.toHaveBeenCalled();
+  });
+
+  it('swipes the selector element with mobile: swipeGesture on Android', async () => {
+    browser.isAndroid = true;
+    await swipeAction({ direction: 'left', percent: 0.3, selector: '~carousel' });
+    expect(execute).toHaveBeenCalledWith('mobile: swipeGesture', { elementId: 'el-1', direction: 'left', percent: 0.3 });
+    expect(swipe).not.toHaveBeenCalled();
+  });
+
+  it('swipes the window rect inset from its edges with mobile: swipeGesture on Android without a selector', async () => {
+    browser.isAndroid = true;
+    await swipeAction({ direction: 'up' });
+    expect(getWindowRect).toHaveBeenCalled();
+    expect(execute).toHaveBeenCalledWith('mobile: swipeGesture', { left: 100, top: 400, width: 800, height: 1200, direction: 'up', percent: 0.6 });
+    expect(swipe).not.toHaveBeenCalled();
+  });
+
+  it('keeps browser.swipe in an Android webview context', async () => {
+    browser.isAndroid = true;
+    browser.isNativeContext = false;
+    swipe.mockRejectedValueOnce(new Error('The swipe command is only available for mobile platforms in the NATIVE context'));
+    const result = await swipeAction({ direction: 'up' });
+    expect(result.isError).toBe(true);
+    expect(swipe).toHaveBeenCalled();
+    expect(execute).not.toHaveBeenCalled();
   });
 
   it('returns an error for a ref the snapshot does not hold, without touching the driver', async () => {

@@ -1,7 +1,9 @@
 import { z } from 'zod';
 import type { ToolCallback, CallToolResult } from '@modelcontextprotocol/server';
 import type { ToolDefinition } from '../types/tool';
-import { runAction, agentFor, noSession } from '../session/agent';
+import { agentFor, noSession } from '../session/agent';
+import { getBrowser } from '../session/state';
+import { runNativeAction } from '../session/native-name';
 
 export const clickToolDefinition: ToolDefinition = {
   name: 'click_element',
@@ -12,7 +14,10 @@ export const clickToolDefinition: ToolDefinition = {
   },
 };
 
-export const clickTool: ToolCallback = async ({ selector }: { selector: string }): Promise<CallToolResult> => {
+export const clickTool: ToolCallback = async (args: { selector: string }): Promise<CallToolResult> => {
   const agent = await agentFor();
-  return agent ? runAction(agent, 'click', { target: selector }, 'Clicked.') : noSession();
+  if (!agent) return noSession();
+  const { result, resolved } = await runNativeAction(agent, getBrowser(), 'click', { target: args.selector }, 'Clicked.');
+  if (resolved) { args.selector = resolved; }
+  return result;
 };

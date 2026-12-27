@@ -1,7 +1,9 @@
 import { z } from 'zod';
 import type { ToolCallback } from '@modelcontextprotocol/server';
 import type { ToolDefinition } from '../types/tool';
-import { runAction, agentFor, noSession, fromEnvSchema, secretFromEnv } from '../session/agent';
+import { agentFor, noSession, fromEnvSchema, secretFromEnv } from '../session/agent';
+import { getBrowser } from '../session/state';
+import { runNativeAction } from '../session/native-name';
 
 export const setValueToolDefinition: ToolDefinition = {
   name: 'set_value',
@@ -14,10 +16,14 @@ export const setValueToolDefinition: ToolDefinition = {
   },
 };
 
-export const setValueTool: ToolCallback = async ({ selector, value, fromEnv }: { selector: string; value?: string; fromEnv?: string }) => {
+export const setValueTool: ToolCallback = async (args: { selector: string; value?: string; fromEnv?: string }) => {
+  const { selector, value, fromEnv } = args;
   if ((value === undefined) === (fromEnv === undefined)) return { isError: true, content: [{ type: 'text', text: 'Pass exactly one of value or fromEnv.' }] };
   const secret = fromEnv === undefined ? undefined : secretFromEnv(fromEnv);
   if (fromEnv !== undefined && !secret) return { isError: true, content: [{ type: 'text', text: `${fromEnv} is not set or empty on the server.` }] };
   const agent = await agentFor();
-  return agent ? runAction(agent, 'fill', { target: selector, text: secret?.value ?? value ?? '' }, `Filled ${selector}.`, secret) : noSession();
+  if (!agent) return noSession();
+  const { result, resolved } = await runNativeAction(agent, getBrowser(), 'fill', { target: selector, text: secret?.value ?? value ?? '' }, `Filled ${selector}.`, secret);
+  if (resolved) { args.selector = resolved; }
+  return result;
 };

@@ -2,18 +2,34 @@ import type { ToolCallback, CallToolResult } from '@modelcontextprotocol/server'
 import type { ToolDefinition } from '../types/tool';
 import { z } from 'zod';
 import { getBrowser } from '../session/state';
-import { agentFor, runAction, errorResult, selectorForRef, withScreen, redactRemembered } from '../session/agent';
+import { agentFor, errorResult, selectorForRef, withScreen, redactRemembered } from '../session/agent';
 import { refsNamed } from '../session/native-observe';
+import { nameOf, resolveNativeName, resolvedPrefix, runNativeAction } from '../session/native-name';
 import { isSnapshotRef } from '../utils/snapshot-ref';
 import type { AgentSession } from '@wdio/session/agent';
-import { SWIPE_DURATION_MS, SWIPE_PERCENT } from '../utils/swipe-defaults';
+import { SWIPE_DURATION_MS, SWIPE_PERCENT, SWIPE_WINDOW_INSET } from '../utils/swipe-defaults';
 
 function missingElementText(agent: AgentSession | undefined, selector: string): string {
-  const name = selector.replace(/^(~|id=)/, '').replace(/^(["'])(.*)\1$/, '$2');
-  const refs = agent ? refsNamed(agent, name) : [];
+  const name = nameOf(selector);
+  const refs = agent && name ? refsNamed(agent, name) : [];
   return refs.length
     ? `No element matches ${selector}. Pass a ref from the screen instead: ${redactRemembered(agent!, refs.join(', '))}.`
     : `No element matches ${selector}. Pass a ref from the snapshot, e.g. e12.`;
+}
+
+// Every text a gesture returns goes through here, so no remembered fromEnv value is echoed.
+const redacted = (agent: AgentSession | undefined, result: CallToolResult): CallToolResult =>
+  agent ? { ...result, content: result.content.map((c) => (c.type === 'text' ? { ...c, text: redactRemembered(agent, c.text) } : c)) } : result;
+
+interface FoundElement { element: WebdriverIO.Element; selector: string; resolved?: string; note: string }
+
+// Only non-ref selectors are retried by name, and only after a miss, so a hit costs no extra lookup.
+async function findNative(browser: WebdriverIO.Browser, agent: AgentSession | undefined, value: string): Promise<FoundElement> {
+  const selector = selectorForRef(agent, value);
+  const element = await browser.$(selector);
+  if (element.elementId || !agent || agent.session.isWeb || isSnapshotRef(value)) return { element, selector, note: '' };
+  const resolved = await resolveNativeName(browser, selector);
+  return resolved ? { element: await browser.$(resolved), selector: resolved, resolved, note: resolvedPrefix(agent, value, resolved) } : { element, selector, note: '' };
 }
 
 // Tap Tool
@@ -36,13 +52,18 @@ export const tapAction = async (args: {
   x?: number;
   y?: number;
 }): Promise<CallToolResult> => {
+  let agent: AgentSession | undefined;
   try {
     const browser = getBrowser();
     const { selector, x, y } = args;
+    agent = await agentFor();
 
     if (selector) {
-      const agent = await agentFor();
-      if (agent) return await runAction(agent, 'tap', { target: selector }, `Tapped ${selector}.`);
+      if (agent) {
+        const { result, resolved } = await runNativeAction(agent, browser, 'tap', { target: selector }, `Tapped ${selector}.`);
+        if (resolved) { args.selector = resolved; }
+        return redacted(agent, result);
+      }
       const element = await browser.$(selector);
       await element.tap();
       return {
@@ -50,17 +71,17 @@ export const tapAction = async (args: {
       };
     } else if (x !== undefined && y !== undefined) {
       await browser.tap({ x, y });
-      return {
-        content: [{ type: 'text', text: await withScreen(await agentFor(), `Tapped at coordinates: (${x}, ${y})`, 'tap') }],
-      };
+      return redacted(agent, {
+        content: [{ type: 'text', text: await withScreen(agent, `Tapped at coordinates: (${x}, ${y})`, 'tap') }],
+      });
     }
 
-    return {
+    return redacted(agent, {
       isError: true,
       content: [{ type: 'text', text: 'Error: Must provide either selector or x,y coordinates' }],
-    };
+    });
   } catch (e) {
-    return errorResult(e, 'Error tapping');
+    return redacted(agent, errorResult(e, 'Error tapping'));
   }
 };
 
@@ -73,7 +94,7 @@ export const tapElementTool: ToolCallback = async (args: {
 // Swipe Tool
 export const swipeToolDefinition: ToolDefinition = {
   name: 'swipe',
-  description: 'Swipes in the first scrollable view (Android ScrollView) when no selector is given; pass a ref or selector for lists, pagers or carousels. direction is the finger movement: "left" drags right to left (next carousel card), "up" drags bottom to top (scrolls down). Mobile-only.',
+  description: 'Swipes across the middle of the screen when no selector is given; pass a ref or selector for lists, pagers or carousels. direction is the finger movement: "left" drags right to left (next carousel card), "up" drags bottom to top (scrolls down). Mobile-only.',
   annotations: { title: 'Swipe Screen', destructiveHint: false },
   inputSchema: {
     direction: z.enum(['up', 'down', 'left', 'right']).describe('Direction the finger moves'),
@@ -82,7 +103,7 @@ export const swipeToolDefinition: ToolDefinition = {
       .min(100)
       .max(5000)
       .optional()
-      .describe(`Swipe duration in milliseconds (default: ${SWIPE_DURATION_MS})`),
+      .describe(`Swipe duration in milliseconds, applied to iOS and W3C swipes only; Android ignores it (default: ${SWIPE_DURATION_MS})`),
     percent: z
       .number()
       .min(0)
@@ -96,29 +117,45 @@ export const swipeToolDefinition: ToolDefinition = {
   },
 };
 
+// Android's swipeGesture takes its area from a rect, so a swipe without a selector stays off the system gesture zones and bars.
+async function swipeArea(browser: WebdriverIO.Browser): Promise<{ left: number; top: number; width: number; height: number }> {
+  const { width, height } = await browser.getWindowRect();
+  return {
+    left: Math.round(width * SWIPE_WINDOW_INSET.left),
+    top: Math.round(height * SWIPE_WINDOW_INSET.top),
+    width: Math.round(width * SWIPE_WINDOW_INSET.width),
+    height: Math.round(height * SWIPE_WINDOW_INSET.height),
+  };
+}
+
 export const swipeAction = async (args: {
   direction: 'up' | 'down' | 'left' | 'right';
   duration?: number;
   percent?: number;
   selector?: string;
 }): Promise<CallToolResult> => {
+  let agent: AgentSession | undefined;
   try {
     const browser = getBrowser();
     const { direction, duration, percent, selector: target } = args;
-    const agent = await agentFor();
-    const selector = target && selectorForRef(agent, target);
-
-    const scrollableElement = selector ? await browser.$(selector) : undefined;
-    if (scrollableElement && !scrollableElement.elementId) {
-      const text = target && !isSnapshotRef(target) ? missingElementText(agent, target) : `No element matches ${selector}.`;
-      return { isError: true, content: [{ type: 'text', text }] };
+    agent = await agentFor();
+    const found = target ? await findNative(browser, agent, target) : undefined;
+    if (found && !found.element.elementId) {
+      const text = target && !isSnapshotRef(target) ? missingElementText(agent, target) : `No element matches ${found.selector}.`;
+      return redacted(agent, { isError: true, content: [{ type: 'text', text }] });
     }
-    await browser.swipe({ direction, duration: duration ?? SWIPE_DURATION_MS, percent: percent ?? SWIPE_PERCENT, scrollableElement });
-    return {
-      content: [{ type: 'text', text: await withScreen(agent, `Swiped ${direction}`, 'swipe') }],
-    };
+    if (found?.resolved) { args.selector = found.resolved; }
+    const swipePercent = percent ?? SWIPE_PERCENT;
+    if (browser.isAndroid && browser.isNativeContext) {
+      const area = found ? { elementId: found.element.elementId } : await swipeArea(browser);
+      await browser.execute('mobile: swipeGesture', { ...area, direction, percent: swipePercent });
+    } else {
+      await browser.swipe({ direction, duration: duration ?? SWIPE_DURATION_MS, percent: swipePercent, scrollableElement: found?.element });
+    }
+    const text = await withScreen(agent, `Swiped ${direction}`, 'swipe');
+    return redacted(agent, { content: [{ type: 'text', text: (found?.note ?? '') + text }] });
   } catch (e) {
-    return errorResult(e, 'Error swiping');
+    return redacted(agent, errorResult(e, 'Error swiping'));
   }
 };
 
@@ -150,33 +187,38 @@ export const dragAndDropAction = async (args: {
   y?: number;
   duration?: number;
 }): Promise<CallToolResult> => {
+  let agent: AgentSession | undefined;
   try {
     const browser = getBrowser();
     const { sourceSelector, targetSelector, x, y, duration } = args;
 
-    const agent = await agentFor();
-    const sourceElement = await browser.$(selectorForRef(agent, sourceSelector));
+    agent = await agentFor();
+    const source = await findNative(browser, agent, sourceSelector);
     const options = duration === undefined ? {} : { duration };
+    const sourceNote = source.note;
+    if (source.resolved) { args.sourceSelector = source.selector; }
 
     if (targetSelector) {
-      const targetElement = await browser.$(selectorForRef(agent, targetSelector));
-      await sourceElement.dragAndDrop(targetElement, options);
-      return {
-        content: [{ type: 'text', text: await withScreen(agent, `Dragged ${sourceSelector} to ${targetSelector}`, 'drag_and_drop') }],
-      };
+      const target = await findNative(browser, agent, targetSelector);
+      await source.element.dragAndDrop(target.element, options);
+      if (target.resolved) { args.targetSelector = target.selector; }
+      const targetNote = target.note;
+      return redacted(agent, {
+        content: [{ type: 'text', text: sourceNote + targetNote + (await withScreen(agent, `Dragged ${sourceSelector} to ${targetSelector}`, 'drag_and_drop')) }],
+      });
     } else if (x !== undefined && y !== undefined) {
-      await sourceElement.dragAndDrop({ x, y }, options);
-      return {
-        content: [{ type: 'text', text: await withScreen(agent, `Dragged ${sourceSelector} by (${x}, ${y})`, 'drag_and_drop') }],
-      };
+      await source.element.dragAndDrop({ x, y }, options);
+      return redacted(agent, {
+        content: [{ type: 'text', text: sourceNote + (await withScreen(agent, `Dragged ${sourceSelector} by (${x}, ${y})`, 'drag_and_drop')) }],
+      });
     }
 
-    return {
+    return redacted(agent, {
       isError: true,
       content: [{ type: 'text', text: 'Error: Must provide either targetSelector or x,y coordinates' }],
-    };
+    });
   } catch (e) {
-    return errorResult(e, 'Error dragging');
+    return redacted(agent, errorResult(e, 'Error dragging'));
   }
 };
 

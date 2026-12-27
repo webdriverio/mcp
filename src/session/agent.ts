@@ -267,7 +267,7 @@ export async function runActionWithChanges<A extends AgentActionName>(agent: Age
     const text = screen === undefined ? body : `${body}\n${redact(screen)}`;
     return { result: { content: [{ type: 'text', text }] }, changes: result.changes };
   } catch (e) {
-    if (secret) return { result: { isError: true, content: [{ type: 'text', text: secretErrorText(e, secret, target, inline, redact) }] } };
+    if (secret) return { result: { isError: true, content: [{ type: 'text', text: secretErrorText(e, secret, target, inline, redact) }] }, error: e };
     return { result: redactResult(errorResult(e), secrets), error: e };
   }
 }

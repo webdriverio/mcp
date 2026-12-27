@@ -471,6 +471,16 @@ describe('generateCode - tool mappings', () => {
     }
   });
 
+  it('swipe on Android → mobile: swipeGesture on the selector element', () => {
+    const history = { ...makeHistory([{ tool: 'swipe', params: { direction: 'left', percent: 0.3, selector: '~carousel' } }]), type: 'android' as const };
+    expect(generateCode(history)).toContain("await browser.execute('mobile: swipeGesture', { elementId: (await browser.$('~carousel')).elementId, direction: 'left', percent: 0.3 });");
+  });
+
+  it('swipe without selector on Android → window rect inset via getWindowRect', () => {
+    const history = { ...makeHistory([{ tool: 'swipe', params: { direction: 'up' } }]), type: 'android' as const };
+    expect(generateCode(history)).toContain("{ const { width, height } = await browser.getWindowRect(); await browser.execute('mobile: swipeGesture', { left: Math.round(width * 0.1), top: Math.round(height * 0.2), width: Math.round(width * 0.8), height: Math.round(height * 0.6), direction: 'up', percent: 0.6 }); }");
+  });
+
   it('swipe with selector → scrollableElement of the selector', () => {
     const code = generateCode(makeHistory([{ tool: 'swipe', params: { direction: 'left', percent: 0.3, selector: '~carousel' } }]));
     expect(code).toContain("await browser.swipe({ direction: 'left', duration: 500, percent: 0.3, scrollableElement: await browser.$('~carousel') });");

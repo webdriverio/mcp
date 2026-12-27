@@ -2,7 +2,7 @@
 import type { RecordedStep, SessionHistory } from '../types/recording';
 import { normalizeBrowserMethod, respondParams } from '../utils/browser-mock';
 import { isSnapshotRef } from '../utils/snapshot-ref';
-import { SWIPE_DURATION_MS, SWIPE_PERCENT } from '../utils/swipe-defaults';
+import { SWIPE_DURATION_MS, SWIPE_PERCENT, SWIPE_WINDOW_INSET } from '../utils/swipe-defaults';
 import { scriptBody } from './script-body';
 
 /** Escape single quotes so generated JS string literals are valid. */
@@ -132,6 +132,17 @@ function generateAttachSessionStep(params: Record<string, unknown>, history: Ses
     `  requestedCapabilities: ${indentedCapabilities.trimStart()},`,
     '});',
   ].join('\n');
+}
+
+/** Mirrors swipeAction: Android swipes go through mobile: swipeGesture, which ignores duration */
+function androidSwipeCode(p: Record<string, unknown>): string {
+  const direction = escapeStr(p.direction);
+  const percent = p.percent ?? SWIPE_PERCENT;
+  if (p.selector !== undefined) {
+    return `await browser.execute('mobile: swipeGesture', { elementId: (await browser.$('${escapeStr(p.selector)}')).elementId, direction: '${direction}', percent: ${percent} });`;
+  }
+  const area = `left: Math.round(width * ${SWIPE_WINDOW_INSET.left}), top: Math.round(height * ${SWIPE_WINDOW_INSET.top}), width: Math.round(width * ${SWIPE_WINDOW_INSET.width}), height: Math.round(height * ${SWIPE_WINDOW_INSET.height})`;
+  return `{ const { width, height } = await browser.getWindowRect(); await browser.execute('mobile: swipeGesture', { ${area}, direction: '${direction}', percent: ${percent} }); }`;
 }
 
 /** refs only exist in the live page model, so they cannot be replayed as selectors */
@@ -354,6 +365,7 @@ function generateStep(step: RecordedStep, history: SessionHistory, hasDeviceRese
       return `await browser.tap({ x: ${p.x}, y: ${p.y} });`;
     case 'swipe': {
       if (isSnapshotRef(p.selector)) return unreplayableRef(step);
+      if (history.type === 'android') return androidSwipeCode(p);
       const scrollable = p.selector !== undefined ? `, scrollableElement: await browser.$('${escapeStr(p.selector)}')` : '';
       return `await browser.swipe({ direction: '${escapeStr(p.direction)}', duration: ${p.duration ?? SWIPE_DURATION_MS}, percent: ${p.percent ?? SWIPE_PERCENT}${scrollable} });`;
     }

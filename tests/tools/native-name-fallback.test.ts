@@ -1,0 +1,190 @@
+import type { AgentSession } from '@wdio/session/agent';
+import { SessionError } from '@wdio/session/agent';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { getState } from '../../src/session/state';
+import { clickTool } from '../../src/tools/click.tool';
+import { dragAndDropAction, swipeAction, tapAction } from '../../src/tools/gestures.tool';
+import { setValueTool } from '../../src/tools/set-value.tool';
+
+vi.mock('../../src/session/agent', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  agentFor: vi.fn(async () => agent),
+}));
+
+vi.mock('../../src/session/native-observe', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  observeScreen: vi.fn(async () => 'Screen:\nbutton "Go" [ref=e2]'),
+}));
+
+type Result = { content: { text: string }[]; isError?: boolean };
+const call = (tool: unknown, args: Record<string, unknown>) => (tool as (a: Record<string, unknown>) => Promise<Result>)(args);
+
+const run = vi.fn();
+const $ = vi.fn();
+const $$ = vi.fn();
+const execute = vi.fn();
+const screen = 'Screen:\nbutton "Go" [ref=e2]';
+const textOf = (result: { content: unknown[] }) => (result.content[0] as { text: string }).text;
+const notFound = () => new SessionError('ELEMENT_NOT_FOUND', 'No element matches "Carousel".');
+let agent: AgentSession;
+
+const matchingOnly = (selector: string) => $$.mockImplementation(async (s: string) => (s === selector ? [{}] : []));
+
+beforeEach(() => {
+  run.mockReset().mockResolvedValue({ text: '' });
+  $.mockReset().mockImplementation(async (selector: string) => (selector === 'Carousel' ? {} : { elementId: selector, dragAndDrop: vi.fn() }));
+  $$.mockReset().mockResolvedValue([]);
+  execute.mockReset().mockResolvedValue(undefined);
+  agent = { session: { isWeb: false }, run } as unknown as AgentSession;
+  const state = getState();
+  state.browsers.clear();
+  state.sessionMetadata.clear();
+  state.browsers.set('s1', { isAndroid: true, isIOS: false, isNativeContext: true, $, $$, execute } as unknown as WebdriverIO.Browser);
+  state.currentSession = 's1';
+});
+
+describe('tap_element', () => {
+  it('retries the agent tap with the resolved name and prefixes the result', async () => {
+    run.mockRejectedValueOnce(notFound());
+    matchingOnly('~Carousel');
+    const args = { selector: 'Carousel' };
+    const result = await tapAction(args);
+    expect(run).toHaveBeenNthCalledWith(2, 'tap', { target: '~Carousel' });
+    expect(args.selector).toBe('~Carousel');
+    expect(result.content).toEqual([{ type: 'text', text: `Resolved "Carousel" to ~Carousel.\nTapped Carousel.\n${screen}` }]);
+  });
+
+  it('makes one agent call and no name lookup when the selector matches', async () => {
+    const args = { selector: '~Carousel' };
+    const result = await tapAction(args);
+    expect(run).toHaveBeenCalledTimes(1);
+    expect($$).not.toHaveBeenCalled();
+    expect(args).toEqual({ selector: '~Carousel' });
+    expect(textOf(result)).not.toContain('Resolved');
+  });
+
+  it('returns the original error when no name matches', async () => {
+    run.mockRejectedValueOnce(notFound());
+    const result = await tapAction({ selector: 'Carousel' });
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(result.isError).toBe(true);
+    expect(textOf(result)).toContain('No element matches "Carousel".');
+  });
+});
+
+describe('redaction of the Resolved prefix', () => {
+  const ENV = 'WDIO_MCP_FALLBACK_SECRET';
+  const SECRET = 'hunter2-s3cret';
+  it('shows a remembered fromEnv value redacted in the prefix and the result', async () => {
+    process.env[ENV] = SECRET;
+    await call(setValueTool, { selector: 'e1', fromEnv: ENV });
+    delete process.env[ENV];
+    run.mockRejectedValueOnce(notFound()).mockResolvedValueOnce({ text: '' });
+    matchingOnly(`~Field ${SECRET}`);
+    const result = await tapAction({ selector: `Field ${SECRET}` });
+    expect(textOf(result)).toBe(`Resolved "Field process.env.${ENV}" by name.\nTapped Field process.env.${ENV}.\n${screen}`);
+    expect(textOf(result)).not.toContain(SECRET);
+  });
+});
+
+describe('click_element', () => {
+  it('retries the agent click with the resolved name and records it', async () => {
+    run.mockRejectedValueOnce(notFound());
+    matchingOnly('~Carousel');
+    const args = { selector: 'Carousel' };
+    const result = await call(clickTool, args);
+    expect(run).toHaveBeenNthCalledWith(2, 'click', { target: '~Carousel' });
+    expect(args.selector).toBe('~Carousel');
+    expect(textOf(result).startsWith('Resolved "Carousel" to ~Carousel.\nClicked.')).toBe(true);
+  });
+
+  it('makes one agent call and no name lookup when the selector matches', async () => {
+    const args = { selector: '~Carousel' };
+    await call(clickTool, args);
+    expect(run).toHaveBeenCalledTimes(1);
+    expect($$).not.toHaveBeenCalled();
+    expect(args.selector).toBe('~Carousel');
+  });
+});
+
+describe('set_value', () => {
+  it('retries the agent fill with the resolved name and records it', async () => {
+    run.mockRejectedValueOnce(notFound());
+    matchingOnly('~Carousel');
+    const args = { selector: 'Carousel', value: 'abc' };
+    const result = await call(setValueTool, args);
+    expect(run).toHaveBeenNthCalledWith(2, 'fill', { target: '~Carousel', text: 'abc' });
+    expect(args.selector).toBe('~Carousel');
+    expect(textOf(result).startsWith('Resolved "Carousel" to ~Carousel.\nFilled Carousel.')).toBe(true);
+  });
+
+  it('makes one agent call and no name lookup when the selector matches', async () => {
+    const args = { selector: '~Carousel', value: 'abc' };
+    await call(setValueTool, args);
+    expect(run).toHaveBeenCalledTimes(1);
+    expect($$).not.toHaveBeenCalled();
+    expect(args.selector).toBe('~Carousel');
+  });
+});
+
+describe('swipe', () => {
+  it('swipes inside the resolved element and prefixes the result', async () => {
+    matchingOnly('~Carousel');
+    const args = { direction: 'left' as const, selector: 'Carousel' };
+    const result = await swipeAction(args);
+    expect($).toHaveBeenCalledWith('~Carousel');
+    expect(execute).toHaveBeenCalledWith('mobile: swipeGesture', { elementId: '~Carousel', direction: 'left', percent: 0.6 });
+    expect(args.selector).toBe('~Carousel');
+    expect(result.content).toEqual([{ type: 'text', text: `Resolved "Carousel" to ~Carousel.\nSwiped left\n${screen}` }]);
+  });
+
+  it('makes no name lookup when the selector matches', async () => {
+    const result = await swipeAction({ direction: 'left', selector: '~Carousel' });
+    expect($$).not.toHaveBeenCalled();
+    expect(textOf(result)).not.toContain('Resolved');
+  });
+});
+
+describe('drag_and_drop', () => {
+  it('drags the resolved source element and prefixes the result', async () => {
+    matchingOnly('~Carousel');
+    const args = { sourceSelector: 'Carousel', targetSelector: '~b' };
+    const result = await dragAndDropAction(args);
+    expect($).toHaveBeenCalledWith('~Carousel');
+    expect(args.sourceSelector).toBe('~Carousel');
+    expect(args.targetSelector).toBe('~b');
+    expect(result.content).toEqual([{ type: 'text', text: `Resolved "Carousel" to ~Carousel.\nDragged Carousel to ~b\n${screen}` }]);
+  });
+
+  it('makes no name lookup when the source matches', async () => {
+    const result = await dragAndDropAction({ sourceSelector: '~Carousel', targetSelector: '~b' });
+    expect($$).not.toHaveBeenCalled();
+    expect(textOf(result)).not.toContain('Resolved');
+  });
+});
+
+describe('redaction of gesture text', () => {
+  const ENV = 'WDIO_MCP_GESTURE_SECRET';
+  const remember = async (value: string) => {
+    process.env[ENV] = value;
+    await call(setValueTool, { selector: 'e1', fromEnv: ENV });
+    delete process.env[ENV];
+  };
+
+  it('redacts a remembered value in the drag heading', async () => {
+    const SECRET = 'hunter2-s3cret';
+    await remember(SECRET);
+    const result = await dragAndDropAction({ sourceSelector: '~Field ' + SECRET, targetSelector: '~b' });
+    expect(textOf(result)).toBe('Dragged ~Field process.env.' + ENV + ' to ~b\n' + screen);
+  });
+
+  it('shows neither the raw nor the escaped form of a regex-special secret resolved by resourceIdMatches', async () => {
+    const SECRET = 'pa$$word';
+    await remember(SECRET);
+    run.mockRejectedValueOnce(notFound()).mockResolvedValueOnce({ text: '' });
+    matchingOnly('android=new UiSelector().resourceIdMatches(".*:id/pa\\$\\$word")');
+    const result = await tapAction({ selector: SECRET });
+    expect(textOf(result)).toBe('Resolved "process.env.' + ENV + '" by name.\nTapped process.env.' + ENV + '.\n' + screen);
+    for (const form of ['pa$$word', 'pa\\$\\$word', 'resourceIdMatches']) expect(textOf(result)).not.toContain(form);
+  });
+});
