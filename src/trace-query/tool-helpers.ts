@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
+import type { CallToolResult } from '@modelcontextprotocol/server';
 import { asTraceData } from '@wdio/devtools-trace-query';
 import { TRACE_TOOL_MAX_CHARS } from './config';
 

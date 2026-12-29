@@ -1,5 +1,4 @@
-import type { ToolCallback } from '@modelcontextprotocol/sdk/server/mcp.js';
-import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
+import type { ToolCallback, CallToolResult } from '@modelcontextprotocol/server';
 import type { ToolDefinition } from '../types/tool';
 import { z } from 'zod';
 import { getBrowser } from '../session/state';
@@ -7,10 +6,11 @@ import { agentFor, errorResult } from '../session/agent';
 import { escapeStr, executeScriptCode, indentJson } from '../recording/code-generator';
 import { scriptBody } from '../recording/script-body';
 import { recordCode } from '../recording/step-recorder';
+import { SNAPSHOT_MAX_CHARS, truncateSnapshot } from '../utils/snapshot-text';
 
 export const executeScriptToolDefinition: ToolDefinition = {
   name: 'execute_script',
-  description: 'Runs JavaScript in the page (`return` a value; string args that match a selector are passed as elements) or, on Appium, a "mobile: <command>" with args. Prefer the dedicated tools for clicks and typing.',
+  description: 'Runs JavaScript in the page (`return` a value; string args that match a selector are passed as elements) or, on Appium, a "mobile: <command>" with args. Prefer the dedicated tools for clicks and typing. Output over ' + SNAPSHOT_MAX_CHARS + ' chars is cut.',
   annotations: { title: 'Execute Script', destructiveHint: false },
   inputSchema: {
     script: z.string().describe('JavaScript, or "mobile: <command>" on Appium'),
@@ -66,7 +66,7 @@ export const executeScriptTool: ToolCallback = async (args: {
     }
 
     return {
-      content: [{ type: 'text', text: resultText }],
+      content: [{ type: 'text', text: truncateSnapshot(resultText, 'return only the fields you need from the script.') }],
     };
   } catch (e) {
     return errorResult(e, 'Error executing script');

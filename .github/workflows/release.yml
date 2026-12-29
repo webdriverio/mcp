@@ -79,6 +79,7 @@ jobs:
             console.log(`${next.join(".")}-dev.${process.env.GITHUB_RUN_NUMBER}`)
           ')"
           npm version "$VERSION" --no-git-tag-version
+          pnpm run bundle
           npm publish --tag dev --ignore-scripts
           echo "Published @wdio/mcp@$VERSION (npm tag: dev)" >> "$GITHUB_STEP_SUMMARY"
         env:

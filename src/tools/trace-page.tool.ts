@@ -1,7 +1,6 @@
 import { z } from 'zod';
 import sharp from 'sharp';
-import type { ToolCallback } from '@modelcontextprotocol/sdk/server/mcp.js';
-import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
+import type { CallToolResult, ToolCallback } from '@modelcontextprotocol/server';
 import {
   asTraceData,
   traceConsole,

@@ -4,6 +4,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { discoverClientInfo, initializeClientInfo } from '../../src/utils/client-info';
 import { ROOT, SERVER, TSX } from './harness';
 
 const PROXY = join(ROOT, 'tests', 'e2e', 'mcp-frame-log.ts');
@@ -19,7 +20,7 @@ const codexAuthAvailable = existsSync(CODEX_AUTH);
 
 type Frame = {
   direction: 'c2s' | 's2c';
-  message: { id?: unknown; method?: string; params?: { name?: string; clientInfo?: { name?: string } }; result?: { tools?: { name: string }[] } };
+  message: { id?: unknown; method?: string; params?: { name?: string }; result?: { tools?: { name: string }[] } };
 };
 
 const tempDirs: string[] = [];
@@ -45,8 +46,11 @@ function listedNames(frames: Frame[]): string[] {
 }
 
 function assertClientInfo(frames: Frame[], clientName: string) {
-  const init = frames.find((frame) => frame.direction === 'c2s' && frame.message?.method === 'initialize');
-  expect(init?.message.params?.clientInfo?.name).toBe(clientName);
+  const clientInfo = frames
+    .filter((frame) => frame.direction === 'c2s')
+    .map((frame) => initializeClientInfo(frame.message) ?? discoverClientInfo(frame.message))
+    .find((info) => info !== undefined) as { name?: string } | undefined;
+  expect(clientInfo?.name).toBe(clientName);
 }
 
 function assertListsAndCallsGetCookies(frames: Frame[], clientName: string, output: string) {

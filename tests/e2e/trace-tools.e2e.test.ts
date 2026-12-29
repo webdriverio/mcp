@@ -1,9 +1,8 @@
 // @vitest-environment node
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
-import { type CallToolResult, ToolListChangedNotificationSchema } from '@modelcontextprotocol/sdk/types.js';
+import { type CallToolResult, Client } from '@modelcontextprotocol/client';
+import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 import { GROUPS } from '../../src/toolsets';
 import { TRACE_TOOL_MAX_CHARS } from '../../src/trace-query/config';
 import { BOOT_TIMEOUT_MS, ROOT, SERVER, TSX, baseEnv } from './harness';
@@ -63,7 +62,7 @@ describe('stdio server, trace tools', () => {
     try {
       expect(await traceToolNames(client)).toEqual([]);
       let notified = 0;
-      client.setNotificationHandler(ToolListChangedNotificationSchema, () => {
+      client.setNotificationHandler('notifications/tools/list_changed', () => {
         notified++;
       });
       await call(client, 'enable_tools', { groups: ['traces'] });
