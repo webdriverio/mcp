@@ -114,11 +114,10 @@ import {
   traceSnapshotTool,
   traceSnapshotToolDefinition,
 } from './tools/trace-page.tool';
-import { TRACE_DATA_NOTE } from '@wdio/devtools-trace-query';
 
 const SESSION_TARGET_SCHEMA = z.string().optional().describe('Target session: map name or sessionId. Omit to use the default session.');
 
-const GROUP_KEYWORDS: Record<ToolGroup, string> = {
+const GROUP_KEYWORDS: Record<Exclude<ToolGroup, 'traces'>, string> = {
   mocks: 'mock, stub, spy, intercept, network request, Electron API',
   cookies: 'cookie, session, login, auth',
   device: 'emulate, phone, tablet, viewport, geolocation, GPS',
@@ -126,7 +125,6 @@ const GROUP_KEYWORDS: Record<ToolGroup, string> = {
   attach: 'Chrome, remote debugging, CDP, attach, running session',
   elements: 'accessibility tree, selectors, element list',
   'cloud-apps': 'app upload, APK, IPA, BrowserStack, Sauce Labs, TestMu, TestingBot, Digital.ai',
-  traces: 'trace.zip, failed test, CI failure, root cause, OpenTelemetry span',
 };
 
 const TOOL_FAMILIES = [
@@ -139,7 +137,11 @@ const TOOL_FAMILIES = [
   '- Recording and code: `wdio://session/current/steps`, `wdio://session/current/code` (generated WebdriverIO JS).',
 ];
 
+// Names only the way in: the other trace tools need the id trace_open returns, and the instructions are capped at 4096 characters.
+const TRACES_FAMILY = '- Group `traces`: debug a failed test from trace.zip. Start with `trace_open`; never unzip it. Keywords: CI failure, root cause.';
+
 const GROUP_FAMILIES = (Object.keys(GROUPS) as ToolGroup[]).map((group) => {
+  if (group === 'traces') return TRACES_FAMILY;
   const { tools, desc } = GROUPS[group];
   return `- Group \`${group}\`: ${desc}. Tools: ${tools.map((tool) => `\`${tool}\``).join(', ')}. Keywords: ${GROUP_KEYWORDS[group]}.`;
 });
@@ -168,9 +170,6 @@ export function serverInstructions(gated: boolean): string {
       : 'Tool families:',
     ...TOOL_FAMILIES,
     ...GROUP_FAMILIES,
-    '',
-    'Read a trace.zip with `trace_open` and the other tools of group `traces`, never by unzipping it: they keep each result small and mask passwords.',
-    TRACE_DATA_NOTE,
   ].join('\n');
 }
 

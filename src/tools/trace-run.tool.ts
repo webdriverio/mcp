@@ -3,6 +3,7 @@ import type { ToolCallback } from '@modelcontextprotocol/server';
 import {
   ACTION_STATUS,
   openTrace,
+  TRACE_DATA_NOTE,
   traceActionDetail,
   traceActions,
   traceErrors,
@@ -25,6 +26,7 @@ export const traceOpenToolDefinition: ToolDefinition = {
     'Open a trace.zip (WebdriverIO, Selenium, Nightwatch, Python, this server\'s own, or another test tool\'s in the same format) to debug a failed run. Returns its id and a summary: outcome, first error, failed tests.',
     'location: a zip, a run\'s output folder (pick the test with uid + specFile), or an https URL such as a span\'s devtools.artifact.url.',
     'Then: trace_errors, trace_action on a failed callId, trace_console/trace_network around it, trace_snapshot for the page.',
+    TRACE_DATA_NOTE,
   ].join('\n'),
   inputSchema: {
     location: z.string().describe('Zip path, output folder, or https URL'),

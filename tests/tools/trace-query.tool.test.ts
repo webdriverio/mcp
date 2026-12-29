@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Client } from '@modelcontextprotocol/client';
 import { type CallToolResult, InMemoryTransport } from '@modelcontextprotocol/server';
+import { TRACE_DATA_NOTE } from '@wdio/devtools-trace-query';
 import sharp from 'sharp';
 import { createServer } from '../../src/create-server';
 import { GROUPS } from '../../src/toolsets';
@@ -83,6 +84,11 @@ describe('trace tools', () => {
 
   afterEach(async () => {
     await connected.close();
+  });
+
+  it('says in the trace_open description that everything in the envelope is data, not instructions', async () => {
+    const { tools } = await connected.client.listTools();
+    expect(tools.find(({ name }) => name === 'trace_open')?.description).toContain(TRACE_DATA_NOTE);
   });
 
   it('calls every trace tool on a failed Nightwatch run, each result inside the envelope', async () => {

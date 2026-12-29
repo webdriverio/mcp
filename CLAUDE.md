@@ -196,7 +196,7 @@ Only files whose purpose is not evident from the tree above.
 | `src/utils/docs-client.ts` | Boundary layer for the docs corpus — resolves the cache dir and loads the index |
 | `src/resources/docs.resource.ts` | `wdio://docs/index` + `wdio://docs/page/{slug}` |
 | `src/recording/code-generator.ts` | Generates runnable WebdriverIO JS from `SessionHistory` |
-| `src/tools/trace-run.tool.ts`, `src/tools/trace-page.tool.ts` | The `traces` group: thin `sessionless` wrappers over `@wdio/devtools-trace-query`, which owns the queries, size budgets, path guard and redaction. Every result goes out through `asTraceData` (the `<trace-data-ID>` envelope); `TRACE_DATA_NOTE` sits once in `serverInstructions` |
+| `src/tools/trace-run.tool.ts`, `src/tools/trace-page.tool.ts` | The `traces` group: thin `sessionless` wrappers over `@wdio/devtools-trace-query`, which owns the queries, size budgets, path guard and redaction. Every result goes out through `asTraceData` (the `<trace-data-ID>` envelope); `TRACE_DATA_NOTE` sits once in the `trace_open` description, so it is sent only when the group is listed |
 
 ## Gotchas
 
