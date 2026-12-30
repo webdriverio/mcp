@@ -133,6 +133,30 @@ describe('run_code redaction', () => {
     expect(getState().sessionHistory.get('s1')!.steps.at(-1)!.code).toEqual(['const pw = ("my " + process.env.APP_PASSWORD)']);
   });
 
+  it('records no code when a remembered value is a quoted object key', async () => {
+    rememberSecrets((await agentFor())!, [{ name: 'APP_USER', value: 'admin' }]);
+    await recorded({ code: 'const o = {"admin": true}' });
+    expect(getState().sessionHistory.get('s1')!.steps.at(-1)!.code).toBeUndefined();
+  });
+
+  it('records no code when a remembered value is part of an object key', async () => {
+    rememberSecrets((await agentFor())!, [{ name: 'APP_USER', value: 'admin' }]);
+    await recorded({ code: 'const o = {"x-admin": true}' });
+    expect(getState().sessionHistory.get('s1')!.steps.at(-1)!.code).toBeUndefined();
+  });
+
+  it('records no code when a remembered value is a destructuring key', async () => {
+    rememberSecrets((await agentFor())!, [{ name: 'APP_USER', value: 'admin' }]);
+    await recorded({ code: 'const {"admin": v} = o' });
+    expect(getState().sessionHistory.get('s1')!.steps.at(-1)!.code).toBeUndefined();
+  });
+
+  it('still records a remembered value assigned from a string literal', async () => {
+    rememberSecrets((await agentFor())!, [{ name: 'APP_USER', value: 'admin' }]);
+    await recorded({ code: 'const u = "admin"' });
+    expect(getState().sessionHistory.get('s1')!.steps.at(-1)!.code).toEqual(['const u = process.env.APP_USER']);
+  });
+
   it('records no code when a remembered value appears outside a literal', async () => {
     rememberSecrets((await agentFor())!, [{ name: 'APP_USER', value: 'hunter2' }]);
     await recorded({ code: 'const hunter2 = 1; console.log(hunter2)' });

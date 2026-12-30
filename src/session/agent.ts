@@ -1,11 +1,13 @@
 import { createAgentSession, SessionError, type ActionArgsOf, type AgentActionName, type AgentActionResult, type AgentSession, type PageChange } from '@wdio/session/agent';
 import type { CallToolResult } from '@modelcontextprotocol/server';
 import { z } from 'zod';
+import { parse } from 'acorn';
 import { getBrowser, getState, platformOf, type SessionMetadata } from './state';
 import { activeSessionId } from './context';
 import { mcpHint, mcpHintFor } from './hints';
 import { recordCode } from '../recording/step-recorder';
 import { withTimeout } from '../utils/with-timeout';
+import { PARSE_OPTIONS } from '../recording/run-code-hoist';
 
 /**
  * Page and app actions run through `@wdio/session`: one page model (snapshots
@@ -168,6 +170,15 @@ function redactLiteral(literal: string, secrets: Secret[], hold: (reference: str
 // ${} templates mix code and text: they are left as written, and any value form inside drops the step's code.
 const isExpressionTemplate = (literal: string) => literal[0] === '`' && literal.includes('${');
 
+const parses = (source: string) => {
+  try {
+    parse(source, PARSE_OPTIONS);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
 // References are held as numbered markers while the code is checked, so inserted process.env.NAME text is never read as a value.
 // Only string literals are rewritten; a value left anywhere else would reach the recording, so the step records no code and the
 // code generator falls back to its output from the already-redacted params. Outside literals a value must be a whole token,
@@ -192,7 +203,9 @@ export function redactCode(code: string | undefined, secret: Secret | undefined,
   const outside = typed.replace(STRING_LITERAL, ' ');
   const bare = new RegExp(`(?<![\\w$])(?:${referencePattern(forms)})(?![\\w$])`);
   if (leaked || (forms.size && bare.test(outside))) return undefined;
-  return rewritten.replace(/\x7f(\d+)\x7f/g, (_, i: string) => references[Number(i)]);
+  // a reference inside an object key or destructuring target is not valid JS, so the rewrite must not be recorded
+  const output = rewritten.replace(/\x7f(\d+)\x7f/g, (_, i: string) => references[Number(i)]);
+  return parses(code) && !parses(output) ? undefined : output;
 }
 
 function redactResult(result: CallToolResult, secrets: Secret[]): CallToolResult {

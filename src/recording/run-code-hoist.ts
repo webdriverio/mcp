@@ -3,7 +3,7 @@ import type { RecordedStep } from '../types/recording';
 
 interface Edit { start: number; end: number; text: string }
 
-const PARSE_OPTIONS = {
+export const PARSE_OPTIONS = {
   ecmaVersion: 'latest',
   allowAwaitOutsideFunction: true,
   allowReturnOutsideFunction: true,
