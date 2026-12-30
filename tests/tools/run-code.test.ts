@@ -151,6 +151,18 @@ describe('run_code redaction', () => {
     expect(getState().sessionHistory.get('s1')!.steps.at(-1)!.code).toBeUndefined();
   });
 
+  it('records no code when a TypeScript body has a remembered value as an object key', async () => {
+    rememberSecrets((await agentFor())!, [{ name: 'APP_USER', value: 'admin' }]);
+    await recorded({ code: 'const o: object = {"admin": true}' });
+    expect(getState().sessionHistory.get('s1')!.steps.at(-1)!.code).toBeUndefined();
+  });
+
+  it('still records a TypeScript body with a remembered value assigned from a string literal', async () => {
+    rememberSecrets((await agentFor())!, [{ name: 'APP_USER', value: 'admin' }]);
+    await recorded({ code: 'const u: string = "admin"' });
+    expect(getState().sessionHistory.get('s1')!.steps.at(-1)!.code).toEqual(['const u: string = process.env.APP_USER']);
+  });
+
   it('still records a remembered value assigned from a string literal', async () => {
     rememberSecrets((await agentFor())!, [{ name: 'APP_USER', value: 'admin' }]);
     await recorded({ code: 'const u = "admin"' });

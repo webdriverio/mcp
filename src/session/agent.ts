@@ -2,6 +2,7 @@ import { createAgentSession, SessionError, type ActionArgsOf, type AgentActionNa
 import type { CallToolResult } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { parse } from 'acorn';
+import module from 'node:module';
 import { getBrowser, getState, platformOf, type SessionMetadata } from './state';
 import { activeSessionId } from './context';
 import { mcpHint, mcpHintFor } from './hints';
@@ -170,9 +171,26 @@ function redactLiteral(literal: string, secrets: Secret[], hold: (reference: str
 // ${} templates mix code and text: they are left as written, and any value form inside drops the step's code.
 const isExpressionTemplate = (literal: string) => literal[0] === '`' && literal.includes('${');
 
+// Mirrors @wdio/session's exec: it strips TypeScript types, then parses the result as a module.
+const EXEC_PARSE_OPTIONS = { ...PARSE_OPTIONS, sourceType: 'module' } as const;
+
+function stripTypes(code: string): string {
+  const strip = module.stripTypeScriptTypes;
+  if (!strip) return code;
+  const emit = process.emitWarning;
+  try {
+    process.emitWarning = () => {};
+    return strip(code, { mode: 'strip' });
+  } catch {
+    return code;
+  } finally {
+    process.emitWarning = emit;
+  }
+}
+
 const parses = (source: string) => {
   try {
-    parse(source, PARSE_OPTIONS);
+    parse(stripTypes(source), EXEC_PARSE_OPTIONS);
     return true;
   } catch {
     return false;
