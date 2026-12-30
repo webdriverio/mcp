@@ -23,6 +23,7 @@ export interface SessionMetadata {
   /** The remote session lifecycle is owned outside this MCP process. */
   externallyManaged?: boolean;
   name?: string;
+  runCodeApproved?: boolean;
 }
 
 const state = {

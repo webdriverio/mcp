@@ -1,5 +1,7 @@
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { isInputRequiredResult, type ServerContext } from '@modelcontextprotocol/server';
 import { SessionError } from '@wdio/session/agent';
 import { getState } from '../../src/session/state';
 import { agentFor, rememberSecrets } from '../../src/session/agent';
@@ -8,21 +10,15 @@ import { RUN_CODE_OMITTED } from '../../src/recording/redact-params';
 import { withTrace } from '../../src/trace/recorder';
 import { createTraceSession, getTraceSession } from '../../src/trace/state';
 import { generateCode } from '../../src/recording/code-generator';
-import { RUN_CODE_TIMEOUT_MS, registerRunCodeTool, runCodeTool, runCodeToolDefinition } from '../../src/tools/run-code.tool';
+import { RUN_CODE_TIMEOUT_MS, registerRunCodeTool, runCodeApprovalCodec, runCodeTool, runCodeToolDefinition, withRunCodeApproval } from '../../src/tools/run-code.tool';
+import type { RunCodeConfirm } from '../../src/utils/parse-args';
 import { SNAPSHOT_MAX_CHARS } from '../../src/utils/snapshot-text';
+import { stubBrowser } from '../helpers/stub-browser';
 
 type Result = { content: { type: string; text: string }[]; isError?: boolean };
 const run = (code: string) => (runCodeTool as unknown as (a: { code: string }) => Promise<Result>)({ code });
 const recorded = withRecording('run_code', runCodeTool) as unknown as (a: { code: string }) => Promise<Result>;
 const text = (result: Result) => result.content.map((c) => c.text).join('\n');
-
-/** enough of a browser for the real @wdio/session engine to run `exec` code that does not touch the page */
-const stubBrowser = () => new Proxy({
-  options: {}, capabilities: { browserName: 'chrome' }, sessionId: 'stub', isBidi: false, isMobile: false,
-  getUrl: async () => 'about:blank', getTitle: async () => '', execute: async () => undefined, getWindowHandles: async () => ['main'],
-} as Record<string, unknown>, {
-  get: (target, key) => key in target ? target[key as string] : typeof key === 'string' && key !== 'then' ? async () => undefined : undefined,
-}) as unknown as WebdriverIO.Browser;
 
 beforeEach(() => {
   const state = getState();
@@ -202,6 +198,144 @@ describe('run_code redaction', () => {
     const events = JSON.stringify(getTraceSession('s1')?.events ?? []);
     expect(events).toContain(RUN_CODE_OMITTED);
     expect(events).not.toContain('hunter2');
+  });
+});
+
+describe('run_code approval', () => {
+  const ctxWith = (inputResponses?: Record<string, unknown>, requestState?: unknown) => ({ mcpReq: { inputResponses, requestState: () => requestState } }) as unknown as ServerContext;
+  const bound = (code: string, session = 's1') => ({ session, codeSha: createHash('sha256').update(code).digest('hex') });
+  const accept = { approve: { action: 'accept', content: { approve: true } } };
+  const decline = { approve: { action: 'decline' } };
+  const gated = (confirm: RunCodeConfirm, elicits = true) => withRunCodeApproval(confirm, () => elicits, withRecording('run_code', runCodeTool)) as unknown as (a: { code: string }, ctx: ServerContext) => Promise<Result>;
+  const steps = () => getState().sessionHistory.get('s1')!.steps;
+
+  it('asks for approval on the first call, without running or recording the code', async () => {
+    const result = await gated('always')({ code: 'console.log("picked")' }, ctxWith());
+    expect(isInputRequiredResult(result)).toBe(true);
+    expect(JSON.parse(JSON.stringify(result)).inputRequests.approve.params.message).toContain('console.log("picked")');
+    expect(JSON.stringify(result)).toContain('about:blank');
+    expect(steps()).toHaveLength(0);
+  });
+
+  it('runs and records the code once approved', async () => {
+    const result = await gated('always')({ code: 'console.log("picked")' }, ctxWith(accept, bound('console.log("picked")')));
+    expect(text(result)).toBe('picked');
+    expect(steps()).toHaveLength(1);
+  });
+
+  it('returns an error without running when the user declines', async () => {
+    const result = await gated('always')({ code: 'console.log("picked")' }, ctxWith(decline, bound('console.log("picked")')));
+    expect(result.isError).toBe(true);
+    expect(text(result)).toContain('declined');
+    expect(text(result)).toContain('Do not retry the same code unchanged');
+    expect(steps()).toHaveLength(0);
+  });
+
+  it('prompts once per session under the session policy', async () => {
+    const run = gated('session');
+    expect(isInputRequiredResult(await run({ code: 'console.log("first")' }, ctxWith()))).toBe(true);
+    expect(text(await run({ code: 'console.log("first")' }, ctxWith(accept, bound('console.log("first")'))))).toBe('first');
+    expect(text(await run({ code: 'console.log("second")' }, ctxWith()))).toBe('second');
+  });
+
+  it('prompts on every call under the always policy', async () => {
+    const run = gated('always');
+    expect(text(await run({ code: 'console.log("first")' }, ctxWith(accept, bound('console.log("first")'))))).toBe('first');
+    expect(isInputRequiredResult(await run({ code: 'console.log("second")' }, ctxWith()))).toBe(true);
+  });
+
+  it('runs directly when the policy is off or the client cannot elicit', async () => {
+    expect(text(await gated('off')({ code: 'console.log("direct")' }, ctxWith()))).toBe('direct');
+    expect(text(await gated('always', false)({ code: 'console.log("direct")' }, ctxWith()))).toBe('direct');
+  });
+
+  it('binds the prompt to its session and code', async () => {
+    const result = await gated('always')({ code: 'console.log("picked")' }, ctxWith());
+    const wire = (result as unknown as { requestState: string }).requestState;
+    expect(await runCodeApprovalCodec.verify(wire, {} as ServerContext)).toEqual(bound('console.log("picked")'));
+  });
+
+  it('prompts again when the approval is for other code or another session', async () => {
+    const run = gated('always');
+    expect(isInputRequiredResult(await run({ code: 'console.log("other")' }, ctxWith(accept, bound('console.log("picked")'))))).toBe(true);
+    expect(isInputRequiredResult(await run({ code: 'console.log("picked")' }, ctxWith(accept, bound('console.log("picked")', 's2'))))).toBe(true);
+    expect(steps()).toHaveLength(0);
+  });
+
+  it('starts a session unapproved and marks it approved under the session policy', async () => {
+    const run = gated('session');
+    expect(getState().sessionMetadata.get('s1')!.runCodeApproved).toBeUndefined();
+    expect(text(await run({ code: 'console.log("first")' }, ctxWith(accept, bound('console.log("first")'))))).toBe('first');
+    expect(getState().sessionMetadata.get('s1')!.runCodeApproved).toBe(true);
+    getState().sessionMetadata.set('s1', { type: 'browser', capabilities: {}, isAttached: false });
+    expect(isInputRequiredResult(await run({ code: 'console.log("second")' }, ctxWith()))).toBe(true);
+  });
+
+  it('shows the URL with remembered secrets redacted', async () => {
+    rememberSecrets((await agentFor())!, [{ name: 'APP_PASSWORD', value: 'hunter2!' }]);
+    (getState().browsers.get('s1') as unknown as { getUrl: () => Promise<string> }).getUrl = async () => 'https://app.test/login?pw=hunter2!';
+    const result = await gated('always')({ code: 'console.log("x")' }, ctxWith());
+    expect(JSON.stringify(result)).not.toContain('hunter2!');
+    expect(JSON.stringify(result)).toContain('at https://app.test?');
+    expect(JSON.stringify(result)).not.toContain('/login');
+  });
+
+  it('keeps remembered secrets out of the approval prompt', async () => {
+    rememberSecrets((await agentFor())!, [{ name: 'APP_USER', value: 'hunter2' }]);
+    const result = await gated('always')({ code: 'console.log("hunter2")' }, ctxWith());
+    expect(JSON.stringify(result)).not.toContain('hunter2');
+    expect(JSON.stringify(result)).toContain('process.env.APP_USER');
+  });
+
+  it('shows the code masked and runs it when redaction cannot rewrite it', async () => {
+    rememberSecrets((await agentFor())!, [{ name: 'APP_USER', value: 'admin' }]);
+    const code = 'console.log(Object.keys({"admin": true}).length)';
+    const prompt = await gated('always')({ code }, ctxWith());
+    expect(isInputRequiredResult(prompt)).toBe(true);
+    const message = JSON.parse(JSON.stringify(prompt)).inputRequests.approve.params.message as string;
+    expect(message).not.toContain('admin');
+    expect(message).toContain('process.env.APP_USER');
+    expect(text(await gated('always')({ code }, ctxWith(accept, bound(code))))).toBe('1');
+  });
+
+  it('masks quote-escaped spellings of a remembered secret when redaction cannot rewrite the code', async () => {
+    rememberSecrets((await agentFor())!, [{ name: 'APP_PW', value: "it's-pw" }]);
+    const code = "console.log(Object.keys({'it\\'s-pw': true}).length)";
+    const prompt = await gated('always')({ code }, ctxWith());
+    expect(isInputRequiredResult(prompt)).toBe(true);
+    const message = JSON.parse(JSON.stringify(prompt)).inputRequests.approve.params.message as string;
+    expect(message).not.toContain("it's-pw");
+    expect(message).not.toContain("it\\'s-pw");
+    expect(message).toContain('process.env.APP_PW');
+  });
+
+  it('masks a quote-escaped secret in a double-quoted literal', async () => {
+    rememberSecrets((await agentFor())!, [{ name: 'APP_PW', value: "it's-pw" }]);
+    const prompt = await gated('always')({ code: String.raw`console.log(Object.keys({"it\'s-pw": true}).length)` }, ctxWith());
+    expect(isInputRequiredResult(prompt)).toBe(true);
+    const message = JSON.parse(JSON.stringify(prompt)).inputRequests.approve.params.message as string;
+    expect(message).not.toContain("it's-pw");
+    expect(message).not.toContain("it\\'s-pw");
+    expect(message).toContain('process.env.APP_PW');
+  });
+
+  it('shows only the origin when the decoded URL holds a remembered secret', async () => {
+    rememberSecrets((await agentFor())!, [{ name: 'APP_PW', value: "it's pw" }]);
+    (getState().browsers.get('s1') as unknown as { getUrl: () => Promise<string> }).getUrl = async () => 'https://app.test/login?q=it%27s%20pw';
+    const prompt = await gated('always')({ code: 'console.log("x")' }, ctxWith());
+    const message = JSON.parse(JSON.stringify(prompt)).inputRequests.approve.params.message as string;
+    expect(message).toContain('at https://app.test?');
+    expect(message).not.toContain('/login');
+    expect(message).not.toContain('it%27s');
+  });
+
+  it('masks a remembered secret in the session name', async () => {
+    rememberSecrets((await agentFor())!, [{ name: 'APP_PASSWORD', value: 'hunter2!' }]);
+    getState().sessionMetadata.get('s1')!.name = 'deploy hunter2!';
+    const prompt = await gated('always')({ code: 'console.log("x")' }, ctxWith());
+    const message = JSON.parse(JSON.stringify(prompt)).inputRequests.approve.params.message as string;
+    expect(message).not.toContain('hunter2!');
+    expect(message).toContain('deploy process.env.APP_PASSWORD');
   });
 });
 

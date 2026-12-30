@@ -13,7 +13,7 @@ vi.mock('../../src/session/agent', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   agentFor: vi.fn(async () => agent),
 }));
-vi.mock('../../src/session/state', () => ({ getBrowser: () => browser }));
+vi.mock('../../src/session/state', async (importOriginal) => ({ ...(await importOriginal<Record<string, unknown>>()), getBrowser: () => browser }));
 vi.mock('../../src/recording/step-recorder', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   recordCode: vi.fn(),
@@ -26,6 +26,8 @@ const { setValueTool } = await import('../../src/tools/set-value.tool');
 const { clickTool } = await import('../../src/tools/click.tool');
 const { agentFor, pageReport } = await import('../../src/session/agent');
 const { recordCode } = await import('../../src/recording/step-recorder');
+const { getState } = await import('../../src/session/state');
+const { withSessionTarget } = await import('../../src/session/routing');
 
 type Result = { content: { type: string; text: string }[]; isError?: boolean };
 const call = (tool: unknown, args: Record<string, unknown>) => (tool as (a: Record<string, unknown>) => Promise<Result>)(args);
@@ -556,5 +558,67 @@ describe('perform_actions time budget', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe('perform_actions client cancellation', () => {
+  const clicks = [{ action: 'click', selector: 'e1' }, { action: 'click', selector: 'e2' }, { action: 'click', selector: 'e3' }];
+  const withSignal = (signal: AbortSignal) => ({ mcpReq: { signal } });
+  const callWith = (args: Record<string, unknown>, extra: unknown) => (performActionsTool as unknown as (a: unknown, e: unknown) => Promise<Result>)(args, extra);
+  const tick = () => new Promise((r) => setTimeout(r, 0));
+
+  beforeEach(() => {
+    const state = getState();
+    state.browsers.set('s1', browser as never);
+    state.sessionMetadata.set('s1', { type: 'browser', capabilities: {}, isAttached: false });
+    state.currentSession = 's1';
+  });
+
+  afterEach(() => {
+    const state = getState();
+    state.browsers.clear();
+    state.sessionMetadata.clear();
+    state.currentSession = null;
+  });
+
+  it('returns an error and runs no step when the client aborts before the first step', async () => {
+    const controller = new AbortController();
+    controller.abort();
+    const result = await callWith({ actions: clicks }, withSignal(controller.signal));
+    expect(run).not.toHaveBeenCalled();
+    expect(result.isError).toBe(true);
+    expect(result.content[0].text).toBe('Error: cancelled by the client; no step ran');
+  });
+
+  it('runs no step after the client aborts mid-way', async () => {
+    const controller = new AbortController();
+    run.mockImplementationOnce(async () => {
+      controller.abort();
+      return { text: 'ok' };
+    });
+    const result = await callWith({ actions: clicks }, withSignal(controller.signal));
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(result.isError).toBeUndefined();
+    expect(result.content[0].text).toContain('2 actions skipped: cancelled by the client after step 1.');
+  });
+
+  it('holds the session queue until the cancelled call returns', async () => {
+    const controller = new AbortController();
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    run.mockImplementationOnce(async () => {
+      controller.abort();
+      await gate;
+      return { text: 'ok' };
+    });
+    const routed = withSessionTarget('perform_actions', performActionsTool, false, performActionsToolDefinition.stopsOnCancel) as unknown as (a: unknown, e: unknown) => Promise<Result>;
+    const cancelled = routed({ actions: clicks }, withSignal(controller.signal));
+    const queued = routed({ actions: [{ action: 'click', selector: 'e9' }] }, {});
+    await tick();
+    expect(run).toHaveBeenCalledTimes(1);
+    release();
+    expect((await cancelled).content.at(-1)?.text).toContain('2 actions skipped: cancelled by the client after step 1.');
+    await queued;
+    expect(run).toHaveBeenCalledTimes(2);
   });
 });

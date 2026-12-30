@@ -1,10 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Client } from '@modelcontextprotocol/client';
-import { InMemoryTransport } from '@modelcontextprotocol/server';
-import { createServer, serverInstructions } from '../src/create-server';
+import { CLIENT_CAPABILITIES_META_KEY, InMemoryTransport, PROTOCOL_VERSION_META_KEY, createMcpHandler } from '@modelcontextprotocol/server';
+import { serveStdio } from '@modelcontextprotocol/server/stdio';
+import { createServer, elicitsForm, serverInstructions } from '../src/create-server';
 import { closeSession, registerSession } from '../src/session/lifecycle';
+import { getState } from '../src/session/state';
 import type { SessionHistory } from '../src/types/recording';
 import { GROUPS } from '../src/toolsets';
+import { stubBrowser } from './helpers/stub-browser';
 
 const CLIENTS = ['claude-code', 'codex-mcp-client', 'cursor-vscode', 'Roo Code', 'Zed', ''];
 
@@ -124,5 +127,114 @@ describe('tool listing', () => {
     expect(names).toContain('enable_tools');
     expect(names).not.toContain('get_cookies');
     expect(names).not.toContain('tap_element');
+  });
+});
+
+describe('elicitsForm', () => {
+  it.each([
+    [{ elicitation: { form: {} } }, true],
+    [{ elicitation: { form: {}, url: {} } }, true],
+    [{ elicitation: { url: {} } }, false],
+    [{ elicitation: {} }, true],
+    [{}, false],
+    [undefined, false],
+  ])('for %j', (caps, expected) => {
+    expect(elicitsForm(caps as Parameters<typeof elicitsForm>[0])).toBe(expected);
+  });
+});
+
+type RunCodeReply = { resultType?: string; requestState?: string; content?: { text: string }[] };
+
+describe('run_code on the 2026-07-28 revision without initialize', () => {
+  const RUN_CODE_CALL = {
+    jsonrpc: '2.0' as const,
+    id: 1,
+    method: 'tools/call' as const,
+    params: {
+      name: 'run_code',
+      arguments: { code: 'console.log("picked")' },
+      _meta: { [PROTOCOL_VERSION_META_KEY]: '2026-07-28', [CLIENT_CAPABILITIES_META_KEY]: { elicitation: { form: {} } } },
+    },
+  };
+  const runCodeServer = () => createServer('none', { allowCode: true, runCodeConfirm: 'always' });
+
+  function seedSession() {
+    const state = getState();
+    state.browsers.set('s1', stubBrowser());
+    state.currentSession = 's1';
+    state.sessionMetadata.set('s1', { type: 'browser', capabilities: {}, isAttached: false });
+    state.sessionHistory.set('s1', { sessionId: 's1', type: 'browser', startedAt: new Date().toISOString(), capabilities: {}, steps: [] });
+  }
+
+  function clearSession() {
+    const state = getState();
+    state.browsers.clear();
+    state.sessionMetadata.clear();
+    state.sessionHistory.clear();
+    state.currentSession = null;
+  }
+
+  it('answers input_required over stdio', async () => {
+    seedSession();
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+    const handle = serveStdio(runCodeServer, { transport: serverTransport });
+    const reply = new Promise<unknown>((resolve) => {
+      clientTransport.onmessage = (message) => {
+        if ('id' in message && message.id === RUN_CODE_CALL.id) resolve(message);
+      };
+    });
+    try {
+      await clientTransport.start();
+      await clientTransport.send(RUN_CODE_CALL);
+      expect(JSON.stringify(await reply)).toContain('"resultType":"input_required"');
+    } finally {
+      await handle.close();
+      clearSession();
+    }
+  });
+
+  async function postRunCode(handle: ReturnType<typeof createMcpHandler>, body: unknown): Promise<RunCodeReply> {
+    const response = await handle.fetch(new Request('http://localhost/mcp', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', 'MCP-Protocol-Version': '2026-07-28', 'Mcp-Method': 'tools/call', 'Mcp-Name': 'run_code' },
+      body: JSON.stringify(body),
+    }));
+    const text = await response.text();
+    const data = text.split('\n').find((line) => line.startsWith('data: '));
+    return (JSON.parse(data ? data.slice('data: '.length) : text) as { result: RunCodeReply }).result;
+  }
+
+  const answering = (requestState: string | undefined, approve: unknown) => ({
+    ...RUN_CODE_CALL,
+    id: 2,
+    params: { ...RUN_CODE_CALL.params, requestState, inputResponses: { approve } },
+  });
+
+  it('answers input_required over HTTP, then runs the code once the client accepts', async () => {
+    seedSession();
+    const handle = createMcpHandler(runCodeServer);
+    try {
+      const prompt = await postRunCode(handle, RUN_CODE_CALL);
+      expect(prompt.resultType).toBe('input_required');
+      const answer = await postRunCode(handle, answering(prompt.requestState, { action: 'accept', content: { approve: true } }));
+      expect(answer.content?.[0].text).toBe('picked');
+    } finally {
+      await handle.close();
+      clearSession();
+    }
+  });
+
+  it('does not run the code or record a step when the client declines over HTTP', async () => {
+    seedSession();
+    const handle = createMcpHandler(runCodeServer);
+    try {
+      const prompt = await postRunCode(handle, RUN_CODE_CALL);
+      const answer = await postRunCode(handle, answering(prompt.requestState, { action: 'decline' }));
+      expect(answer.content?.[0].text).toContain('The user declined to run this code');
+      expect(getState().sessionHistory.get('s1')?.steps).toEqual([]);
+    } finally {
+      await handle.close();
+      clearSession();
+    }
   });
 });

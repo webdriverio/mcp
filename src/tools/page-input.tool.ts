@@ -60,9 +60,10 @@ export const performActionsToolDefinition: ToolDefinition = {
       times: z.number().int().min(1).max(100).optional().describe('press only: repeat count'),
     }).refine((s) => (s.action === 'fill' ? (s.value === undefined) !== (s.fromEnv === undefined) : s.fromEnv === undefined), { message: 'fill takes exactly one of value or fromEnv; only fill takes fromEnv' })).min(1),
   },
+  stopsOnCancel: true,
 };
 
-export const performActionsTool: ToolCallback = async ({ actions }: { actions: { action: StepAction; selector?: string; value?: string; fromEnv?: string; times?: number }[] }) => {
+export const performActionsTool: ToolCallback = async ({ actions }: { actions: { action: StepAction; selector?: string; value?: string; fromEnv?: string; times?: number }[] }, extra) => {
   const startedAt = Date.now();
   const outOfTime = () => Date.now() - startedAt + ACTION_TIMEOUT_MS >= QUEUED_CALL_TIMEOUT_MS;
   const agent = await agentFor();
@@ -83,6 +84,12 @@ export const performActionsTool: ToolCallback = async ({ actions }: { actions: {
   const appHint = agent.session.isWeb ? [] : [APP_CHANGES_HINT];
   const out: string[] = [];
   for (const [i, step] of actions.entries()) {
+    if (extra?.mcpReq?.signal?.aborted) {
+      if (i === 0) return { isError: true, content: [{ type: 'text', text: 'Error: cancelled by the client; no step ran' }] } as CallToolResult;
+      const notRun = actions.length - i;
+      out.push(`${notRun} action${notRun === 1 ? '' : 's'} skipped: cancelled by the client after step ${i}.`);
+      break;
+    }
     const label = `${step.action} ${step.action === 'press' ? step.value ?? '' : step.selector ?? ''}`.trim();
     const secret = step.fromEnv === undefined ? undefined : secretFromEnv(step.fromEnv);
     const { result, changes } = await STEP_ACTIONS[step.action](agent, step.selector ?? '', secret?.value ?? step.value ?? '', label, step.times, secret);

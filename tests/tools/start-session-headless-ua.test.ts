@@ -133,3 +133,16 @@ describe('start_session networkLogs', () => {
     );
   });
 });
+
+describe('start_session progress', () => {
+  it('reports the session create and registration steps when the client sends a progress token', async () => {
+    mockRemote.mockResolvedValue(headlessBrowser(() => Promise.resolve('Mozilla/5.0 Chrome/1.0')));
+    const notify = vi.fn((_n: unknown) => Promise.resolve());
+    const ctx = { mcpReq: { _meta: { progressToken: 'tok' }, notify } };
+    const start = startSessionTool as unknown as (args: Record<string, unknown>, ctx: unknown) => ReturnType<ToolFn>;
+    const result = await start({ platform: 'browser', provider: 'local', browser: 'chrome', headless: true }, ctx);
+    expect(result.isError).toBeUndefined();
+    expect(notify).toHaveBeenNthCalledWith(1, expect.objectContaining({ params: expect.objectContaining({ progressToken: 'tok', progress: 2, message: 'Creating WebDriver session' }) }));
+    expect(notify).toHaveBeenNthCalledWith(2, expect.objectContaining({ params: expect.objectContaining({ progress: 3, message: 'Registering session' }) }));
+  });
+});

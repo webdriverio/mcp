@@ -258,6 +258,10 @@ WDIO_MCP_RUN_CODE=1 npx @wdio/mcp
 With `--http`, any client that can reach the port can call it; the server logs a warning at startup.
 `expect` is not available in `run_code`; the code throws an `Error` to fail.
 
+When the client supports elicitation, each call first asks you to approve its code, shown with the session and its
+current URL. `WDIO_MCP_RUN_CODE_CONFIRM` sets the policy: `always` (default) asks on every call, `session` asks once
+per session, and `off` never asks. A client without elicitation runs the code without a prompt, as it did before. Clients on a protocol revision before 2026-07-28, connected over HTTP, run without approval.
+
 ### Prerequisites For Mobile App Automation
 
 - **Appium Server**: Install globally with `npm install -g appium`

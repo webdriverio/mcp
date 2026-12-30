@@ -16,4 +16,6 @@ export interface ToolDefinition<T extends ZodRawShape = ZodRawShape> {
   sessionless?: boolean;
   /** Runs outside the per-session queue so it can act on a session whose command is hung. */
   unqueued?: boolean;
+  /** Handles a client cancel itself (stops, restores state); the session queue waits for it instead of releasing on cancel. */
+  stopsOnCancel?: boolean;
 }

@@ -577,3 +577,32 @@ describe('upload_app tool (Digital.ai)', () => {
     expect(result.content[0].text).toContain('DIGITALAI_ACCESS_KEY');
   });
 });
+
+describe('upload_app progress', () => {
+  beforeEach(() => {
+    vi.stubEnv('BROWSERSTACK_USERNAME', 'testuser');
+    vi.stubEnv('BROWSERSTACK_ACCESS_KEY', 'testkey');
+    vi.mocked(fs.existsSync).mockReturnValue(true);
+    vi.mocked(fs.readFileSync).mockReturnValue(Buffer.from('mock-file-content'));
+    vi.spyOn(global, 'fetch');
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllEnvs();
+  });
+
+  it('reports before and after the upload request when the client sends a progress token', async () => {
+    vi.mocked(fetch).mockResolvedValue({
+      ok: true,
+      json: async () => ({ app_url: 'bs://newapp456', custom_id: null }),
+    } as Response);
+    const notify = vi.fn((_n: unknown) => Promise.resolve());
+    const ctx = { mcpReq: { _meta: { progressToken: 'tok' }, notify } };
+    const upload = uploadAppTool as unknown as (args: Record<string, unknown>, ctx: unknown) => ReturnType<ToolFn>;
+    const result = await upload({ provider: 'browserstack', path: '/local/myapp.apk' }, ctx);
+    expect(result.isError).toBeFalsy();
+    expect(notify).toHaveBeenNthCalledWith(1, expect.objectContaining({ params: expect.objectContaining({ progress: 1, message: 'Uploading app' }) }));
+    expect(notify).toHaveBeenNthCalledWith(2, expect.objectContaining({ params: expect.objectContaining({ progress: 2, message: 'Upload response received' }) }));
+  });
+});

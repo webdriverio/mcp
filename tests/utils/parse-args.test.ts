@@ -7,6 +7,7 @@ const defaults = {
   allowedHosts: ['localhost', '127.0.0.1', '::1'],
   allowedOrigins: [] as string[],
   allowCode: false,
+  runCodeConfirm: 'always',
   hosts: ['127.0.0.1', '::1'],
   allTools: false,
 };
@@ -73,6 +74,12 @@ describe('parseArgs', () => {
 
   it('throws when --allowedOrigins has no value', () => {
     expect(() => parseArgs(['--http', '--allowedOrigins'])).toThrow('--allowedOrigins requires a comma-separated list');
+  });
+
+  it('reads WDIO_MCP_RUN_CODE_CONFIRM, defaulting to always', () => {
+    expect(parseArgs([], {}).runCodeConfirm).toBe('always');
+    for (const value of ['always', 'session', 'off']) expect(parseArgs([], { WDIO_MCP_RUN_CODE_CONFIRM: value }).runCodeConfirm).toBe(value);
+    expect(() => parseArgs([], { WDIO_MCP_RUN_CODE_CONFIRM: 'sometimes' })).toThrow('WDIO_MCP_RUN_CODE_CONFIRM must be always, session or off');
   });
 
   it('lists run_code only on --allow-code or WDIO_MCP_RUN_CODE', () => {

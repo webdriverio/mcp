@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { z } from 'zod';
-import type { ToolCallback } from '@modelcontextprotocol/server';
+import type { ServerContext, ToolCallback } from '@modelcontextprotocol/server';
+import { reportProgress } from '../utils/progress';
 import type { ToolDefinition } from '../types/tool';
 import { coerceBoolean } from '../utils/zod-helpers';
 import { basicAuth } from '../utils/auth';
@@ -306,7 +307,7 @@ type UploadAppArgs = {
   region?: 'us-west-1' | 'eu-central-1' | 'apac-southeast-1';
 };
 
-export const uploadAppTool: ToolCallback = async (args: UploadAppArgs) => {
+export const uploadAppTool: ToolCallback = async (args: UploadAppArgs, ctx?: ServerContext) => {
   const { provider, path, customId, region = 'eu-central-1' } = args;
   const resolved = getProviderConfig(provider, region);
   if ('error' in resolved) {
@@ -327,11 +328,13 @@ export const uploadAppTool: ToolCallback = async (args: UploadAppArgs) => {
     form.append(config.uploadField, fileBlob, fileName);
     if (customId) form.append('custom_id', customId);
 
+    await reportProgress(ctx, 1, 'Uploading app');
     const res = await fetch(`${config.apiBase}${config.uploadPath}`, {
       method: 'POST',
       headers: { Authorization: authHeader },
       body: form,
     });
+    await reportProgress(ctx, 2, 'Upload response received');
 
     if (!res.ok) {
       const body = await res.text();
