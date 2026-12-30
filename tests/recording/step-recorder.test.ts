@@ -82,6 +82,19 @@ describe('appendStep', () => {
 });
 
 describe('withRecording', () => {
+  it('does not run the tool when the client aborts before the call starts', async () => {
+    setupSession('sess-cancel');
+    const controller = new AbortController();
+    const mockTool = vi.fn().mockResolvedValue({ content: [{ type: 'text', text: 'ran' }] }) as unknown as ToolCallback;
+    const wrapped = withRecording('navigate', mockTool) as unknown as AnyToolFn;
+    const running = wrapped({ url: 'https://example.com' }, { mcpReq: { signal: controller.signal } }) as Promise<{ isError?: boolean; content: { text: string }[] }>;
+    controller.abort();
+    const result = await running;
+    expect(mockTool).not.toHaveBeenCalled();
+    expect(result.isError).toBe(true);
+    expect(result.content[0].text).toContain('cancelled by the client before it ran');
+  });
+
   it('records a successful tool call as ok', async () => {
     setupSession('sess-4');
     const mockTool = vi.fn().mockResolvedValue({

@@ -16,6 +16,7 @@ import type { ToolDefinition } from '../types/tool';
 import { agentFor, errorText, escapeForQuote, noSession, referencesFor, rememberSecrets, redactCode, redactRemembered, redactText, textForms } from '../session/agent';
 import { activeSessionId } from '../session/context';
 import { sessionLabel } from '../session/routing';
+import { cancelledBeforeRunResult } from '../utils/cancel';
 import { getBrowser, getState } from '../session/state';
 import { recordCode } from '../recording/step-recorder';
 import { SNAPSHOT_MAX_CHARS } from '../utils/snapshot-text';
@@ -143,7 +144,7 @@ export function withRunCodeApproval(
     }
 
     const agent: AgentSession | undefined = await agentFor();
-    if (!agent) return callRun({ code }, ctx);
+    if (!agent) return ctx.mcpReq.signal?.aborted ? cancelledBeforeRunResult() : callRun({ code }, ctx);
     const shownCode = redactCode(code, undefined, rememberSecrets(agent, [])) ?? code;
     const url = urlForApproval(agent, await getBrowser().getUrl().catch(() => 'unknown'));
     const message = maskedForApproval(agent, `Run this code in session ${sessionLabel(sessionId)} at ${url}?\n\n${shownCode}`);

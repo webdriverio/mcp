@@ -5,6 +5,7 @@ import { activeSessionId, sessionContext } from './context';
 import type { SessionCallContext } from './context';
 import { toolAppliesTo } from '../toolsets';
 import type { ToolResult } from '../types/tool';
+import { cancelledBeforeRunResult } from '../utils/cancel';
 import { withTimeout } from '../utils/with-timeout';
 
 export { activeSessionId, sessionContext };
@@ -123,7 +124,7 @@ export function withSessionTarget(toolName: string, cb: ToolCallback, unqueued =
 
     const signal = extra?.mcpReq?.signal;
     const run = (): Promise<ToolResult> => {
-      if (signal?.aborted) return Promise.resolve(errorResult('cancelled by the client before it ran'));
+      if (signal?.aborted) return Promise.resolve(cancelledBeforeRunResult());
       const work = sessionContext.run({ sessionId: id }, () => call(rest, extra));
       return stopsOnCancel ? work : untilCancelled(work, signal, id);
     };

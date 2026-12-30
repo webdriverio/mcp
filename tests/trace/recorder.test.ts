@@ -48,6 +48,28 @@ describe('withTrace', () => {
     expect(getTraceSession('sess-no-trace')).toBeUndefined();
   });
 
+  it('does not run the tool when the client aborts during the pre-action screenshot', async () => {
+    const sessionId = 'sess-abort-prescreenshot';
+    setupTracedSession(sessionId);
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    const browser = getState().browsers.get(sessionId) as unknown as { takeScreenshot: () => Promise<string> };
+    browser.takeScreenshot = vi.fn(async () => {
+      await gate;
+      return TINY_PNG;
+    });
+    const controller = new AbortController();
+    const tool = vi.fn().mockResolvedValue(SUCCESS_RESULT) as unknown as ToolCallback;
+    const wrapped = withTrace('rotate_device', tool) as AnyToolFn;
+    const running = wrapped({ orientation: 'LANDSCAPE' }, { mcpReq: { signal: controller.signal } }) as Promise<{ isError?: boolean; content: { text: string }[] }>;
+    controller.abort();
+    release();
+    const result = await running;
+    expect(tool).not.toHaveBeenCalled();
+    expect(result.isError).toBe(true);
+    expect(result.content[0].text).toContain('cancelled by the client before it ran');
+  });
+
   it('no-ops for unmapped tools', async () => {
     const sessionId = 'sess-unmapped';
     setupTracedSession(sessionId);
