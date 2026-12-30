@@ -85,6 +85,7 @@ export const performActionsTool: ToolCallback = async ({ actions }: { actions: {
   const out: string[] = [];
   for (const [i, step] of actions.entries()) {
     if (extra?.mcpReq?.signal?.aborted) {
+      if (i === 0) return { isError: true, content: [{ type: 'text', text: 'Error: cancelled by the client; no step ran' }] } as CallToolResult;
       const notRun = actions.length - i;
       out.push(`${notRun} action${notRun === 1 ? '' : 's'} skipped: cancelled by the client after step ${i}.`);
       break;

@@ -581,6 +581,15 @@ describe('perform_actions client cancellation', () => {
     state.currentSession = null;
   });
 
+  it('returns an error and runs no step when the client aborts before the first step', async () => {
+    const controller = new AbortController();
+    controller.abort();
+    const result = await callWith({ actions: clicks }, withSignal(controller.signal));
+    expect(run).not.toHaveBeenCalled();
+    expect(result.isError).toBe(true);
+    expect(result.content[0].text).toBe('Error: cancelled by the client; no step ran');
+  });
+
   it('runs no step after the client aborts mid-way', async () => {
     const controller = new AbortController();
     run.mockImplementationOnce(async () => {
@@ -602,7 +611,7 @@ describe('perform_actions client cancellation', () => {
       await gate;
       return { text: 'ok' };
     });
-    const routed = withSessionTarget('perform_actions', performActionsTool, false, true) as unknown as (a: unknown, e: unknown) => Promise<Result>;
+    const routed = withSessionTarget('perform_actions', performActionsTool, false, performActionsToolDefinition.stopsOnCancel) as unknown as (a: unknown, e: unknown) => Promise<Result>;
     const cancelled = routed({ actions: clicks }, withSignal(controller.signal));
     const queued = routed({ actions: [{ action: 'click', selector: 'e9' }] }, {});
     await tick();

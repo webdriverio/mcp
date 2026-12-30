@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { getState } from '../../src/session/state';
 import { withSessionTarget } from '../../src/session/routing';
-import { switchContextTool } from '../../src/tools/context.tool';
+import { switchContextTool, switchContextToolDefinition } from '../../src/tools/context.tool';
 
 const mockGetContexts = vi.fn();
 const mockSwitchContext = vi.fn();
@@ -46,14 +46,15 @@ describe('switch_context client cancellation', () => {
     let release!: () => void;
     const gate = new Promise<void>((resolve) => { release = resolve; });
     mockGetContexts.mockImplementationOnce(async () => {
-      controller.abort();
       await gate;
       return ['NATIVE_APP', 'WEBVIEW_a'];
     });
     mockSwitchContext.mockResolvedValue(undefined);
-    const routed = withSessionTarget('switch_context', switchContextTool, false, true) as unknown as (a: unknown, e: unknown) => Promise<Result>;
+    const routed = withSessionTarget('switch_context', switchContextTool, false, switchContextToolDefinition.stopsOnCancel) as unknown as (a: unknown, e: unknown) => Promise<Result>;
     const cancelled = routed({ context: '2' }, withSignal(controller.signal));
     const queued = routed({ context: 'NATIVE_APP' }, {});
+    await tick();
+    controller.abort();
     await tick();
     expect(mockSwitchContext).not.toHaveBeenCalled();
     release();

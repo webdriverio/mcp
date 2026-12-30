@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { getState } from '../../src/session/state';
 import { ACTION_TIMEOUT_MS } from '../../src/session/agent';
-import { switchTabTool } from '../../src/tools/tabs.tool';
+import { switchTabTool, switchTabToolDefinition } from '../../src/tools/tabs.tool';
 import { withSessionTarget } from '../../src/session/routing';
 
 const callTool = switchTabTool as unknown as (args: Record<string, unknown>) => Promise<{
@@ -130,14 +130,15 @@ describe('switch_tab client cancellation', () => {
     let release!: () => void;
     const gate = new Promise<void>((resolve) => { release = resolve; });
     mockGetWindowHandles.mockImplementationOnce(async () => {
-      controller.abort();
       await gate;
       return ['h0', 'h1'];
     });
     mockSwitchToWindow.mockResolvedValue(undefined);
-    const routed = withSessionTarget('switch_tab', switchTabTool, false, true) as unknown as (a: unknown, e: unknown) => Promise<{ content: { text: string }[]; isError?: boolean }>;
+    const routed = withSessionTarget('switch_tab', switchTabTool, false, switchTabToolDefinition.stopsOnCancel) as unknown as (a: unknown, e: unknown) => Promise<{ content: { text: string }[]; isError?: boolean }>;
     const cancelled = routed({ index: 1 }, withSignal(controller.signal));
     const queued = routed({ handle: 'h9' }, {});
+    await tick();
+    controller.abort();
     await tick();
     expect(mockSwitchToWindow).not.toHaveBeenCalled();
     release();
