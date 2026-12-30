@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { remote } from 'webdriverio';
 import { registerSession } from '../../src/session/lifecycle';
 import { createStartSessionTool, parseNetworkLogsMode, startSessionTool } from '../../src/tools/session.tool';
@@ -23,7 +23,12 @@ const headlessBrowser = (execute: () => Promise<unknown>) => ({
   emulationSetUserAgentOverride: vi.fn(),
 });
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.stubEnv('DISPLAY', ':0');
+});
+
+afterEach(() => vi.unstubAllEnvs());
 
 describe('start_session headless user agent', () => {
   it('warns and notes the reason when the override fails, and still starts', async () => {

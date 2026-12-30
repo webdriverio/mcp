@@ -16,8 +16,8 @@ merged *and published*. Until then MCP prepares in non-breaking v4.x minors.
 code forward and nobody deleted the source, so several implementations are live:
 
 ```
-mcp src/scripts + src/locators        original POC — still used by get_elements, the elements and
-   │                                   accessibility resources, and the ./snapshot export
+mcp src/scripts + src/locators        original POC, removed in v5 (was used by get_elements, the elements and
+   │                                   accessibility resources, and the ./snapshot export)
    └─► devtools @wdio/elements         cleaned-up copy; used by @wdio/devtools-service
           └─► @wdio/snapshot           re-extraction; used by @wdio/session, and by MCP through the agent
 
@@ -76,41 +76,8 @@ returns the collector as one self-contained JS expression string that any page-e
 Work MCP can do now, without waiting on other repos. It shrinks v5 to integration work.
 
 1. **Done (#177).** **Concurrent sessions** — PR #177 (issue #170 Phase 1). Additive, so it ships in v4.x, not v5.
-2. **Prepared, not yet submitted.** **Deprecate in place.** A new
-   `src/utils/deprecation.ts` (`warnDeprecated`, `src/utils/deprecation.ts:13-17`) writes
-   `(@wdio/mcp) DeprecationWarning: …` to stderr once per entry, synchronously, and honours `process.noDeprecation`.
-   It is synchronous because `process.emitWarning` is asynchronous and its output was lost when `wdio-show-trace`
-   called `process.exit(1)`. `src/snapshot.ts:16`, `src/trace.ts:14` and `src/show-trace.ts:8` call it at module load,
-   so importing `./snapshot` or `./trace` or running `wdio-show-trace` warns once on stderr. Each export of `./snapshot`
-   and `./trace` is re-declared with its own `@deprecated` JSDoc (`src/snapshot.ts:18-38`, `src/trace.ts:16-33`),
-   because a JSDoc on `export { … } from` did not reach the emitted `.d.ts`. One machine: `lib/snapshot.d.ts` has 8
-   `@deprecated` tags and `lib/trace.d.ts` 9, matching the source; the implementations are unchanged. The
-   `wdio-show-trace` message points to devtools' `show-trace`
-   bin (`devtools/packages/service/package.json:16`). The `trace` parameter descriptions of `start_session` and
-   `attach_session` (`src/tools/session.tool.ts`) end with the suffix "Format, location and player change in v5." No
-   re-exports from the new packages: devtools has no equivalent of `./trace`'s API (`buildTraceZip`,
-   `createTraceSession`, `mapToolToTraceAction`), and re-exporting `./snapshot` from another package would change its
-   shape inside a minor. **Still open:** size the window with a GitHub code search for `@wdio/mcp/snapshot` and
-   `@wdio/mcp/trace`; npm downloads cannot show subpath usage.
-3. **Move `get_elements`, `elements` and `accessibility` onto the agent**, keeping the input schema
-   (`inViewportOnly`, `includeContainers`, `includeBounds`, `limit`, `offset`). The output is read by a model, so this
-   is not semver-breaking. `src/scripts` stays only to back the deprecated `./snapshot` export. **Gate:** run both
-   collectors on a fixed page set (about 10 web pages, 1 Android app, 1 iOS app) and compare selector uniqueness
-   (`$$(sel).length === 1`), uniqueness after reload, TOON tokens per page, and coverage (elements found by one but not
-   the other). Switch only if the agent matches or beats the current collector within run-to-run noise. Not done: these
-   tools and resources are still on `src/scripts` on both `main` and the prep change (not yet submitted).
-
-   **Constraint:** `get_elements` is listed only for `ios`, `android` and `electron` sessions (`src/toolsets.ts:17`),
-   and the router rejects it on other session types (`src/session/routing.ts:108`). A web-page A/B therefore measures
-   the browser `elements` and `accessibility` resources, not the `get_elements` tool. The tool needs a mobile or
-   Electron measurement before its switch can be decided; a web A/B can decide only the browser resources.
-
-   Gate result: incomplete. A web-only A/B on 9 pages in one run (2026-11-14, webdriverio and `@wdio/session`
-   10.2.0) found the snapshot collector returns more elements and higher selector uniqueness (93% against 75%; both figures
-   driven largely by MDN, where most snapshot selectors are unvalidated fallbacks) but is
-   far slower (348-522 ms against 9-71 ms per page outside MDN). The mobile half was not run, and `get_elements` serves
-   only mobile and Electron sessions, so there is no `get_elements` switch in v4.x; the numbers inform only the browser
-   `elements` and `accessibility` resources.
+2. **Done: deprecations shipped in v4; removed in v5.** The `./snapshot` and `./trace` exports and the `wdio-show-trace` bin were deprecated in v4 and removed in v5.
+3. **Done: `src/scripts` removed in v5.** The accessibility tool and resource that used its tree script were removed with it.
 4. **Done as a document: `provider-parity-matrix.md`.** **Provider parity matrix** as the acceptance spec for session's
    `launch`: tunnels, cloud result marking via `onSessionClose`, attach, the external provider
    (`src/providers/external.provider.ts`), local Appium (`src/providers/local-appium.provider.ts`), Electron, regions,
@@ -219,8 +186,8 @@ Work MCP can do now, without waiting on other repos. It shrinks v5 to integratio
 
 | Change | Current state on `origin/main` | Needs |
 | --- | --- | --- |
-| Delete `src/scripts/` and `src/locators/` | Only `src/scripts/get-visible-mobile-elements.ts` imports `src/locators/` | v4.x item 3 |
-| Remove the `./snapshot` and `./trace` exports and the `wdio-show-trace` bin | In `package.json` `exports` and `bin` | v4.x deprecation window |
+| Delete `src/scripts/` and `src/locators/` | Only `src/scripts/get-visible-mobile-elements.ts` imports `src/locators/` | Done: removed in v5 |
+| Remove the `./snapshot` and `./trace` exports and the `wdio-show-trace` bin | In `package.json` `exports` and `bin` | Done: removed in v5 |
 | Trace via devtools recording session action events, one step per agent action; delete `src/trace/` | `src/trace/` holds recorder, state, tool-mapping, types, zip-writer | Chain A + B, devtools release |
 | **User-visible break:** the `trace` parameter's contract (Playwright-compatible zip in `.trace/`, vibium player) changes | Promised in `src/tools/session.tool.ts` `trace` descriptions | — |
 | Delete `src/providers/` except what `attach_session` and `provider: 'external'` need (Digital.ai only if the S3 port slips out of the gating release); `start_session` takes `target \| config \| provider` and hands it to session's plan builder | MCP's own provider table (5 cloud providers + local + external). `provider-parity-matrix.md` shows 49 of 56 behaviours partial or absent in session 10.2.0, so this row depends on more than a `./launch` export | `@wdio/session/launch` that closes the matrix gaps (issue drafts S1, S3) |

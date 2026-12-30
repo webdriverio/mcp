@@ -7,6 +7,7 @@ export interface ParsedArgs {
   allowCode: boolean;
   /** addresses the HTTP server listens on: both loopbacks unless `--host` names one */
   hosts: string[];
+  allTools: boolean;
 }
 
 function parseList(argv: string[], flag: string): string[] | null {
@@ -42,5 +43,7 @@ export function parseArgs(argv: string[], env: NodeJS.ProcessEnv = process.env):
   if (hostIdx !== -1 && (!host || host.startsWith('--'))) throw new Error('--host requires an address');
   const hosts = host ? [host] : ['127.0.0.1', '::1'];
 
-  return { http, port, allowedHosts, allowedOrigins, allowCode, hosts };
+  const allTools = argv.includes('--all-tools');
+
+  return { http, port, allowedHosts, allowedOrigins, allowCode, hosts, allTools };
 }

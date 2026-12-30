@@ -2,10 +2,17 @@
 import type { RecordedStep, SessionHistory } from '../types/recording';
 import { normalizeBrowserMethod, respondParams } from '../utils/browser-mock';
 import { hoistRunCodeSteps } from './run-code-hoist';
+import { RUN_CODE_OMITTED } from './redact-params';
+import { scriptBody } from './script-body';
 
 /** Escape single quotes so generated JS string literals are valid. */
-function escapeStr(value: unknown): string {
-  return String(value).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+export function escapeStr(value: unknown): string {
+  return String(value).replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\n/g, '\\n').replace(/\r/g, '\\r');
+}
+
+/** A `fromEnv` value is typed from the server environment, so the generated code never holds it. */
+function typedValue(params: Record<string, unknown>): string {
+  return params.fromEnv ? `process.env.${String(params.fromEnv)}` : `'${escapeStr(params.value)}'`;
 }
 
 /** Every line gets its own `// `, so a multiline error cannot end the comment early and leave code behind. */
@@ -19,7 +26,7 @@ function formatParams(params: Record<string, unknown>): string {
     .join(' ');
 }
 
-function indentJson(value: unknown): string {
+export function indentJson(value: unknown): string {
   return JSON.stringify(value, null, 2)
     .split('\n')
     .map((line, i) => (i > 0 ? `  ${line}` : line))
@@ -35,6 +42,10 @@ function getElectronDeeplinkScheme(history: SessionHistory): string | undefined 
   const startStep = history.steps.find(step => step.tool === 'start_session' && step.params.platform === 'electron');
   const scheme = startStep?.params.electronDeeplinkScheme;
   return typeof scheme === 'string' ? scheme.toLowerCase() : undefined;
+}
+
+export function executeScriptCode(body: string, argExprs: string[]): string {
+  return `await browser.execute('${escapeStr(body)}'${argExprs.map(arg => `, ${arg}`).join('')});`;
 }
 
 const MOCK_TOOLS = new Set(['mock', 'get_mock_calls', 'manage_mock']);
@@ -279,7 +290,7 @@ function generateStep(step: RecordedStep, history: SessionHistory, hasDeviceRese
 
       if (platform === 'electron') {
         const rootDir = p.electronRootDir;
-        return `browser = await startWdioSession([${indentJson(history.capabilities)}]${rootDir ? `, { rootDir: ${JSON.stringify(rootDir)} }` : ''});`;
+        return `browser = await startWdioSession(${indentJson(history.capabilities)}${rootDir ? `, { rootDir: ${JSON.stringify(rootDir)} }` : ''});`;
       }
       if (platform === 'browser') {
         const nav = p.navigationUrl ? `\nawait browser.url('${escapeStr(p.navigationUrl)}');` : '';
@@ -304,7 +315,7 @@ function generateStep(step: RecordedStep, history: SessionHistory, hasDeviceRese
       return `await browser.$('${escapeStr(p.selector)}').click();`;
     case 'set_value':
       if (isSnapshotRef(p.selector)) return unreplayableRef(step);
-      return `await browser.$('${escapeStr(p.selector)}').setValue('${escapeStr(p.value)}');`;
+      return `await browser.$('${escapeStr(p.selector)}').setValue(${typedValue(p)});`;
     case 'switch_tab':
       if (p.handle) {
         if (history.steps.some(s => s.tool === 'attach_session')) {
@@ -361,11 +372,8 @@ function generateStep(step: RecordedStep, history: SessionHistory, hasDeviceRese
         return `await browser.$('${escapeStr(p.sourceSelector)}').dragAndDrop(browser.$('${escapeStr(p.targetSelector)}'));`;
       }
       return `await browser.$('${escapeStr(p.sourceSelector)}').dragAndDrop({ x: ${p.x}, y: ${p.y} });`;
-    case 'execute_script': {
-      const scriptCode = `'${escapeStr(p.script)}'`;
-      const scriptArgs = (p.args as unknown[])?.length ? `, ${indentJson(p.args)}` : '';
-      return `await browser.execute(${scriptCode}${scriptArgs});`;
-    }
+    case 'execute_script':
+      return executeScriptCode(scriptBody(p.script as string), ((p.args as unknown[] | undefined) ?? []).map(arg => indentJson(arg)));
     case 'execute_electron_script': {
       const script = JSON.stringify(p.script);
       const values = indentJson(p.args ?? []);
@@ -427,7 +435,9 @@ function generateStep(step: RecordedStep, history: SessionHistory, hasDeviceRese
     }
     // code that only read the page records no code of its own
     case 'run_code':
-      return '// run_code: read only, nothing to replay';
+      return p.code === RUN_CODE_OMITTED
+        ? '// run_code: code omitted, it contains a remembered secret'
+        : '// run_code: read only, nothing to replay';
     default:
       return `// [unknown tool] ${step.tool}`;
   }

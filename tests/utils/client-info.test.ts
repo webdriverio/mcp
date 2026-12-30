@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clientLine, initializeClientInfo } from '../../src/utils/client-info';
+import { clientLine, discoverClientInfo, initializeClientInfo } from '../../src/utils/client-info';
 
 describe('clientLine', () => {
   it('names the client and its version', () => {
@@ -32,5 +32,12 @@ describe('initializeClientInfo', () => {
 
   it('still reports an initialize request without clientInfo', () => {
     expect(clientLine(initializeClientInfo({ method: 'initialize', params: {} }))).toBe('MCP client: unknown');
+  });
+});
+
+describe('discoverClientInfo', () => {
+  it('reads clientInfo from the envelope of a server/discover request', () => {
+    expect(discoverClientInfo({ method: 'server/discover', params: { _meta: { 'io.modelcontextprotocol/clientInfo': { name: 'claude-code' } } } })).toEqual({ name: 'claude-code' });
+    expect(discoverClientInfo({ method: 'tools/list', params: { _meta: { 'io.modelcontextprotocol/clientInfo': { name: 'x' } } } })).toBeUndefined();
   });
 });

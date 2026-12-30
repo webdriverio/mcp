@@ -2,8 +2,11 @@ import fs from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SessionError } from '@wdio/session/agent';
 import { getState } from '../../src/session/state';
-import { agentFor } from '../../src/session/agent';
+import { agentFor, rememberSecrets } from '../../src/session/agent';
 import { withRecording } from '../../src/recording/step-recorder';
+import { RUN_CODE_OMITTED } from '../../src/recording/redact-params';
+import { withTrace } from '../../src/trace/recorder';
+import { createTraceSession, getTraceSession } from '../../src/trace/state';
 import { generateCode } from '../../src/recording/code-generator';
 import { RUN_CODE_TIMEOUT_MS, registerRunCodeTool, runCodeTool, runCodeToolDefinition } from '../../src/tools/run-code.tool';
 import { SNAPSHOT_MAX_CHARS } from '../../src/utils/snapshot-text';
@@ -105,6 +108,100 @@ describe('run_code', () => {
     expect(output.length).toBeLessThanOrEqual(SNAPSHOT_MAX_CHARS);
     expect(output).toContain('showing the start');
     expect(output).not.toContain('Full output');
+  });
+});
+
+describe('run_code redaction', () => {
+  const secret = { name: 'APP_PASSWORD', value: 'hunter2!' };
+
+  it('redacts a remembered value from the output', async () => {
+    rememberSecrets((await agentFor())!, [secret]);
+    expect(text(await run('console.log("typed", "hunter2!")'))).toBe('typed process.env.APP_PASSWORD');
+  });
+
+  it('redacts a remembered value from an error', async () => {
+    rememberSecrets((await agentFor())!, [secret]);
+    const result = await run('throw new Error("rejected hunter2!")');
+    expect(result.isError).toBe(true);
+    expect(text(result)).toContain('rejected process.env.APP_PASSWORD');
+    expect(text(result)).not.toContain('hunter2!');
+  });
+
+  it('records a remembered value inside a string literal as a concatenation with process.env.NAME', async () => {
+    rememberSecrets((await agentFor())!, [secret]);
+    await recorded({ code: 'const pw = "my hunter2!"' });
+    expect(getState().sessionHistory.get('s1')!.steps.at(-1)!.code).toEqual(['const pw = ("my " + process.env.APP_PASSWORD)']);
+  });
+
+  it('records no code when a remembered value is a quoted object key', async () => {
+    rememberSecrets((await agentFor())!, [{ name: 'APP_USER', value: 'admin' }]);
+    await recorded({ code: 'const o = {"admin": true}' });
+    expect(getState().sessionHistory.get('s1')!.steps.at(-1)!.code).toBeUndefined();
+  });
+
+  it('records no code when a remembered value is part of an object key', async () => {
+    rememberSecrets((await agentFor())!, [{ name: 'APP_USER', value: 'admin' }]);
+    await recorded({ code: 'const o = {"x-admin": true}' });
+    expect(getState().sessionHistory.get('s1')!.steps.at(-1)!.code).toBeUndefined();
+  });
+
+  it('records no code when a remembered value is a destructuring key', async () => {
+    rememberSecrets((await agentFor())!, [{ name: 'APP_USER', value: 'admin' }]);
+    await recorded({ code: 'const {"admin": v} = o' });
+    expect(getState().sessionHistory.get('s1')!.steps.at(-1)!.code).toBeUndefined();
+  });
+
+  it('records no code when a TypeScript body has a remembered value as an object key', async () => {
+    rememberSecrets((await agentFor())!, [{ name: 'APP_USER', value: 'admin' }]);
+    await recorded({ code: 'const o: object = {"admin": true}' });
+    expect(getState().sessionHistory.get('s1')!.steps.at(-1)!.code).toBeUndefined();
+  });
+
+  it('still records a TypeScript body with a remembered value assigned from a string literal', async () => {
+    rememberSecrets((await agentFor())!, [{ name: 'APP_USER', value: 'admin' }]);
+    await recorded({ code: 'const u: string = "admin"' });
+    expect(getState().sessionHistory.get('s1')!.steps.at(-1)!.code).toEqual(['const u: string = process.env.APP_USER']);
+  });
+
+  it('still records a remembered value assigned from a string literal', async () => {
+    rememberSecrets((await agentFor())!, [{ name: 'APP_USER', value: 'admin' }]);
+    await recorded({ code: 'const u = "admin"' });
+    expect(getState().sessionHistory.get('s1')!.steps.at(-1)!.code).toEqual(['const u = process.env.APP_USER']);
+  });
+
+  it('records no code when a remembered value appears outside a literal', async () => {
+    rememberSecrets((await agentFor())!, [{ name: 'APP_USER', value: 'hunter2' }]);
+    await recorded({ code: 'const hunter2 = 1; console.log(hunter2)' });
+    expect(getState().sessionHistory.get('s1')!.steps.at(-1)!.code).toBeUndefined();
+  });
+
+  it('records a placeholder for code that cannot be rewritten', async () => {
+    rememberSecrets((await agentFor())!, [{ name: 'APP_USER', value: 'hunter2' }]);
+    await recorded({ code: 'const hunter2 = 1; console.log(hunter2)' });
+    const step = getState().sessionHistory.get('s1')!.steps.at(-1)!;
+    expect(step.params.code).toBe(RUN_CODE_OMITTED);
+    expect(JSON.stringify(step)).not.toContain('hunter2');
+  });
+
+  it('keeps a remembered value out of an error step and its generated comment', async () => {
+    rememberSecrets((await agentFor())!, [{ name: 'APP_USER', value: 'hunter2' }]);
+    await recorded({ code: 'const hunter2 = 1; throw new Error("boom")' });
+    const history = getState().sessionHistory.get('s1')!;
+    expect(history.steps.at(-1)!.status).toBe('error');
+    const code = generateCode(history);
+    expect(code).toContain(RUN_CODE_OMITTED);
+    expect(code).not.toContain('hunter2');
+  });
+
+  it('keeps a remembered value out of the trace params', async () => {
+    getState().sessionMetadata.get('s1')!.trace = true;
+    createTraceSession('s1', 'chromium', { width: 1280, height: 720 }, 'test');
+    rememberSecrets((await agentFor())!, [{ name: 'APP_USER', value: 'hunter2' }]);
+    const traced = withTrace('run_code', runCodeTool) as unknown as (a: { code: string }) => Promise<Result>;
+    await traced({ code: 'const hunter2 = 1; console.log(hunter2)' });
+    const events = JSON.stringify(getTraceSession('s1')?.events ?? []);
+    expect(events).toContain(RUN_CODE_OMITTED);
+    expect(events).not.toContain('hunter2');
   });
 });
 

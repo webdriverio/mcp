@@ -42,7 +42,7 @@ describe('start_session Electron', () => {
       capabilities: { 'wdio:electronServiceOptions': { appBinaryPath: '/Applications/My App', appArgs: ['--test'] } },
     }, {});
     expect(result.isError).toBeUndefined();
-    expect(mocks.startWdioSession).toHaveBeenCalledWith([expect.objectContaining({ browserName: 'electron', browserVersion: '33.2.1', 'wdio:electronServiceOptions': { appBinaryPath: '/Applications/My App', appArgs: ['--test'] } })], undefined);
+    expect(mocks.startWdioSession).toHaveBeenCalledWith(expect.objectContaining({ browserName: 'electron', browserVersion: '33.2.1', 'wdio:electronServiceOptions': { appBinaryPath: '/Applications/My App', appArgs: ['--test'] } }), undefined);
     expect(mocks.registerSession).toHaveBeenCalledWith('electron-session', expect.any(Object), expect.objectContaining({ type: 'browser', runtime: 'electron', provider: 'local' }), expect.objectContaining({ runtime: 'electron' }), { keep: false, name: undefined });
   });
 
@@ -128,8 +128,7 @@ describe('start_session Electron', () => {
   });
 
   it('records immutable Electron capabilities when the standalone service mutates launch capabilities', async () => {
-    mocks.startWdioSession.mockImplementation(async (capabilities: Record<string, unknown>[]) => {
-      const launchCapabilities = capabilities[0];
+    mocks.startWdioSession.mockImplementation(async (launchCapabilities: Record<string, unknown>) => {
       launchCapabilities.browserName = 'chrome';
       const options = launchCapabilities['wdio:electronServiceOptions'] as Record<string, unknown>;
       options.appArgs = ['--mutated-by-service'];
@@ -165,7 +164,7 @@ describe('start_session Electron', () => {
       electronDeeplinkScheme: 'myapp',
     }, {});
 
-    expect(mocks.startWdioSession).toHaveBeenCalledWith([expect.objectContaining({ browserName: 'electron' })], { rootDir: '/project' });
+    expect(mocks.startWdioSession).toHaveBeenCalledWith(expect.objectContaining({ browserName: 'electron' }), { rootDir: '/project' });
     expect(mocks.registerSession).toHaveBeenCalledWith('electron-session', expect.any(Object), expect.objectContaining({
       electronDeeplinkScheme: 'myapp',
     }), expect.any(Object), { keep: false, name: undefined });
