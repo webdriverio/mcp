@@ -3,22 +3,14 @@ import type { ToolDefinition } from '../types/tool';
 import { z } from 'zod';
 import { getBrowser } from '../session/state';
 import { agentFor, errorResult } from '../session/agent';
-
-const FUNCTION_SYNTAX = /^\s*(async\b|function\b|\([^)]*\)\s*=>|[\w$]+\s*=>)/;
-
-/** a lone function or arrow expression is passed through as it is; anything else is a script body */
-function isFunctionExpression(script: string): boolean {
-  try {
-    new Function(`return (${script})`);
-  } catch {
-    return false;
-  }
-  return FUNCTION_SYNTAX.test(script);
-}
+import { escapeStr, executeScriptCode, indentJson } from '../recording/code-generator';
+import { scriptBody } from '../recording/script-body';
+import { recordCode } from '../recording/step-recorder';
+import { SNAPSHOT_MAX_CHARS, truncateSnapshot } from '../utils/snapshot-text';
 
 export const executeScriptToolDefinition: ToolDefinition = {
   name: 'execute_script',
-  description: 'Runs JavaScript in the page (`return` a value; string args that match a selector are passed as elements) or, on Appium, a "mobile: <command>" with args. Prefer the dedicated tools for clicks and typing.',
+  description: 'Runs JavaScript in the page (`return` a value; string args that match a selector are passed as elements) or, on Appium, a "mobile: <command>" with args. Prefer the dedicated tools for clicks and typing. Output over ' + SNAPSHOT_MAX_CHARS + ' chars is cut.',
   annotations: { title: 'Execute Script', destructiveHint: false },
   inputSchema: {
     script: z.string().describe('JavaScript, or "mobile: <command>" on Appium'),
@@ -35,29 +27,29 @@ export const executeScriptTool: ToolCallback = async (args: {
     const browser = agent?.scope ?? getBrowser();
     const { script, args: scriptArgs = [] } = args;
 
+    const isBrowserScript = !script.startsWith('mobile:');
+
     // For browser scripts with selector arguments, resolve them to elements
     const resolvedArgs = await Promise.all(
-      scriptArgs.map(async (arg) => {
+      scriptArgs.map(async (arg): Promise<{ value: unknown; replay: string }> => {
         // If it's a string that looks like a selector and we're in browser context, try to resolve it
-        if (typeof arg === 'string' && !script.startsWith('mobile:')) {
+        if (typeof arg === 'string' && isBrowserScript) {
           try {
             const element = await browser.$(arg);
             if (await element.isExisting()) {
-              return element;
+              return { value: element, replay: `await browser.$('${escapeStr(arg)}')` };
             }
           } catch {
             // Not a valid selector, pass as-is
           }
         }
-        return arg;
+        return { value: arg, replay: indentJson(arg) };
       })
     );
 
-    // a script body can't use `await` at its top level; as an async function it can
-    const body = !script.startsWith('mobile:') && /\bawait\b/.test(script) && !isFunctionExpression(script)
-      ? `return (async () => {\n${script}\n})()`
-      : script;
-    const result = await browser.execute(body, ...resolvedArgs);
+    const body = scriptBody(script);
+    const result = await browser.execute(body, ...resolvedArgs.map(({ value }) => value));
+    recordCode(executeScriptCode(body, resolvedArgs.map(({ replay }) => replay)));
 
     // Format result for display
     let resultText: string;
@@ -74,7 +66,7 @@ export const executeScriptTool: ToolCallback = async (args: {
     }
 
     return {
-      content: [{ type: 'text', text: resultText }],
+      content: [{ type: 'text', text: truncateSnapshot(resultText, 'return only the fields you need from the script.') }],
     };
   } catch (e) {
     return errorResult(e, 'Error executing script');

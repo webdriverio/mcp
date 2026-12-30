@@ -1,10 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { decode } from '@toon-format/toon';
 import { existsSync, readdirSync, rmSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { CACHE_FILE, EXCERPT_CHAR_CAP, FULL_DOCS_MARKER } from '../../src/utils/docs-index';
-import { queryDocsTool, queryDocsToolDefinition } from '../../src/tools/query-docs.tool';
+import { formatQueryDocsText, queryDocsTool, queryDocsToolDefinition } from '../../src/tools/query-docs.tool';
 import { DOCS_FIXTURE as FIXTURE, useDocsCacheDir } from '../helpers/docs-fixture';
 
 type ToolFn = (args: Record<string, unknown>) => Promise<{ content: { type: string; text: string }[]; isError?: boolean }>;
@@ -25,12 +24,20 @@ function stubFetchOk(corpus = FIXTURE) {
 
 const FALLBACK_CACHE = join(homedir(), '.wdio-mcp', CACHE_FILE);
 
+const hitCount = (text: string) => text.match(/^ {2}- title: /gm)?.length ?? 0;
+const hitFields = (text: string, field: string) => [...text.matchAll(new RegExp(`^    ${field}: (.*)$`, 'gm'))].map((m) => m[1]);
+
 beforeEach(() => { stubFetchOk(); });
 
 describe('query_docs tool', () => {
   it('exposes a tool definition', () => {
     expect(queryDocsToolDefinition.name).toBeTruthy();
     expect(queryDocsToolDefinition.inputSchema).toBeTruthy();
+  });
+
+  it('tells the agent to search again under another name before claiming a feature is missing', () => {
+    expect(queryDocsToolDefinition.description).toContain('Before saying WebdriverIO lacks a feature');
+    expect(queryDocsToolDefinition.description).toContain('try another name before concluding it doesn\'t exist');
   });
 
   it('returns matching docs on the happy path', async () => {
@@ -70,8 +77,7 @@ describe('query_docs tool', () => {
     expect(result.isError).toBeFalsy();
     expect(result.content[0].text).toContain('Body A about waitUntil.');
     expect(result.content[0].text).toContain('Body B about waitUntil.');
-    const decoded = decode(result.content[0].text) as { hits: unknown[] };
-    expect(decoded.hits).toHaveLength(2);
+    expect(hitCount(result.content[0].text)).toBe(2);
   });
 
   it("collapses a page's sibling chunks into one fullPage record", async () => {
@@ -92,12 +98,12 @@ describe('query_docs tool', () => {
       '',
     ].join('\n');
     stubFetchOk(splitPage);
-    const excerpted = decode((await callTool({ query: 'zzsplit' })).content[0].text) as { hits: unknown[] };
-    const full = decode((await callTool({ query: 'zzsplit', fullPage: true })).content[0].text) as { hits: { excerpt: string }[] };
-    expect(excerpted.hits.length).toBeGreaterThan(1);
-    expect(full.hits).toHaveLength(1);
-    expect(full.hits[0].excerpt).toContain('zzsplit filler line 0');
-    expect(full.hits[0].excerpt).toContain('zzsplit tail paragraph.');
+    const excerpted = (await callTool({ query: 'zzsplit' })).content[0].text;
+    const full = (await callTool({ query: 'zzsplit', fullPage: true })).content[0].text;
+    expect(hitCount(excerpted)).toBeGreaterThan(1);
+    expect(hitCount(full)).toBe(1);
+    expect(full).toContain('zzsplit filler line 0');
+    expect(full).toContain('zzsplit tail paragraph.');
   });
 
   it('does not let one split page starve the others under a fullPage limit', async () => {
@@ -142,12 +148,19 @@ describe('query_docs tool', () => {
       '',
     ].join('\n');
     stubFetchOk(saturatedPage);
-    const excerpted = decode((await callTool({ query: 'zzterm' })).content[0].text) as { hits: { path: string | null }[] };
-    const full = decode((await callTool({ query: 'zzterm', fullPage: true, limit: 2 })).content[0].text) as { hits: { path: string | null }[] };
-    expect(excerpted.hits).toHaveLength(5);
-    expect(new Set(excerpted.hits.map((h) => h.path)).size).toBeGreaterThan(1);
-    expect(full.hits).toHaveLength(2);
-    expect(new Set(full.hits.map((h) => h.path)).size).toBe(2);
+    const excerpted = (await callTool({ query: 'zzterm' })).content[0].text;
+    const full = (await callTool({ query: 'zzterm', fullPage: true, limit: 2 })).content[0].text;
+    expect(hitCount(excerpted)).toBe(5);
+    expect(new Set(hitFields(excerpted, 'path')).size).toBeGreaterThan(1);
+    expect(hitCount(full)).toBe(2);
+    expect(new Set(hitFields(full, 'path')).size).toBe(2);
+  });
+
+  it('formats hits as a list, quoting only the values a bare token would misread', () => {
+    expect(formatQueryDocsText('a b', [{ title: 'T', trail: ['T', 'x,y'], path: null, score: 1.5, excerpt: 'l1\nl2' }])).toBe(
+      'query: a b\nhits[1]:\n  - title: T\n    trail[2]: T,"x,y"\n    path: null\n    score: 1.5\n    excerpt: "l1\\nl2"',
+    );
+    expect(formatQueryDocsText('q', [])).toBe('query: q\nhits: []');
   });
 
   it('returns a well-formed response for a query matching nothing', async () => {

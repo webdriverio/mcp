@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import pkg from '../package.json' with { type: 'json' };
-import type { RegisteredTool, ToolCallback, InitializeResult } from '@modelcontextprotocol/server';
+import type { RegisteredTool, ToolCallback } from '@modelcontextprotocol/server';
 import { McpServer } from '@modelcontextprotocol/server';
 import type { ToolDefinition } from './types/tool';
 import type { ResourceDefinition } from './types/resource';
@@ -37,10 +37,9 @@ import { launchChromeTool, launchChromeToolDefinition } from './tools/launch-chr
 import { emulateDeviceTool, emulateDeviceToolDefinition } from './tools/emulate-device.tool';
 import { withRecording } from './recording/step-recorder';
 import { setupToolVisibility } from './tool-visibility';
-import { GROUPS, showAllTools, type ToolGroup } from './toolsets';
+import { GROUPS, type ToolGroup } from './toolsets';
 import { withTrace } from './trace/recorder.js';
 import {
-  accessibilityResource,
   appStateResource,
   browserstackLocalBinaryResource,
   sessionLogsResource,
@@ -79,7 +78,6 @@ import { queryDocsTool, queryDocsToolDefinition } from './tools/query-docs.tool'
 import { screenshotTool, screenshotToolDefinition } from './tools/screenshot.tool';
 import { snapshotTool, snapshotToolDefinition } from './tools/snapshot.tool';
 import { performActionsTool, performActionsToolDefinition, pressKeyTool, pressKeyToolDefinition, selectOptionTool, selectOptionToolDefinition } from './tools/page-input.tool';
-import { accessibilityTool, accessibilityToolDefinition } from './tools/accessibility.tool';
 import { getTabsTool, getTabsToolDefinition } from './tools/get-tabs.tool';
 import { getContextsTool, getContextsToolDefinition } from './tools/get-contexts.tool';
 import { appStateTool, appStateToolDefinition } from './tools/app-state.tool';
@@ -114,45 +112,44 @@ const TOOL_FAMILIES = [
   '- Recording and code: `wdio://session/current/steps`, `wdio://session/current/code` (generated WebdriverIO JS).',
 ];
 
-const HIDDEN_FAMILIES = (Object.keys(GROUPS) as ToolGroup[]).map((group) => {
+const GROUP_FAMILIES = (Object.keys(GROUPS) as ToolGroup[]).map((group) => {
   const { tools, desc } = GROUPS[group];
   return `- Group \`${group}\`: ${desc}. Tools: ${tools.map((tool) => `\`${tool}\``).join(', ')}. Keywords: ${GROUP_KEYWORDS[group]}.`;
 });
 
-const CODE_FAMILY = '- Code (opt-in): `run_code`. WebdriverIO code in Node with browser, $ and expect; variables persist between calls. Keywords: script, code, loop, batch, assertion.';
+const CODE_FAMILY = '- Code (opt-in): `run_code`. WebdriverIO code in Node with browser and $; variables persist between calls. Keywords: script, code, loop, batch, assertion.';
 
-export function serverInstructions(allowCode: boolean): string {
+const WDIO_KNOWLEDGE = [
+  'WebdriverIO knowledge: your training data on WebdriverIO is thin and often from older majors. Examples of what exists, not a complete list; `query_docs` has the current details.',
+  '- Test frameworks: Mocha, Jasmine, Cucumber and Vitest.',
+  '- Built in, so search the docs before hand-writing one. Writing tests: selectors, auto-waiting, timeouts, assertions, custom matchers, page objects, mocks and spies, emulation, snapshots, custom commands, parameterized tests, multiremote. Running tests: configuration, capabilities, TypeScript, headless, parallel runs, sharding, retries, watch mode, proxies, cloud and CI. Web: component testing in real browsers. Debugging: REPL, DevTools, recording. Extending: custom services and reporters.',
+  '- Services and integrations cover visual, accessibility, mobile, desktop, cloud and performance testing.',
+  '- Do not pin a WebdriverIO major from memory; check the current version first, and keep the CLI, runner, framework and reporter packages on the same major.',
+  '- `wdio://session/current/code` is a standalone script for browser, mobile and cloud sessions. To use it in a testrunner project, move its steps into a spec.',
+];
+
+export function serverInstructions(gated: boolean, allowCode: boolean): string {
   const families = allowCode ? [...TOOL_FAMILIES.slice(0, 2), CODE_FAMILY, ...TOOL_FAMILIES.slice(2)] : TOOL_FAMILIES;
   return 'MCP server for browser, local Electron application, and mobile app automation using WebdriverIO. Supports Chrome, Firefox, Edge, Safari, Electron renderer automation and main-process scripts, plus iOS/Android native app testing via Appium.' + [
     '',
     'Workflow:',
     '- snapshot, then act with refs.',
-    '- Several steps in a row (fill a form, then submit): ONE perform_actions call.',
+    '- Several steps (fill a form, then submit): ONE perform_actions call.',
     '- Refs from the latest result stay valid until the page changes.',
     '',
-    'Tool families. Groups below are hidden by default; if enable_tools is listed, call it with the group name:',
+    ...WDIO_KNOWLEDGE,
+    '',
+    gated
+      ? 'Tool families. The Group lines below are hidden by default; if enable_tools is listed, call it with a group name or "all":'
+      : 'Tool families:',
     ...families,
-    ...HIDDEN_FAMILIES,
+    ...GROUP_FAMILIES,
   ].join('\n');
-}
-
-type InitializeHandler = (request: unknown, extra: unknown) => Promise<InitializeResult>;
-
-/** the SDK keeps its initialize handler private, so it is wrapped: the first tools/list follows this response, so tools must already be enabled */
-function onClientInitialize(server: McpServer, onClient: (clientName: string | undefined) => void): void {
-  const handlers = (server.server as unknown as { _requestHandlers: Map<string, InitializeHandler> })._requestHandlers;
-  const initialize = handlers.get('initialize');
-  if (!initialize) throw new Error('MCP SDK initialize handler not found; onClientInitialize needs updating for this SDK version');
-  server.server.setRequestHandler('initialize', async (request, extra) => {
-    const result = await initialize(request, extra);
-    onClient(request.params.clientInfo?.name);
-    return result;
-  });
 }
 
 export function createServer(
   defaultNetworkLogs = parseNetworkLogsMode(process.env.WDIO_MCP_NETWORK_LOGS),
-  { detectClient = false, allowCode = false }: { detectClient?: boolean; allowCode?: boolean } = {},
+  { gated = false, allowCode = false }: { gated?: boolean; allowCode?: boolean } = {},
 ): McpServer {
   const server = new McpServer({
     title: 'WebdriverIO MCP Server',
@@ -161,7 +158,7 @@ export function createServer(
     description: pkg.description,
     websiteUrl: 'https://github.com/webdriverio/mcp',
   }, {
-    instructions: serverInstructions(allowCode),
+    instructions: serverInstructions(gated, allowCode),
     capabilities: {
       tools: {},
       resources: {},
@@ -248,19 +245,15 @@ export function createServer(
   registerTool(queryDocsToolDefinition, queryDocsTool);
 
   registerTool(screenshotToolDefinition, screenshotTool);
-  registerTool(accessibilityToolDefinition, accessibilityTool);
   registerTool(getTabsToolDefinition, getTabsTool);
   registerTool(getContextsToolDefinition, getContextsTool);
   registerTool(appStateToolDefinition, appStateTool);
   registerTool(getCookiesToolDefinition, getCookiesTool);
   registerTool(saveCodeToolDefinition, saveCodeTool);
 
-  const visibility = setupToolVisibility(tools, registerTool, showAllTools(undefined));
-  server.server.onclose = visibility.dispose;
-  if (detectClient) {
-    onClientInitialize(server, (clientName) => {
-      if (showAllTools(clientName)) visibility.showAll();
-    });
+  if (gated) {
+    const visibility = setupToolVisibility(tools, registerTool, { notify: () => server.sendToolListChanged() });
+    server.server.onclose = visibility.dispose;
   }
 
   registerResource(sessionsIndexResource);
@@ -276,7 +269,6 @@ export function createServer(
   registerResource(testingbotLocalBinaryResource);
   registerResource(capabilitiesResource);
   registerResource(elementsResource);
-  registerResource(accessibilityResource);
   registerResource(screenshotResource);
   registerResource(cookiesResource);
   registerResource(appStateResource);

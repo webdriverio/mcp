@@ -8,6 +8,7 @@ const defaults = {
   allowedOrigins: [] as string[],
   allowCode: false,
   hosts: ['127.0.0.1', '::1'],
+  allTools: false,
 };
 
 describe('parseArgs', () => {
@@ -84,6 +85,10 @@ describe('parseArgs', () => {
   it('listens on both loopback addresses unless --host names one', () => {
     expect(parseArgs(['--http']).hosts).toEqual(['127.0.0.1', '::1']);
     expect(parseArgs(['--http', '--host', '0.0.0.0']).hosts).toEqual(['0.0.0.0']);
+  });
+
+  it('lists every tool with --all-tools', () => {
+    expect(parseArgs(['--all-tools'])).toEqual({ ...defaults, allTools: true });
   });
 
   it('throws when --host has no address', () => {

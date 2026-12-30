@@ -3,7 +3,7 @@ import type { ToolCallback, CallToolResult } from '@modelcontextprotocol/server'
 import { SessionError } from '@wdio/session/agent';
 import { z } from 'zod';
 import type { ToolDefinition } from '../types/tool';
-import { agentFor, errorText, noSession } from '../session/agent';
+import { agentFor, errorText, noSession, rememberSecrets, redactCode, redactRemembered } from '../session/agent';
 import { recordCode } from '../recording/step-recorder';
 import { SNAPSHOT_MAX_CHARS } from '../utils/snapshot-text';
 
@@ -18,6 +18,7 @@ export const runCodeToolDefinition: ToolDefinition = {
     'In scope: browser, $, $$ and ref(\'e12\') for a snapshot ref (recorded as its selector; write ref(), not $(\'e12\')). Await every command; top-level variables persist between calls.',
     'expect is not available: throw an Error to fail. JavaScript for the page itself goes in browser.execute() here, or use execute_script.',
     'Prefer a single action tool when one does the job.',
+    'Remembered secrets are redacted in the returned text, not in a large output file that the session engine writes.',
   ].join(' '),
   annotations: { title: 'Run Code', destructiveHint: true, openWorldHint: true },
   inputSchema: {
@@ -53,12 +54,13 @@ export const runCodeTool: ToolCallback = async ({ code }: { code: string }): Pro
     // `agent.run('exec')` is typed with the CLI's `e`; exec reads `code`, and `$timeout` is the only way to bound it (webdriverio/webdriverio#16493)
     const result = await agent.runAction('exec', { code, $timeout: RUN_CODE_TIMEOUT_MS });
     // read-only code records nothing, so only an entry newer than the call is this call's
-    recordCode(agent.history.find((entry) => entry.n > lastRecorded && entry.kind === 'exec')?.code);
-    return { content: [{ type: 'text', text: capped(result.text || 'Done (no output).', agent.session) }] };
+    const recorded = agent.history.find((entry) => entry.n > lastRecorded && entry.kind === 'exec')?.code;
+    recordCode(redactCode(recorded, undefined, rememberSecrets(agent, [])));
+    return { content: [{ type: 'text', text: capped(redactRemembered(agent, result.text || 'Done (no output).'), agent.session) }] };
   } catch (e) {
     const output = e instanceof SessionError ? e.details : undefined;
     const message = [errorText(e), output].filter(Boolean).join('\n');
-    return { isError: true, content: [{ type: 'text', text: capped(message, agent.session) }] };
+    return { isError: true, content: [{ type: 'text', text: capped(redactRemembered(agent, message), agent.session) }] };
   }
 };
 
