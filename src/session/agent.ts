@@ -129,9 +129,9 @@ export const redactable = (secret: Secret) => secret.value.length >= REDACT_MIN_
 
 const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-const escapeForQuote = (value: string, quote: string) => value.replace(/\\/g, '\\\\').split(quote).join(`\\${quote}`);
+export const escapeForQuote = (value: string, quote: string) => value.replace(/\\/g, '\\\\').split(quote).join(`\\${quote}`);
 
-function referencesFor(secrets: Secret[], formsOf: (value: string) => string[]): Map<string, string> {
+export function referencesFor(secrets: Secret[], formsOf: (value: string) => string[]): Map<string, string> {
   const references = new Map<string, string>();
   for (const secret of secrets.filter(redactable)) {
     for (const form of formsOf(secret.value)) references.set(form, envReference(secret.name));
@@ -144,15 +144,15 @@ const withCaseVariants = (forms: string[]) => forms.flatMap((f) => [f, f.replace
 // Error text can hold the value JSON-escaped ("did not take ..."), and page URLs hold it URL-encoded or form-encoded ("+" for a space).
 // Every form is matched in one pass, longest first: a secret inside a longer one cannot leave part of it behind, and a reference
 // inserted here is never matched again.
-const textForms = (value: string) => withCaseVariants([value, JSON.stringify(value).slice(1, -1), encodeURI(value), encodeURIComponent(value), new URLSearchParams([['', value]]).toString().slice(1)]);
+export const textForms = (value: string) => withCaseVariants([value, JSON.stringify(value).slice(1, -1), encodeURI(value), encodeURIComponent(value), new URLSearchParams([['', value]]).toString().slice(1)]);
 
 // Inside a literal only the raw value and its quote-escaped form are rewritten: the replacement keeps the meaning only for those.
 const literalForms = (quote: string) => (value: string) => [value, escapeForQuote(value, quote)];
 
 const referencePattern = (references: Map<string, string>) => [...references.keys()].sort((a, b) => b.length - a.length).map(escapeRegExp).join('|');
 
-function redactText(text: string, secrets: Secret[]): string {
-  const references = referencesFor(secrets, textForms);
+export function redactText(text: string, secrets: Secret[], formsOf: (value: string) => string[] = textForms): string {
+  const references = referencesFor(secrets, formsOf);
   if (!references.size) return text;
   return text.replace(new RegExp(referencePattern(references), 'g'), (form) => references.get(form) ?? form);
 }

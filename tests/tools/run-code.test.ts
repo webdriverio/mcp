@@ -303,6 +303,17 @@ describe('run_code approval', () => {
     expect(message).toContain('process.env.APP_USER');
     expect(text(await gated('always')({ code }, ctxWith(accept, bound(code))))).toBe('1');
   });
+
+  it('masks quote-escaped spellings of a remembered secret when redaction cannot rewrite the code', async () => {
+    rememberSecrets((await agentFor())!, [{ name: 'APP_PW', value: "it's-pw" }]);
+    const code = "console.log(Object.keys({'it\\'s-pw': true}).length)";
+    const prompt = await gated('always')({ code }, ctxWith());
+    expect(isInputRequiredResult(prompt)).toBe(true);
+    const message = JSON.parse(JSON.stringify(prompt)).inputRequests.approve.params.message as string;
+    expect(message).not.toContain("it's-pw");
+    expect(message).not.toContain("it\\'s-pw");
+    expect(message).toContain('process.env.APP_PW');
+  });
 });
 
 describe('registerRunCodeTool', () => {

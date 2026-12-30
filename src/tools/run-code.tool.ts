@@ -13,7 +13,7 @@ import {
 import { SessionError, type AgentSession } from '@wdio/session/agent';
 import { z } from 'zod';
 import type { ToolDefinition } from '../types/tool';
-import { agentFor, errorText, noSession, rememberSecrets, redactCode, redactRemembered } from '../session/agent';
+import { agentFor, errorText, escapeForQuote, noSession, referencesFor, rememberSecrets, redactCode, redactRemembered, redactText, textForms } from '../session/agent';
 import { activeSessionId } from '../session/context';
 import { sessionLabel } from '../session/routing';
 import { getBrowser, getState } from '../session/state';
@@ -87,6 +87,17 @@ export const runCodeTool: ToolCallback = async ({ code }: { code: string }): Pro
 };
 
 const DECLINED_TEXT = 'The user declined to run this code. Do not retry the same code unchanged; ask the user what to do instead.';
+const UNSHOWABLE_TEXT = 'This code cannot be shown for approval, so it did not run.';
+
+const quotedForms = (value: string) => [...textForms(value), ...["'", '"', '`'].map((quote) => escapeForQuote(value, quote))];
+
+// redactCode gave up on this code: mask every spelling of a remembered value, and refuse if one survives
+function maskedForApproval(agent: AgentSession, code: string): string | undefined {
+  const secrets = rememberSecrets(agent, []);
+  const masked = redactText(code, secrets, quotedForms);
+  const survives = [...referencesFor(secrets, quotedForms).keys()].some((form) => masked.includes(form));
+  return survives ? undefined : masked;
+}
 
 export function withRunCodeApproval(
   confirm: RunCodeConfirm,
@@ -116,7 +127,8 @@ export function withRunCodeApproval(
 
     const agent: AgentSession | undefined = await agentFor();
     if (!agent) return callRun({ code }, ctx);
-    const shown = redactCode(code, undefined, rememberSecrets(agent, [])) ?? redactRemembered(agent, code);
+    const shown = redactCode(code, undefined, rememberSecrets(agent, [])) ?? maskedForApproval(agent, code);
+    if (shown === undefined) return { isError: true, content: [{ type: 'text', text: UNSHOWABLE_TEXT }] };
     const url = redactRemembered(agent, await getBrowser().getUrl().catch(() => 'unknown'));
     const requestState = await runCodeApprovalCodec.mint({ session: sessionId, codeSha });
     return inputRequired({
