@@ -1,7 +1,22 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ToolCallback } from '@modelcontextprotocol/server';
+import { inputRequired, isInputRequiredResult, type ToolCallback } from '@modelcontextprotocol/server';
 import { getState } from '../../src/session/state';
 import { resolveSession, withSessionTarget, sessionContext, activeSessionId } from '../../src/session/routing';
+
+const { existingAgentMock, agentForMock, createAgentSessionMock } = vi.hoisted(() => ({
+  existingAgentMock: vi.fn(),
+  agentForMock: vi.fn(),
+  createAgentSessionMock: vi.fn(),
+}));
+vi.mock('../../src/session/agent', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  existingAgent: existingAgentMock,
+  agentFor: agentForMock,
+}));
+vi.mock('@wdio/session/agent', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  createAgentSession: createAgentSessionMock,
+}));
 
 const extra = {} as Parameters<ToolCallback>[1];
 type Fn = (args: Record<string, unknown>, extra: unknown) => Promise<{ isError?: boolean; content: { text: string }[] }>;
@@ -182,5 +197,100 @@ describe('withSessionTarget', () => {
     const cb = (async () => ({ content: [{ type: 'text', text: String(sessionContext.getStore() !== undefined) }] })) as unknown as ToolCallback;
     const result = await (withSessionTarget('navigate', cb) as unknown as Fn)({}, extra);
     expect(result.content[0].text).toBe('true');
+  });
+});
+
+describe('withSessionTarget client cancellation', () => {
+  const withSignal = (signal: AbortSignal) => ({ mcpReq: { signal } }) as unknown as Parameters<ToolCallback>[1];
+  const routed = (cb: (...a: unknown[]) => Promise<unknown>) => withSessionTarget('navigate', cb as unknown as ToolCallback) as unknown as Fn;
+
+  it('skips the callback when the client aborted before its turn', async () => {
+    addSession('s1');
+    const callback = vi.fn(async () => ({ content: [{ type: 'text', text: 'ran' }] }));
+    const controller = new AbortController();
+    controller.abort();
+    const result = await routed(callback)({ session: 's1' }, withSignal(controller.signal));
+    expect(callback).not.toHaveBeenCalled();
+    expect(result.isError).toBe(true);
+    expect(result.content.at(-1)?.text).toContain('cancelled by the client before it ran');
+  });
+
+  it('resolves a call aborted mid-run and lets the next queued call run', async () => {
+    addSession('s1');
+    const gate = deferred();
+    const first = vi.fn(async () => {
+      await gate.promise;
+      return { content: [{ type: 'text', text: 'first' }] };
+    });
+    const second = vi.fn(async () => ({ content: [{ type: 'text', text: 'second' }] }));
+    const controller = new AbortController();
+    const running = routed(first)({ session: 's1' }, withSignal(controller.signal));
+    const queued = routed(second)({ session: 's1' }, extra);
+    await tick();
+    controller.abort();
+    const cancelled = await running;
+    expect(cancelled.isError).toBe(true);
+    expect(cancelled.content.at(-1)?.text).toContain('cancelled by the client');
+    expect((await queued).content.at(-1)?.text).toContain('second');
+    expect(second).toHaveBeenCalledTimes(1);
+    gate.resolve();
+  });
+
+  describe('abort mid-run and the agent session', () => {
+    beforeEach(() => {
+      existingAgentMock.mockReset();
+      agentForMock.mockClear();
+      createAgentSessionMock.mockClear();
+    });
+
+    const abortMidRun = async (controller: AbortController) => {
+      const gate = deferred();
+      const running = routed(async () => {
+        await gate.promise;
+        return { content: [{ type: 'text', text: 'late' }] };
+      })({ session: 's1' }, withSignal(controller.signal));
+      await tick();
+      controller.abort();
+      const result = await running;
+      await tick();
+      gate.resolve();
+      return result;
+    };
+
+    it('abandons the agent session of a call aborted mid-run', async () => {
+      addSession('s1');
+      const abandon = vi.fn();
+      existingAgentMock.mockReturnValue(Promise.resolve({ session: { abandon } }));
+      await abortMidRun(new AbortController());
+      expect(abandon).toHaveBeenCalledTimes(1);
+    });
+
+    it('creates no agent for a call aborted mid-run when none exists', async () => {
+      addSession('s1');
+      existingAgentMock.mockReturnValue(undefined);
+      await abortMidRun(new AbortController());
+      expect(agentForMock).not.toHaveBeenCalled();
+      expect(createAgentSessionMock).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('input-required results', () => {
+    it('passes through without the session prefix when a session is targeted', async () => {
+      addSession('s1');
+      const callback = async () => inputRequired({ requestState: 'state' });
+      const result = await routed(callback)({ session: 's1' }, extra);
+      expect(isInputRequiredResult(result)).toBe(true);
+      expect(JSON.stringify(result)).not.toContain('[session:');
+    });
+
+    it('passes through without the session prefix when several sessions are live', async () => {
+      addSession('s1');
+      addSession('s2');
+      getState().currentSession = 's1';
+      const callback = async () => inputRequired({ requestState: 'state' });
+      const result = await routed(callback)({}, extra);
+      expect(isInputRequiredResult(result)).toBe(true);
+      expect(JSON.stringify(result)).not.toContain('[session:');
+    });
   });
 });

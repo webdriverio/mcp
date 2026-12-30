@@ -31,7 +31,7 @@ async function main() {
     process.exit(1);
   }
   const gated = gateTools(process.env, args.allTools);
-  const buildServer = () => createServer(defaultNetworkLogs, { gated, allowCode: args.allowCode });
+  const buildServer = () => createServer(defaultNetworkLogs, { gated, allowCode: args.allowCode, runCodeConfirm: args.runCodeConfirm });
 
   if (args.http) {
     const handleMcp = toNodeHandler(createMcpHandler(buildServer));

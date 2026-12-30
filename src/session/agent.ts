@@ -23,7 +23,6 @@ function activeMetadata(): SessionMetadata | undefined {
 }
 
 /** the agent session of the active session, undefined before one starts */
-
 export function agentFor(): Promise<AgentSession> | undefined {
   const metadata = activeMetadata();
   if (!metadata) return undefined;
@@ -34,6 +33,10 @@ export function agentFor(): Promise<AgentSession> | undefined {
     agents.set(browser, agent);
   }
   return agent;
+}
+
+export function existingAgent(browser: WebdriverIO.Browser | undefined): Promise<AgentSession> | undefined {
+  return browser ? agents.get(browser) : undefined;
 }
 
 /** longest a single page action may take before the agent gets the turn back */

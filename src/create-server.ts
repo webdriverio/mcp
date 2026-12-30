@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import pkg from '../package.json' with { type: 'json' };
-import type { RegisteredTool, ToolCallback } from '@modelcontextprotocol/server';
-import { McpServer } from '@modelcontextprotocol/server';
+import type { ClientCapabilities, RegisteredTool, ServerContext, ToolCallback } from '@modelcontextprotocol/server';
+import { CLIENT_CAPABILITIES_META_KEY, McpServer } from '@modelcontextprotocol/server';
 import type { ToolDefinition } from './types/tool';
 import type { ResourceDefinition } from './types/resource';
 import { navigateTool, navigateToolDefinition } from './tools/navigate.tool';
@@ -88,7 +88,8 @@ import { mockTool, mockToolDefinition, getMockCallsTool, getMockCallsToolDefinit
 import { triggerElectronDeeplinkTool, triggerElectronDeeplinkToolDefinition } from './tools/electron-deeplink.tool';
 import { withSessionTarget, withSessionlessContext } from './session/routing';
 import { saveCodeTool, saveCodeToolDefinition } from './tools/save-code.tool';
-import { registerRunCodeTool, runCodeTool } from './tools/run-code.tool';
+import type { RunCodeConfirm } from './utils/parse-args';
+import { registerRunCodeTool, runCodeApprovalCodec, runCodeTool, withRunCodeApproval } from './tools/run-code.tool';
 
 const SESSION_TARGET_SCHEMA = z.string().optional().describe('Target session: map name or sessionId. Omit to use the default session.');
 
@@ -128,6 +129,11 @@ const WDIO_KNOWLEDGE = [
   '- `wdio://session/current/code` is a standalone script for browser, mobile and cloud sessions. To use it in a testrunner project, move its steps into a spec.',
 ];
 
+export function elicitsForm(caps: ClientCapabilities | undefined): boolean {
+  const elicitation = caps?.elicitation;
+  return Boolean(elicitation && (elicitation.form || !elicitation.url));
+}
+
 export function serverInstructions(gated: boolean, allowCode: boolean): string {
   const families = allowCode ? [...TOOL_FAMILIES.slice(0, 2), CODE_FAMILY, ...TOOL_FAMILIES.slice(2)] : TOOL_FAMILIES;
   return 'MCP server for browser, local Electron application, and mobile app automation using WebdriverIO. Supports Chrome, Firefox, Edge, Safari, Electron renderer automation and main-process scripts, plus iOS/Android native app testing via Appium.' + [
@@ -149,7 +155,7 @@ export function serverInstructions(gated: boolean, allowCode: boolean): string {
 
 export function createServer(
   defaultNetworkLogs = parseNetworkLogsMode(process.env.WDIO_MCP_NETWORK_LOGS),
-  { gated = false, allowCode = false }: { gated?: boolean; allowCode?: boolean } = {},
+  { gated = false, allowCode = false, runCodeConfirm = 'always' }: { gated?: boolean; allowCode?: boolean; runCodeConfirm?: RunCodeConfirm } = {},
 ): McpServer {
   const server = new McpServer({
     title: 'WebdriverIO MCP Server',
@@ -163,8 +169,12 @@ export function createServer(
       tools: {},
       resources: {},
     },
+    requestState: { verify: runCodeApprovalCodec.verify },
   });
 
+  const clientElicits = (ctx: ServerContext) => elicitsForm(ctx.mcpReq.envelope
+    ? (ctx.mcpReq.envelope as Record<string, ClientCapabilities | undefined>)[CLIENT_CAPABILITIES_META_KEY]
+    : server.server.getClientCapabilities());
   const tools = new Map<string, RegisteredTool>();
   const registerTool = (definition: ToolDefinition, callback: ToolCallback) => {
     const routed = !definition.sessionless;
@@ -231,7 +241,7 @@ export function createServer(
   registerTool(setGeolocationToolDefinition, instrument('set_geolocation', setGeolocationTool));
 
   registerTool(executeScriptToolDefinition, instrument('execute_script', executeScriptTool));
-  registerRunCodeTool(registerTool, allowCode, instrument('run_code', runCodeTool));
+  registerRunCodeTool(registerTool, allowCode, withRunCodeApproval(runCodeConfirm, clientElicits, instrument('run_code', runCodeTool)));
   registerTool(executeElectronScriptToolDefinition, instrument('execute_electron_script', executeElectronScriptTool));
   registerTool(mockToolDefinition, instrument('mock', mockTool));
   registerTool(getMockCallsToolDefinition, instrument('get_mock_calls', getMockCallsTool));

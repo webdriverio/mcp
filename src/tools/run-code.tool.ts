@@ -1,14 +1,36 @@
+import { createHash, randomBytes } from 'node:crypto';
 import fs from 'node:fs';
-import type { ToolCallback, CallToolResult } from '@modelcontextprotocol/server';
-import { SessionError } from '@wdio/session/agent';
+import {
+  acceptedContent,
+  createRequestStateCodec,
+  inputRequired,
+  inputResponse,
+  type CallToolResult,
+  type InputRequiredResult,
+  type ServerContext,
+  type ToolCallback,
+} from '@modelcontextprotocol/server';
+import { SessionError, type AgentSession } from '@wdio/session/agent';
 import { z } from 'zod';
 import type { ToolDefinition } from '../types/tool';
 import { agentFor, errorText, noSession, rememberSecrets, redactCode, redactRemembered } from '../session/agent';
+import { activeSessionId } from '../session/context';
+import { sessionLabel } from '../session/routing';
+import { getBrowser, getState } from '../session/state';
 import { recordCode } from '../recording/step-recorder';
 import { SNAPSHOT_MAX_CHARS } from '../utils/snapshot-text';
+import type { RunCodeConfirm } from '../utils/parse-args';
 
 /** `exec`'s own default; below the 90s guard of the session queue */
 export const RUN_CODE_TIMEOUT_MS = 60_000;
+
+const APPROVAL_KEY = 'approve';
+const approvalSchema = z.object({ approve: z.boolean() });
+
+type ApprovalState = { session: string; codeSha: string };
+// Per-process key: the state only has to survive the round trip to this process.
+export const runCodeApprovalCodec = createRequestStateCodec<ApprovalState>({ key: randomBytes(32) });
+const sha256 = (code: string) => createHash('sha256').update(code).digest('hex');
 
 export const runCodeToolDefinition: ToolDefinition = {
   name: 'run_code',
@@ -63,6 +85,53 @@ export const runCodeTool: ToolCallback = async ({ code }: { code: string }): Pro
     return { isError: true, content: [{ type: 'text', text: capped(redactRemembered(agent, message), agent.session) }] };
   }
 };
+
+const DECLINED_TEXT = 'The user declined to run this code. Do not retry the same code unchanged; ask the user what to do instead.';
+const UNSHOWABLE_TEXT = 'This code cannot be shown for approval, so it did not run.';
+
+export function withRunCodeApproval(
+  confirm: RunCodeConfirm,
+  clientElicits: (ctx: ServerContext) => boolean,
+  run: ToolCallback,
+): ToolCallback {
+  const callRun = run as unknown as (args: { code: string }, ctx: ServerContext) => Promise<CallToolResult>;
+  return (async ({ code }: { code: string }, ctx: ServerContext): Promise<CallToolResult | InputRequiredResult> => {
+    if (confirm === 'off' || !clientElicits(ctx)) return callRun({ code }, ctx);
+    const sessionId = activeSessionId();
+    const metadata = sessionId ? getState().sessionMetadata.get(sessionId) : undefined;
+    if (!sessionId || (confirm === 'session' && metadata?.runCodeApproved)) return callRun({ code }, ctx);
+
+    const codeSha = sha256(code);
+    const prior = ctx.mcpReq.requestState<ApprovalState>();
+    const bound = prior?.session === sessionId && prior.codeSha === codeSha;
+    const answer = acceptedContent(ctx.mcpReq.inputResponses, APPROVAL_KEY, approvalSchema);
+    if (bound && answer?.approve) {
+      if (confirm === 'session' && metadata) {
+        metadata.runCodeApproved = true;
+      }
+      return callRun({ code }, ctx);
+    }
+    if (bound && inputResponse(ctx.mcpReq.inputResponses, APPROVAL_KEY).kind !== 'missing') {
+      return { isError: true, content: [{ type: 'text', text: DECLINED_TEXT }] };
+    }
+
+    const agent: AgentSession | undefined = await agentFor();
+    if (!agent) return callRun({ code }, ctx);
+    const shown = redactCode(code, undefined, rememberSecrets(agent, []));
+    if (shown === undefined) return { isError: true, content: [{ type: 'text', text: UNSHOWABLE_TEXT }] };
+    const url = redactRemembered(agent, await getBrowser().getUrl().catch(() => 'unknown'));
+    const requestState = await runCodeApprovalCodec.mint({ session: sessionId, codeSha });
+    return inputRequired({
+      requestState,
+      inputRequests: {
+        [APPROVAL_KEY]: inputRequired.elicit({
+          message: `Run this code in session ${sessionLabel(sessionId)} at ${url}?\n\n${shown}`,
+          requestedSchema: approvalSchema,
+        }),
+      },
+    });
+  }) as ToolCallback;
+}
 
 export function registerRunCodeTool(
   registerTool: (definition: ToolDefinition, callback: ToolCallback) => unknown,

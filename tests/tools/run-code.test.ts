@@ -1,5 +1,7 @@
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { isInputRequiredResult, type ServerContext } from '@modelcontextprotocol/server';
 import { SessionError } from '@wdio/session/agent';
 import { getState } from '../../src/session/state';
 import { agentFor, rememberSecrets } from '../../src/session/agent';
@@ -8,7 +10,8 @@ import { RUN_CODE_OMITTED } from '../../src/recording/redact-params';
 import { withTrace } from '../../src/trace/recorder';
 import { createTraceSession, getTraceSession } from '../../src/trace/state';
 import { generateCode } from '../../src/recording/code-generator';
-import { RUN_CODE_TIMEOUT_MS, registerRunCodeTool, runCodeTool, runCodeToolDefinition } from '../../src/tools/run-code.tool';
+import { RUN_CODE_TIMEOUT_MS, registerRunCodeTool, runCodeApprovalCodec, runCodeTool, runCodeToolDefinition, withRunCodeApproval } from '../../src/tools/run-code.tool';
+import type { RunCodeConfirm } from '../../src/utils/parse-args';
 import { SNAPSHOT_MAX_CHARS } from '../../src/utils/snapshot-text';
 
 type Result = { content: { type: string; text: string }[]; isError?: boolean };
@@ -202,6 +205,92 @@ describe('run_code redaction', () => {
     const events = JSON.stringify(getTraceSession('s1')?.events ?? []);
     expect(events).toContain(RUN_CODE_OMITTED);
     expect(events).not.toContain('hunter2');
+  });
+});
+
+describe('run_code approval', () => {
+  const ctxWith = (inputResponses?: Record<string, unknown>, requestState?: unknown) => ({ mcpReq: { inputResponses, requestState: () => requestState } }) as unknown as ServerContext;
+  const bound = (code: string, session = 's1') => ({ session, codeSha: createHash('sha256').update(code).digest('hex') });
+  const accept = { approve: { action: 'accept', content: { approve: true } } };
+  const decline = { approve: { action: 'decline' } };
+  const gated = (confirm: RunCodeConfirm, elicits = true) => withRunCodeApproval(confirm, () => elicits, withRecording('run_code', runCodeTool)) as unknown as (a: { code: string }, ctx: ServerContext) => Promise<Result>;
+  const steps = () => getState().sessionHistory.get('s1')!.steps;
+
+  it('asks for approval on the first call, without running or recording the code', async () => {
+    const result = await gated('always')({ code: 'console.log("picked")' }, ctxWith());
+    expect(isInputRequiredResult(result)).toBe(true);
+    expect(JSON.parse(JSON.stringify(result)).inputRequests.approve.params.message).toContain('console.log("picked")');
+    expect(JSON.stringify(result)).toContain('about:blank');
+    expect(steps()).toHaveLength(0);
+  });
+
+  it('runs and records the code once approved', async () => {
+    const result = await gated('always')({ code: 'console.log("picked")' }, ctxWith(accept, bound('console.log("picked")')));
+    expect(text(result)).toBe('picked');
+    expect(steps()).toHaveLength(1);
+  });
+
+  it('returns an error without running when the user declines', async () => {
+    const result = await gated('always')({ code: 'console.log("picked")' }, ctxWith(decline, bound('console.log("picked")')));
+    expect(result.isError).toBe(true);
+    expect(text(result)).toContain('declined');
+    expect(text(result)).toContain('Do not retry the same code unchanged');
+    expect(steps()).toHaveLength(0);
+  });
+
+  it('prompts once per session under the session policy', async () => {
+    const run = gated('session');
+    expect(isInputRequiredResult(await run({ code: 'console.log("first")' }, ctxWith()))).toBe(true);
+    expect(text(await run({ code: 'console.log("first")' }, ctxWith(accept, bound('console.log("first")'))))).toBe('first');
+    expect(text(await run({ code: 'console.log("second")' }, ctxWith()))).toBe('second');
+  });
+
+  it('prompts on every call under the always policy', async () => {
+    const run = gated('always');
+    expect(text(await run({ code: 'console.log("first")' }, ctxWith(accept, bound('console.log("first")'))))).toBe('first');
+    expect(isInputRequiredResult(await run({ code: 'console.log("second")' }, ctxWith()))).toBe(true);
+  });
+
+  it('runs directly when the policy is off or the client cannot elicit', async () => {
+    expect(text(await gated('off')({ code: 'console.log("direct")' }, ctxWith()))).toBe('direct');
+    expect(text(await gated('always', false)({ code: 'console.log("direct")' }, ctxWith()))).toBe('direct');
+  });
+
+  it('binds the prompt to its session and code', async () => {
+    const result = await gated('always')({ code: 'console.log("picked")' }, ctxWith());
+    const wire = (result as unknown as { requestState: string }).requestState;
+    expect(await runCodeApprovalCodec.verify(wire, {} as ServerContext)).toEqual(bound('console.log("picked")'));
+  });
+
+  it('prompts again when the approval is for other code or another session', async () => {
+    const run = gated('always');
+    expect(isInputRequiredResult(await run({ code: 'console.log("other")' }, ctxWith(accept, bound('console.log("picked")'))))).toBe(true);
+    expect(isInputRequiredResult(await run({ code: 'console.log("picked")' }, ctxWith(accept, bound('console.log("picked")', 's2'))))).toBe(true);
+    expect(steps()).toHaveLength(0);
+  });
+
+  it('starts a session unapproved and marks it approved under the session policy', async () => {
+    const run = gated('session');
+    expect(getState().sessionMetadata.get('s1')!.runCodeApproved).toBeUndefined();
+    expect(text(await run({ code: 'console.log("first")' }, ctxWith(accept, bound('console.log("first")'))))).toBe('first');
+    expect(getState().sessionMetadata.get('s1')!.runCodeApproved).toBe(true);
+    getState().sessionMetadata.set('s1', { type: 'browser', capabilities: {}, isAttached: false });
+    expect(isInputRequiredResult(await run({ code: 'console.log("second")' }, ctxWith()))).toBe(true);
+  });
+
+  it('shows the URL with remembered secrets redacted', async () => {
+    rememberSecrets((await agentFor())!, [{ name: 'APP_PASSWORD', value: 'hunter2!' }]);
+    (getState().browsers.get('s1') as unknown as { getUrl: () => Promise<string> }).getUrl = async () => 'https://app.test/login?pw=hunter2!';
+    const result = await gated('always')({ code: 'console.log("x")' }, ctxWith());
+    expect(JSON.stringify(result)).not.toContain('hunter2!');
+    expect(JSON.stringify(result)).toContain('process.env.APP_PASSWORD');
+  });
+
+  it('keeps remembered secrets out of the approval prompt', async () => {
+    rememberSecrets((await agentFor())!, [{ name: 'APP_USER', value: 'hunter2' }]);
+    const result = await gated('always')({ code: 'console.log("hunter2")' }, ctxWith());
+    expect(JSON.stringify(result)).not.toContain('hunter2');
+    expect(JSON.stringify(result)).toContain('process.env.APP_USER');
   });
 });
 
