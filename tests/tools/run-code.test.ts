@@ -283,7 +283,8 @@ describe('run_code approval', () => {
     (getState().browsers.get('s1') as unknown as { getUrl: () => Promise<string> }).getUrl = async () => 'https://app.test/login?pw=hunter2!';
     const result = await gated('always')({ code: 'console.log("x")' }, ctxWith());
     expect(JSON.stringify(result)).not.toContain('hunter2!');
-    expect(JSON.stringify(result)).toContain('process.env.APP_PASSWORD');
+    expect(JSON.stringify(result)).toContain('at https://app.test?');
+    expect(JSON.stringify(result)).not.toContain('/login');
   });
 
   it('keeps remembered secrets out of the approval prompt', async () => {
@@ -313,6 +314,35 @@ describe('run_code approval', () => {
     expect(message).not.toContain("it's-pw");
     expect(message).not.toContain("it\\'s-pw");
     expect(message).toContain('process.env.APP_PW');
+  });
+
+  it('masks a quote-escaped secret in a double-quoted literal', async () => {
+    rememberSecrets((await agentFor())!, [{ name: 'APP_PW', value: "it's-pw" }]);
+    const prompt = await gated('always')({ code: String.raw`console.log(Object.keys({"it\'s-pw": true}).length)` }, ctxWith());
+    expect(isInputRequiredResult(prompt)).toBe(true);
+    const message = JSON.parse(JSON.stringify(prompt)).inputRequests.approve.params.message as string;
+    expect(message).not.toContain("it's-pw");
+    expect(message).not.toContain("it\\'s-pw");
+    expect(message).toContain('process.env.APP_PW');
+  });
+
+  it('shows only the origin when the decoded URL holds a remembered secret', async () => {
+    rememberSecrets((await agentFor())!, [{ name: 'APP_PW', value: "it's pw" }]);
+    (getState().browsers.get('s1') as unknown as { getUrl: () => Promise<string> }).getUrl = async () => 'https://app.test/login?q=it%27s%20pw';
+    const prompt = await gated('always')({ code: 'console.log("x")' }, ctxWith());
+    const message = JSON.parse(JSON.stringify(prompt)).inputRequests.approve.params.message as string;
+    expect(message).toContain('at https://app.test?');
+    expect(message).not.toContain('/login');
+    expect(message).not.toContain('it%27s');
+  });
+
+  it('masks a remembered secret in the session name', async () => {
+    rememberSecrets((await agentFor())!, [{ name: 'APP_PASSWORD', value: 'hunter2!' }]);
+    getState().sessionMetadata.get('s1')!.name = 'deploy hunter2!';
+    const prompt = await gated('always')({ code: 'console.log("x")' }, ctxWith());
+    const message = JSON.parse(JSON.stringify(prompt)).inputRequests.approve.params.message as string;
+    expect(message).not.toContain('hunter2!');
+    expect(message).toContain('deploy process.env.APP_PASSWORD');
   });
 });
 

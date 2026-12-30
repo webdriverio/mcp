@@ -91,12 +91,29 @@ const UNSHOWABLE_TEXT = 'This code cannot be shown for approval, so it did not r
 
 const quotedForms = (value: string) => [...textForms(value), ...["'", '"', '`'].map((quote) => escapeForQuote(value, quote))];
 
-// redactCode gave up on this code: mask every spelling of a remembered value, and refuse if one survives
-function maskedForApproval(agent: AgentSession, code: string): string | undefined {
+// mask every spelling of a remembered value in the prompt, and refuse if one survives
+function maskedForApproval(agent: AgentSession, prompt: string): string | undefined {
   const secrets = rememberSecrets(agent, []);
-  const masked = redactText(code, secrets, quotedForms);
+  const masked = redactText(prompt, secrets, quotedForms);
   const survives = [...referencesFor(secrets, quotedForms).keys()].some((form) => masked.includes(form));
   return survives ? undefined : masked;
+}
+
+// a URL can hold a value in an encoding textForms does not produce: when the decoded URL holds one, only the origin is shown
+function urlForApproval(agent: AgentSession, url: string): string {
+  let decoded = url;
+  try {
+    decoded = decodeURIComponent(url);
+  } catch {
+    // malformed escapes: the raw URL is still masked below
+  }
+  const forms = [...referencesFor(rememberSecrets(agent, []), textForms).keys()];
+  if (!forms.some((form) => decoded.includes(form))) return url;
+  try {
+    return new URL(url).origin;
+  } catch {
+    return '(url hidden)';
+  }
 }
 
 export function withRunCodeApproval(
@@ -127,15 +144,16 @@ export function withRunCodeApproval(
 
     const agent: AgentSession | undefined = await agentFor();
     if (!agent) return callRun({ code }, ctx);
-    const shown = redactCode(code, undefined, rememberSecrets(agent, [])) ?? maskedForApproval(agent, code);
-    if (shown === undefined) return { isError: true, content: [{ type: 'text', text: UNSHOWABLE_TEXT }] };
-    const url = redactRemembered(agent, await getBrowser().getUrl().catch(() => 'unknown'));
+    const shownCode = redactCode(code, undefined, rememberSecrets(agent, [])) ?? code;
+    const url = urlForApproval(agent, await getBrowser().getUrl().catch(() => 'unknown'));
+    const message = maskedForApproval(agent, `Run this code in session ${sessionLabel(sessionId)} at ${url}?\n\n${shownCode}`);
+    if (message === undefined) return { isError: true, content: [{ type: 'text', text: UNSHOWABLE_TEXT }] };
     const requestState = await runCodeApprovalCodec.mint({ session: sessionId, codeSha });
     return inputRequired({
       requestState,
       inputRequests: {
         [APPROVAL_KEY]: inputRequired.elicit({
-          message: `Run this code in session ${sessionLabel(sessionId)} at ${url}?\n\n${shown}`,
+          message,
           requestedSchema: approvalSchema,
         }),
       },
