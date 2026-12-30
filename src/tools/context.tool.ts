@@ -15,17 +15,21 @@ export const switchContextToolDefinition: ToolDefinition = {
         'Context name to switch to (e.g., "NATIVE_APP", "WEBVIEW_com.example.app", or use index from wdio://session/current/contexts resource)',
       ),
   },
+  stopsOnCancel: true,
 };
 
 export const switchContextTool: ToolCallback = async (args: {
   context: string;
-}): Promise<CallToolResult> => {
+}, extra): Promise<CallToolResult> => {
   try {
     const browser = getBrowser();
     const { context } = args;
 
     if (/^\d+$/.test(context)) {
       const contexts = await browser.getContexts();
+      if (extra?.mcpReq?.signal?.aborted) {
+        return { isError: true, content: [{ type: 'text', text: 'Error: cancelled by the client; the context was not switched' }] };
+      }
       const index = Number.parseInt(context, 10) - 1;
       if (index >= 0 && index < contexts.length) {
         const targetContext = contexts[index] as string;
