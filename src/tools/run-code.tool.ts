@@ -87,7 +87,6 @@ export const runCodeTool: ToolCallback = async ({ code }: { code: string }): Pro
 };
 
 const DECLINED_TEXT = 'The user declined to run this code. Do not retry the same code unchanged; ask the user what to do instead.';
-const UNSHOWABLE_TEXT = 'This code cannot be shown for approval, so it did not run.';
 
 export function withRunCodeApproval(
   confirm: RunCodeConfirm,
@@ -117,8 +116,7 @@ export function withRunCodeApproval(
 
     const agent: AgentSession | undefined = await agentFor();
     if (!agent) return callRun({ code }, ctx);
-    const shown = redactCode(code, undefined, rememberSecrets(agent, []));
-    if (shown === undefined) return { isError: true, content: [{ type: 'text', text: UNSHOWABLE_TEXT }] };
+    const shown = redactCode(code, undefined, rememberSecrets(agent, [])) ?? redactRemembered(agent, code);
     const url = redactRemembered(agent, await getBrowser().getUrl().catch(() => 'unknown'));
     const requestState = await runCodeApprovalCodec.mint({ session: sessionId, codeSha });
     return inputRequired({

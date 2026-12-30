@@ -292,6 +292,17 @@ describe('run_code approval', () => {
     expect(JSON.stringify(result)).not.toContain('hunter2');
     expect(JSON.stringify(result)).toContain('process.env.APP_USER');
   });
+
+  it('shows the code masked and runs it when redaction cannot rewrite it', async () => {
+    rememberSecrets((await agentFor())!, [{ name: 'APP_USER', value: 'admin' }]);
+    const code = 'console.log(Object.keys({"admin": true}).length)';
+    const prompt = await gated('always')({ code }, ctxWith());
+    expect(isInputRequiredResult(prompt)).toBe(true);
+    const message = JSON.parse(JSON.stringify(prompt)).inputRequests.approve.params.message as string;
+    expect(message).not.toContain('admin');
+    expect(message).toContain('process.env.APP_USER');
+    expect(text(await gated('always')({ code }, ctxWith(accept, bound(code))))).toBe('1');
+  });
 });
 
 describe('registerRunCodeTool', () => {
