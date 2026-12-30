@@ -19,11 +19,11 @@ async function readTabsBidi(browser: WebdriverIO.Browser, handles: string[], cur
   })));
 }
 
-async function readTabsClassic(browser: WebdriverIO.Browser, handles: string[], currentHandle: string, signal: AbortSignal): Promise<Tab[]> {
+async function readTabsClassic(browser: WebdriverIO.Browser, handles: string[], currentHandle: string, signal: AbortSignal, cancel?: AbortSignal): Promise<Tab[]> {
   const tabs: Tab[] = [];
   try {
     for (const handle of handles) {
-      if (signal.aborted) break;
+      if (signal.aborted || cancel?.aborted) break;
       await browser.switchToWindow(handle);
       tabs.push({ handle, title: await browser.getTitle(), url: await browser.getUrl(), isActive: handle === currentHandle });
     }
@@ -34,20 +34,20 @@ async function readTabsClassic(browser: WebdriverIO.Browser, handles: string[], 
   return tabs;
 }
 
-async function readOpenTabs(browser: WebdriverIO.Browser, signal: AbortSignal): Promise<Tab[]> {
+async function readOpenTabs(browser: WebdriverIO.Browser, signal: AbortSignal, cancel?: AbortSignal): Promise<Tab[]> {
   const handles = await browser.getWindowHandles();
   const currentHandle = await browser.getWindowHandle();
   return browser.isBidi
     ? readTabsBidi(browser, handles, currentHandle)
-    : readTabsClassic(browser, handles, currentHandle, signal);
+    : readTabsClassic(browser, handles, currentHandle, signal, cancel);
 }
 
-export async function readTabs(): Promise<{ mimeType: string; text: string }> {
+export async function readTabs(cancel?: AbortSignal): Promise<{ mimeType: string; text: string }> {
   const abort = new AbortController();
   let browser: WebdriverIO.Browser | undefined;
   try {
     browser = getBrowser();
-    const tabs = await withActionTimeout(readOpenTabs(browser, abort.signal), 'get_tabs').catch((e: unknown) => {
+    const tabs = await withActionTimeout(readOpenTabs(browser, abort.signal, cancel), 'get_tabs').catch((e: unknown) => {
       abort.abort();
       throw e;
     });

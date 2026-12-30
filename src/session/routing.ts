@@ -92,7 +92,7 @@ export function withSessionlessContext(cb: ToolCallback): ToolCallback {
     sessionContext.run({}, () => (cb as (...x: unknown[]) => Promise<ToolResult>)(args, extra))) as unknown as ToolCallback;
 }
 
-export function withSessionTarget(toolName: string, cb: ToolCallback, unqueued = false): ToolCallback {
+export function withSessionTarget(toolName: string, cb: ToolCallback, unqueued = false, stopsOnCancel = false): ToolCallback {
   return (async (args: Record<string, unknown> | undefined, extra: ServerContext | undefined) => {
     const { session: target, ...rest } = (args ?? {}) as Record<string, unknown> & { session?: string };
     const call = (...a: unknown[]) => (cb as (...x: unknown[]) => Promise<ToolResult>)(...a);
@@ -124,7 +124,8 @@ export function withSessionTarget(toolName: string, cb: ToolCallback, unqueued =
     const signal = extra?.mcpReq?.signal;
     const run = (): Promise<ToolResult> => {
       if (signal?.aborted) return Promise.resolve(errorResult('cancelled by the client before it ran'));
-      return untilCancelled(sessionContext.run({ sessionId: id }, () => call(rest, extra)), signal, id);
+      const work = sessionContext.run({ sessionId: id }, () => call(rest, extra));
+      return stopsOnCancel ? work : untilCancelled(work, signal, id);
     };
     let result: ToolResult;
     try {

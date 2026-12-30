@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { inputRequired, isInputRequiredResult, type ToolCallback } from '@modelcontextprotocol/server';
 import { getState } from '../../src/session/state';
 import { resolveSession, withSessionTarget, sessionContext, activeSessionId } from '../../src/session/routing';
+import { getTabsTool } from '../../src/tools/get-tabs.tool';
 
 const { existingAgentMock, agentForMock, createAgentSessionMock } = vi.hoisted(() => ({
   existingAgentMock: vi.fn(),
@@ -234,6 +235,30 @@ describe('withSessionTarget client cancellation', () => {
     expect((await queued).content.at(-1)?.text).toContain('second');
     expect(second).toHaveBeenCalledTimes(1);
     gate.resolve();
+  });
+
+  it('holds the queue until a stopsOnCancel tool finishes restoring its window', async () => {
+    addSession('s1');
+    const controller = new AbortController();
+    const switchToWindow = vi.fn().mockResolvedValue(undefined);
+    getState().browsers.set('s1', {
+      isBidi: false,
+      getWindowHandles: vi.fn().mockResolvedValue(['h0', 'h1', 'h2']),
+      getWindowHandle: vi.fn().mockResolvedValue('h2'),
+      switchToWindow,
+      getTitle: vi.fn(async () => { controller.abort(); return 'A'; }),
+      getUrl: vi.fn(() => new Promise((resolve) => setTimeout(() => resolve('https://a.test/'), 0))),
+    } as unknown as WebdriverIO.Browser);
+    const switchedToAtStart: unknown[] = [];
+    const next = vi.fn(async () => {
+      switchedToAtStart.push(switchToWindow.mock.calls.at(-1)?.[0]);
+      return { content: [{ type: 'text', text: 'next' }] };
+    });
+    const running = (withSessionTarget('get_tabs', getTabsTool, false, true) as unknown as Fn)({ session: 's1' }, withSignal(controller.signal));
+    const queued = routed(next)({ session: 's1' }, extra);
+    await Promise.all([running, queued]);
+    expect(switchToWindow.mock.calls).toEqual([['h0'], ['h2']]);
+    expect(switchedToAtStart).toEqual(['h2']);
   });
 
   describe('abort mid-run and the agent session', () => {

@@ -7,6 +7,7 @@ import { closeSession, registerSession } from '../src/session/lifecycle';
 import { getState } from '../src/session/state';
 import type { SessionHistory } from '../src/types/recording';
 import { GROUPS } from '../src/toolsets';
+import { stubBrowser } from './helpers/stub-browser';
 
 const CLIENTS = ['claude-code', 'codex-mcp-client', 'cursor-vscode', 'Roo Code', 'Zed', ''];
 
@@ -142,6 +143,8 @@ describe('elicitsForm', () => {
   });
 });
 
+type RunCodeReply = { resultType?: string; requestState?: string; content?: { text: string }[] };
+
 describe('run_code on the 2026-07-28 revision without initialize', () => {
   const RUN_CODE_CALL = {
     jsonrpc: '2.0' as const,
@@ -157,7 +160,7 @@ describe('run_code on the 2026-07-28 revision without initialize', () => {
 
   function seedSession() {
     const state = getState();
-    state.browsers.set('s1', { getUrl: async () => 'about:blank' } as unknown as WebdriverIO.Browser);
+    state.browsers.set('s1', stubBrowser());
     state.currentSession = 's1';
     state.sessionMetadata.set('s1', { type: 'browser', capabilities: {}, isAttached: false });
     state.sessionHistory.set('s1', { sessionId: 's1', type: 'browser', startedAt: new Date().toISOString(), capabilities: {}, steps: [] });
@@ -190,16 +193,45 @@ describe('run_code on the 2026-07-28 revision without initialize', () => {
     }
   });
 
-  it('answers input_required over HTTP', async () => {
+  async function postRunCode(handle: ReturnType<typeof createMcpHandler>, body: unknown): Promise<RunCodeReply> {
+    const response = await handle.fetch(new Request('http://localhost/mcp', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', 'MCP-Protocol-Version': '2026-07-28', 'Mcp-Method': 'tools/call', 'Mcp-Name': 'run_code' },
+      body: JSON.stringify(body),
+    }));
+    const text = await response.text();
+    const data = text.split('\n').find((line) => line.startsWith('data: '));
+    return (JSON.parse(data ? data.slice('data: '.length) : text) as { result: RunCodeReply }).result;
+  }
+
+  const answering = (requestState: string | undefined, approve: unknown) => ({
+    ...RUN_CODE_CALL,
+    id: 2,
+    params: { ...RUN_CODE_CALL.params, requestState, inputResponses: { approve } },
+  });
+
+  it('answers input_required over HTTP, then runs the code once the client accepts', async () => {
     seedSession();
     const handle = createMcpHandler(runCodeServer);
     try {
-      const response = await handle.fetch(new Request('http://localhost/mcp', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', 'MCP-Protocol-Version': '2026-07-28', 'Mcp-Method': 'tools/call', 'Mcp-Name': 'run_code' },
-        body: JSON.stringify(RUN_CODE_CALL),
-      }));
-      expect(await response.text()).toContain('"resultType":"input_required"');
+      const prompt = await postRunCode(handle, RUN_CODE_CALL);
+      expect(prompt.resultType).toBe('input_required');
+      const answer = await postRunCode(handle, answering(prompt.requestState, { action: 'accept', content: { approve: true } }));
+      expect(answer.content?.[0].text).toBe('picked');
+    } finally {
+      await handle.close();
+      clearSession();
+    }
+  });
+
+  it('does not run the code or record a step when the client declines over HTTP', async () => {
+    seedSession();
+    const handle = createMcpHandler(runCodeServer);
+    try {
+      const prompt = await postRunCode(handle, RUN_CODE_CALL);
+      const answer = await postRunCode(handle, answering(prompt.requestState, { action: 'decline' }));
+      expect(answer.content?.[0].text).toContain('The user declined to run this code');
+      expect(getState().sessionHistory.get('s1')?.steps).toEqual([]);
     } finally {
       await handle.close();
       clearSession();

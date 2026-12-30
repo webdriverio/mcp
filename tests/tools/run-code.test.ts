@@ -13,19 +13,12 @@ import { generateCode } from '../../src/recording/code-generator';
 import { RUN_CODE_TIMEOUT_MS, registerRunCodeTool, runCodeApprovalCodec, runCodeTool, runCodeToolDefinition, withRunCodeApproval } from '../../src/tools/run-code.tool';
 import type { RunCodeConfirm } from '../../src/utils/parse-args';
 import { SNAPSHOT_MAX_CHARS } from '../../src/utils/snapshot-text';
+import { stubBrowser } from '../helpers/stub-browser';
 
 type Result = { content: { type: string; text: string }[]; isError?: boolean };
 const run = (code: string) => (runCodeTool as unknown as (a: { code: string }) => Promise<Result>)({ code });
 const recorded = withRecording('run_code', runCodeTool) as unknown as (a: { code: string }) => Promise<Result>;
 const text = (result: Result) => result.content.map((c) => c.text).join('\n');
-
-/** enough of a browser for the real @wdio/session engine to run `exec` code that does not touch the page */
-const stubBrowser = () => new Proxy({
-  options: {}, capabilities: { browserName: 'chrome' }, sessionId: 'stub', isBidi: false, isMobile: false,
-  getUrl: async () => 'about:blank', getTitle: async () => '', execute: async () => undefined, getWindowHandles: async () => ['main'],
-} as Record<string, unknown>, {
-  get: (target, key) => key in target ? target[key as string] : typeof key === 'string' && key !== 'then' ? async () => undefined : undefined,
-}) as unknown as WebdriverIO.Browser;
 
 beforeEach(() => {
   const state = getState();

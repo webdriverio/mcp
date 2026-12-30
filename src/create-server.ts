@@ -182,7 +182,7 @@ export function createServer(
       description: definition.description,
       inputSchema: routed ? { ...definition.inputSchema, session: SESSION_TARGET_SCHEMA } : definition.inputSchema,
       ...(definition.annotations && { annotations: definition.annotations }),
-    }, routed ? withSessionTarget(definition.name, callback, definition.unqueued) : withSessionlessContext(callback));
+    }, routed ? withSessionTarget(definition.name, callback, definition.unqueued, definition.stopsOnCancel) : withSessionlessContext(callback));
     tools.set(definition.name, tool);
     return tool;
   };
