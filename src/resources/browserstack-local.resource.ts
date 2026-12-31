@@ -1,4 +1,5 @@
 import type { ResourceDefinition } from '../types/resource';
+import { envRef, localBinaryEnvNote } from '../utils/credentials';
 
 function getLocalBinaryInfo(): {
   downloadUrl: string;
@@ -62,10 +63,11 @@ export const browserstackLocalBinaryResource: ResourceDefinition = {
   description: 'BrowserStack Local binary download URL and daemon setup instructions for the current platform. Only needed for tunnel: "external" — tunnel: true starts BrowserStack Local for you.',
   handler: async () => {
     const info = getLocalBinaryInfo();
-    const accessKey = process.env.BROWSERSTACK_ACCESS_KEY ?? '<BROWSERSTACK_ACCESS_KEY>';
+    const accessKey = envRef('BROWSERSTACK_ACCESS_KEY');
 
     const content = {
       requirement: 'Start the BrowserStack Local daemon before calling start_session with tunnel: "external". Without a tunnel, navigation to local/internal URLs fails with ERR_TUNNEL_CONNECTION_FAILED. (tunnel: true starts it automatically.)',
+      environment: localBinaryEnvNote(),
       platform: info.platform,
       arch: info.arch,
       downloadUrl: info.downloadUrl,

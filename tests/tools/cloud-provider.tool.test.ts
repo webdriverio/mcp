@@ -167,6 +167,18 @@ describe('upload_app tool (BrowserStack)', () => {
     expect(result.isError).toBe(true);
     expect(result.content[0].text).toContain('401');
   });
+
+  it('keeps an access key echoed in the API error out of the result', async () => {
+    vi.mocked(fetch).mockResolvedValue({
+      ok: false,
+      status: 401,
+      text: async () => 'bad key testkey',
+    } as Response);
+
+    const result = await callUpload({ provider: 'browserstack', path: '/local/myapp.apk' });
+    expect(result.content[0].text).not.toContain('testkey');
+    expect(result.content[0].text).toContain('$BROWSERSTACK_ACCESS_KEY');
+  });
 });
 
 // ─── LambdaTest/TestMu tests ────────────────────────────────────────────────

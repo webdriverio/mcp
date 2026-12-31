@@ -1,4 +1,7 @@
 import type { ResourceDefinition } from '../types/resource';
+import { envRef, localBinaryEnvNote } from '../utils/credentials';
+
+const TUNNEL_NAME = 'wdio-mcp-testmu';
 
 function getLocalBinaryInfo(): {
   downloadUrl: string;
@@ -39,14 +42,15 @@ function getLocalBinaryInfo(): {
 export const testmuLocalBinaryResource: ResourceDefinition = {
   name: 'testmu-local-binary',
   uri: 'wdio://testmu/local-binary',
-  description: 'TestMu Tunnel binary download URL and daemon setup instructions for the current platform. MUST be read and followed before using tunnel: true in start_session with provider: testmu.',
+  description: 'TestMu Tunnel binary download URL and daemon setup instructions for the current platform. Only needed for a tunnel you run yourself; tunnel: true starts one automatically.',
   handler: async () => {
     const info = getLocalBinaryInfo();
-    const username = process.env.TESTMU_USERNAME ?? '<TESTMU_USERNAME>';
-    const accessKey = process.env.TESTMU_ACCESS_KEY ?? '<TESTMU_ACCESS_KEY>';
+    const username = envRef('TESTMU_USERNAME');
+    const accessKey = envRef('TESTMU_ACCESS_KEY');
 
     const content = {
-      requirement: 'MUST start the TestMu Tunnel daemon BEFORE calling start_session with tunnel: true. Without it, all navigation to local/internal URLs will fail.',
+      requirement: 'tunnel: true starts the TestMu Tunnel automatically. Start this daemon yourself only for a tunnel you manage, and before calling start_session.',
+      environment: localBinaryEnvNote(),
       platform: info.platform,
       arch: info.arch,
       downloadUrl: info.downloadUrl,
@@ -54,14 +58,14 @@ export const testmuLocalBinaryResource: ResourceDefinition = {
         `1. Download: curl -O ${info.downloadUrl}`,
         `2. Unzip: unzip ${info.downloadUrl.split('/').pop()}`,
         `3. Make executable (macOS/Linux): chmod +x ${info.binaryName}`,
-        `4. Start daemon: ./${info.binaryName} --user ${username} --key ${accessKey}`,
+        `4. Start daemon: ./${info.binaryName} --user ${username} --key ${accessKey} --tunnelName ${TUNNEL_NAME}`,
       ],
       commands: {
-        start: `./${info.binaryName} --user ${username} --key ${accessKey}`,
+        start: `./${info.binaryName} --user ${username} --key ${accessKey} --tunnelName ${TUNNEL_NAME}`,
         stop: `./${info.binaryName} --user ${username} --key ${accessKey} --stop`,
         status: `./${info.binaryName} --status`,
       },
-      afterDaemonIsRunning: 'Call start_session with tunnel: true and provider: testmu to route TestMu traffic through the tunnel.',
+      afterDaemonIsRunning: `Call start_session with tunnel: "external", tunnelName: "${TUNNEL_NAME}" and provider: testmu to route TestMu traffic through the tunnel.`,
     };
 
     return {

@@ -6,6 +6,7 @@ import { activeSessionId } from './context';
 import { mcpHint, mcpHintFor } from './hints';
 import { recordCode } from '../recording/step-recorder';
 import { withTimeout } from '../utils/with-timeout';
+import { redactCredentials, REDACT_MIN_CHARS } from '../utils/credentials';
 
 /**
  * Page and app actions run through `@wdio/session`: one page model (snapshots
@@ -64,7 +65,7 @@ function errorText(e: unknown, context?: string, { ended: showEnded = true }: Er
   const message = errorMessage(e);
   const hint = e instanceof SessionError ? e.hint : undefined;
   const ended = showEnded ? endedHint(e) : undefined;
-  return [context ? `${context}: ${message}` : message, hint, ended].filter(Boolean).join('\n');
+  return redactCredentials([context ? `${context}: ${message}` : message, hint, ended].filter(Boolean).join('\n'), process.env);
 }
 
 /** ended: false for start/attach: the current session may not be the one that failed, so the hint could name the wrong platform */
@@ -118,7 +119,6 @@ const VALUE_LITERAL_ARG = /(\.(?:setValue|addValue)\()'(?:[^'\\]|\\.)*'\)/g;
 const STRING_LITERAL = /'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"|`(?:[^`\\]|\\.)*`/g;
 
 // Shorter values match inside ordinary text ("e1", "1"), so the structured text alone is trusted for them.
-const REDACT_MIN_CHARS = 4;
 export const redactable = (secret: Secret) => secret.value.length >= REDACT_MIN_CHARS;
 
 const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

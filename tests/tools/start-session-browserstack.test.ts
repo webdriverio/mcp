@@ -1,7 +1,10 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { remote } from 'webdriverio';
 import { Local as BrowserstackTunnel } from 'browserstack-local';
 import { startSessionTool } from '../../src/tools/session.tool';
+import { withRecording } from '../../src/recording/step-recorder';
+import { sessionContext } from '../../src/session/context';
+import { getState } from '../../src/session/state';
 
 vi.mock('browserstack-local', () => ({
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -186,5 +189,33 @@ describe('start_session with tunnel: true', () => {
       expect.objectContaining({ key: 'testkey' }),
       expect.any(Function),
     );
+  });
+});
+
+describe('start_session when the tunnel error contains the access key', () => {
+  afterEach(() => vi.mocked(getState).mockReset());
+
+  it('keeps the key out of the tool result and the recorded step', async () => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    vi.mocked(BrowserstackTunnel).mockImplementationOnce(function(this: any) {
+      this.start = vi.fn((_opts: Record<string, unknown>, cb: (err: Error) => void) => cb(new Error('tunnel failed: --key testkey')));
+      this.stop = vi.fn();
+    });
+    const history = { sessionId: 'rec-1', steps: [] as { error?: string }[] };
+    vi.mocked(getState).mockReturnValue({
+      browsers: new Map(),
+      currentSession: null,
+      sessionMetadata: new Map(),
+      sessionHistory: new Map([['rec-1', history]]),
+    } as unknown as ReturnType<typeof getState>);
+    const recorded = withRecording('start_session', startSessionTool) as unknown as ToolFn;
+
+    const result = await sessionContext.run({ sessionId: 'rec-1' }, () => recorded({ provider: 'browserstack', platform: 'browser', browser: 'chrome', tunnel: true }));
+
+    expect(result.isError).toBe(true);
+    expect(JSON.stringify(result)).not.toContain('testkey');
+    expect(result.content[0].text).toContain('$BROWSERSTACK_ACCESS_KEY');
+    expect(history.steps).toHaveLength(1);
+    expect(JSON.stringify(history.steps[0])).not.toContain('testkey');
   });
 });
