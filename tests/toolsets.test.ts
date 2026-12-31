@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GROUPS, gateTools, groupOf, toolAppliesTo } from '../src/toolsets';
+import { GROUPS, gateTools, groupOf, groupsListedFromStart, toolAppliesTo } from '../src/toolsets';
 
 describe('toolAppliesTo', () => {
   it('lists general tools everywhere', () => {
@@ -57,8 +57,26 @@ describe('gateTools', () => {
     [{ WDIO_MCP_TOOLS: 'gated' }, false, true],
     [{ WDIO_MCP_TOOLS: 'foo' }, false, true],
     [{ WDIO_MCP_TOOLS: 'all' }, false, false],
+    [{ WDIO_MCP_TOOLS: 'traces' }, false, true],
+    [{ WDIO_MCP_TOOLS: 'traces, ALL' }, false, false],
     [{}, true, false],
   ])('env %o, allTools %s: gated %s', (env, allTools, expected) => {
     expect(gateTools(env, allTools)).toBe(expected);
+  });
+});
+
+describe('groupsListedFromStart', () => {
+  it('reads a comma-separated list of groups, ignoring case and spaces', () => {
+    expect(groupsListedFromStart({ WDIO_MCP_TOOLS: 'traces' })).toEqual({ groups: ['traces'], unknown: [] });
+    expect(groupsListedFromStart({ WDIO_MCP_TOOLS: ' Traces , mocks,' })).toEqual({ groups: ['traces', 'mocks'], unknown: [] });
+  });
+
+  it('lists nothing extra when unset or all', () => {
+    expect(groupsListedFromStart({})).toEqual({ groups: [], unknown: [] });
+    expect(groupsListedFromStart({ WDIO_MCP_TOOLS: 'all' })).toEqual({ groups: [], unknown: [] });
+  });
+
+  it('returns names that are not a group as unknown, inherited object keys included', () => {
+    expect(groupsListedFromStart({ WDIO_MCP_TOOLS: 'traces,trace,toString,gated' })).toEqual({ groups: ['traces'], unknown: ['trace', 'tostring', 'gated'] });
   });
 });

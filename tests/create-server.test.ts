@@ -54,10 +54,11 @@ describe('serverInstructions', () => {
     expect(unknown).toEqual([]);
   });
 
-  it.each([false, true])('maps every group and its tools (gated: %s)', (gated) => {
+  it.each([false, true])('maps every group and its tools, and for traces the one that opens a trace (gated: %s)', (gated) => {
     for (const [group, { tools }] of Object.entries(GROUPS)) {
       expect(serverInstructions(gated)).toContain(`\`${group}\``);
-      for (const tool of tools) expect(serverInstructions(gated)).toContain(`\`${tool}\``);
+      const named = group === 'traces' ? ['trace_open'] : tools;
+      for (const tool of named) expect(serverInstructions(gated)).toContain(`\`${tool}\``);
     }
   });
 

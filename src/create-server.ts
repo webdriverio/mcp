@@ -90,10 +90,34 @@ import { mockTool, mockToolDefinition, getMockCallsTool, getMockCallsToolDefinit
 import { triggerElectronDeeplinkTool, triggerElectronDeeplinkToolDefinition } from './tools/electron-deeplink.tool';
 import { withSessionTarget, withSessionlessContext } from './session/routing';
 import { saveCodeTool, saveCodeToolDefinition } from './tools/save-code.tool';
+import {
+  traceActionTool,
+  traceActionToolDefinition,
+  traceActionsTool,
+  traceActionsToolDefinition,
+  traceErrorsTool,
+  traceErrorsToolDefinition,
+  traceOpenTool,
+  traceOpenToolDefinition,
+  traceTranscriptTool,
+  traceTranscriptToolDefinition,
+} from './tools/trace-run.tool';
+import {
+  traceConsoleTool,
+  traceConsoleToolDefinition,
+  traceNetworkRequestTool,
+  traceNetworkRequestToolDefinition,
+  traceNetworkTool,
+  traceNetworkToolDefinition,
+  traceScreenshotTool,
+  traceScreenshotToolDefinition,
+  traceSnapshotTool,
+  traceSnapshotToolDefinition,
+} from './tools/trace-page.tool';
 
 const SESSION_TARGET_SCHEMA = z.string().optional().describe('Target session: map name or sessionId. Omit to use the default session.');
 
-const GROUP_KEYWORDS: Record<ToolGroup, string> = {
+const GROUP_KEYWORDS: Record<Exclude<ToolGroup, 'traces'>, string> = {
   mocks: 'mock, stub, spy, intercept, network request, Electron API',
   cookies: 'cookie, session, login, auth',
   device: 'emulate, phone, tablet, viewport, geolocation, GPS',
@@ -113,7 +137,11 @@ const TOOL_FAMILIES = [
   '- Recording and code: `wdio://session/current/steps`, `wdio://session/current/code` (generated WebdriverIO JS).',
 ];
 
+// Names only the way in: the other trace tools need the id trace_open returns, and the instructions are capped at 4096 characters.
+const TRACES_FAMILY = '- Group `traces`: debug a failed test from trace.zip. Start with `trace_open`; never unzip it. Keywords: CI failure, root cause.';
+
 const GROUP_FAMILIES = (Object.keys(GROUPS) as ToolGroup[]).map((group) => {
+  if (group === 'traces') return TRACES_FAMILY;
   const { tools, desc } = GROUPS[group];
   return `- Group \`${group}\`: ${desc}. Tools: ${tools.map((tool) => `\`${tool}\``).join(', ')}. Keywords: ${GROUP_KEYWORDS[group]}.`;
 });
@@ -248,6 +276,17 @@ export function createServer(
   registerTool(appStateToolDefinition, appStateTool);
   registerTool(getCookiesToolDefinition, getCookiesTool);
   registerTool(saveCodeToolDefinition, saveCodeTool);
+
+  registerTool(traceOpenToolDefinition, traceOpenTool);
+  registerTool(traceErrorsToolDefinition, traceErrorsTool);
+  registerTool(traceActionsToolDefinition, traceActionsTool);
+  registerTool(traceActionToolDefinition, traceActionTool);
+  registerTool(traceConsoleToolDefinition, traceConsoleTool);
+  registerTool(traceNetworkToolDefinition, traceNetworkTool);
+  registerTool(traceNetworkRequestToolDefinition, traceNetworkRequestTool);
+  registerTool(traceSnapshotToolDefinition, traceSnapshotTool);
+  registerTool(traceScreenshotToolDefinition, traceScreenshotTool);
+  registerTool(traceTranscriptToolDefinition, traceTranscriptTool);
 
   if (gated) {
     const visibility = setupToolVisibility(tools, registerTool, { notify: () => server.sendToolListChanged() });
