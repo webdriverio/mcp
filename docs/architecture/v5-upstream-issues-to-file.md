@@ -1,33 +1,39 @@
 # `@wdio/mcp` v5 — upstream issues to file
 
-Status: S4 filed (webdriverio/webdriverio#16493, open); the rest not filed. Paste each section's title and body into the repo named in the table. 9 items go to `webdriverio/webdriverio` (S1-S6, W1-W3) and 8 to `webdriverio/devtools` (D1-D8). The `<ID> —` heading prefix and the prototype line are not pasted. Cross-references (for example "see the launch API issue") get real issue numbers back-filled after filing. Labels are suggestions; non-maintainers may not be able to set them.
+Status: S4 filed as webdriverio/webdriverio#16493 (open, no PR yet). S1 shipped in part in @wdio/session 10.3.0 (#16464) and S2 shipped (#16466); neither is filed again. The S1 leftovers (Sauce Labs, TestMu and TestingBot tunnels, BrowserStack tunnel reuse, the Electron start) are drafted as S7, S8 and S9. Not filed: W3 (open PR webdriverio/webdriverio#16715 fixes it); D6 (fixed by webdriverio/devtools#597, merged 2026-11-26, issue webdriverio/devtools#596; its `setupForDevtools` typing part may remain, unverified on 11.5.0); and the `tb://` app-ref rejection at `build/launch.js:1218` of @wdio/session 10.3.0 (open PR webdriverio/webdriverio#16621 fixes it). Paste each section's title and body into the repo named in the table. 11 items go to `webdriverio/webdriverio` (S3, S5, S6, S7-S12, W1, W2) and 7 to `webdriverio/devtools` (D1-D5, D7, D8). The `<ID> —` heading prefix is not pasted. Cross-references (for example "see the launch API issue") get real issue numbers back-filled after filing. Labels are suggestions; non-maintainers may not be able to set them.
 
 | ID | Title | Repo | Label |
 | --- | --- | --- | --- |
-| S1 | Export an in-process launch API (`@wdio/session/launch`) with hook injection | `webdriverio/webdriverio` | `Enhancement` |
-| S2 | Emit action events from `AgentSession` (`onAction` option or an emitter) | `webdriverio/webdriverio` | `Enhancement` |
+| S1 | Export an in-process launch API (`@wdio/session/launch`) with hook injection (partly released in 10.3.0) | `webdriverio/webdriverio` | `Enhancement` |
+| S2 | Emit action events from `AgentSession` (`onAction` option or an emitter) (released in 10.3.0) | `webdriverio/webdriverio` | `Enhancement` |
 | S3 | Add Digital.ai as a cloud provider | `webdriverio/webdriverio` | `Enhancement` |
-| S4 | `exec` action: return `code` in the result and accept arguments (filed, extended: webdriverio/webdriverio#16493) | `webdriverio/webdriverio` | `Enhancement` |
+| S4 | `exec` action: return `code` in the result and accept arguments (filed as webdriverio/webdriverio#16493, open, no PR yet) | `webdriverio/webdriverio` | `Enhancement` |
 | S5 | Public exporter for a standalone script with a launch preamble | `webdriverio/webdriverio` | `Enhancement` |
 | S6 | Agent-generated frame code is TypeScript, not JavaScript | `webdriverio/webdriverio` | `Bug 🐛` |
+| S7 | Start and stop tunnels for Sauce Labs, TestMu and TestingBot in `launch` | `webdriverio/webdriverio` | `Enhancement` |
+| S8 | BrowserStack Local tunnel starts with `force: true` and never reuses a running tunnel | `webdriverio/webdriverio` | `Bug 🐛` |
+| S9 | Electron cannot start from `electronRootDir` or capability service options alone | `webdriverio/webdriverio` | `Enhancement` |
+| S10 | Mobile plan rejects an app or package given only in `--capabilities` | `webdriverio/webdriverio` | `Bug 🐛` |
+| S11 | Cloud Safari is rejected on a non-macOS host | `webdriverio/webdriverio` | `Bug 🐛` |
+| S12 | Mark the result of an attached cloud session, and resolve cloud hub and auth without `buildPlan` | `webdriverio/webdriverio` | `Enhancement` |
 | D1 | Standalone: `setupForDevtools()` cannot select trace mode | `webdriverio/devtools` | `bug` |
 | D2 | Trace mode writes "DevTools trace saved to …" to stdout | `webdriverio/devtools` | `bug` |
 | D3 | Console and stream patching is process-wide and never restored | `webdriverio/devtools` | `bug` |
 | D4 | Finalize a trace without ending the session | `webdriverio/devtools` | `enhancement` |
 | D5 | Option to write traces to an exact directory (no `test-results/` suffix) | `webdriverio/devtools` | `enhancement` |
-| D6 | Published `.d.ts` files import `../packages/*/src`, which is not in the tarball | `webdriverio/devtools` | `bug` |
+| D6 | Published `.d.ts` files import `../packages/*/src`, which is not in the tarball (do not file: fixed by webdriverio/devtools#597, merged 2026-11-26; issue webdriverio/devtools#596; the `setupForDevtools` typing part may remain, unverified on 11.5.0) | `webdriverio/devtools` | `bug` |
 | D7 | Accept `@wdio/session` action events as a step source | `webdriverio/devtools` | `enhancement` |
 | D8 | Clarify support for classic (non-BiDi) sessions in trace mode | `webdriverio/devtools` | `documentation` |
 | W1 | BiDi `getCookies()` returns only Secure cookies when any Secure cookie is set (Chrome) | `webdriverio/webdriverio` | `Bug 🐛` |
 | W2 | `remote({ afterCommand: fn })` throws `Expected option "afterCommand" to be type of object` | `webdriverio/webdriverio` | `Bug 🐛` |
-| W3 | Failed `remote()` session creation leaks the auto-started chromedriver | `webdriverio/webdriverio` | `Bug 🐛` |
+| W3 | Failed `remote()` session creation leaks the auto-started chromedriver (do not file: open PR webdriverio/webdriverio#16715 fixes it) | `webdriverio/webdriverio` | `Bug 🐛` |
 
 ---
 
 ### S1 — Export an in-process launch API (`@wdio/session/launch`) with hook injection
 
 **Problem:** `@wdio/session` can plan and start a browser for a target, a `wdio.conf` or a cloud provider, but only its CLI and daemon can reach that code; an in-process caller must keep its own copy of the target and provider logic.
-**Proposal:** Export `buildPlan` and `launch` from `@wdio/session/launch`; `launch` accepts caller hooks/services and extra `remote()` options; make the daemon-only setup (viewport, headless user agent, initial navigation, driver process-group kill, bounded `deleteSession`, close-all, replace ordering) available in-process; add per-close detach, cloud result marking at close, and tunnel start/stop with generated names and reuse for Sauce Labs, TestMu and TestingBot. Optional: a fail-fast wait for `debuggerAddress` (polls `/json/version` for up to 10 s; about 150-200 ms per attach; not race-proofing).
+**Proposal:** Export `buildPlan` and `launch` from `@wdio/session/launch`; `launch` accepts caller hooks/services and extra `remote()` options; make the daemon-only setup (viewport, headless user agent, initial navigation, driver process-group kill, bounded `deleteSession`, close-all, replace ordering) available in-process; add per-close detach, cloud result marking at close, and tunnel start/stop with generated names and reuse for Sauce Labs, TestMu and TestingBot. Optional: a fail-fast wait for `debuggerAddress` (polls `/json/version` for up to 10 s; about 150-200 ms per attach; not race-proofing). 10.3.0 did not ship tunnel start/stop for Sauce Labs, TestMu or TestingBot, BrowserStack tunnel reuse, or the Electron start from `electronRootDir` or capability service options alone.
 Default and naming drifts to decide:
 - Naming: session uses `LT_USERNAME`, `LT_ACCESS_KEY` and `LT:Options` (`src/targets/cloud.ts:98-100`); MCP uses `TESTMU_USERNAME`, `TESTMU_ACCESS_KEY` and `lt:options` (`src/providers/cloud/testmu.provider.ts:19-20`, `:48`).
 - Sauce Labs default region: session uses `us-west-1` (`src/targets/cloud.ts:141`); MCP uses `eu-central-1` (`src/providers/cloud/saucelabs.provider.ts:15`, `:138`).
@@ -36,13 +42,13 @@ Default and naming drifts to decide:
 - `autoAcceptAlerts`: session uses `false` for non-Android targets (`src/targets/mobile.ts:73`); MCP uses the caller's value, defaulting to `true`, unless `autoDismissAlerts` is set (`src/providers/cloud/saucelabs.provider.ts:91`, `testmu.provider.ts:86`, `testingbot.provider.ts:78`).
 - Local defaults: user `args` replace built-ins, retry/BiDi timeouts, `networkLogs`, Electron without an app path.
 
-**Evidence:** `@wdio/session` 10.2.0 (tag `v10.2.0`, paths under `packages/wdio-session/`): `package.json:10-30` has no `./launch` export; `buildPlan` (`src/targets/index.ts:39`) and `launch` (`src/targets/launch.ts:31`) are not re-exported by `src/index.ts` or `src/agent.ts`; `launch()` already returns `{ browser, pids, cleanup }` (`src/targets/launch.ts:16-23`). MCP paths are relative to `webdriverio/mcp` at `982d6e7`. Prototype ready; PR to follow.
+**Evidence:** `@wdio/session` 10.2.0 (tag `v10.2.0`, paths under `packages/wdio-session/`): `package.json:10-30` has no `./launch` export; `buildPlan` (`src/targets/index.ts:39`) and `launch` (`src/targets/launch.ts:31`) are not re-exported by `src/index.ts` or `src/agent.ts`; `launch()` already returns `{ browser, pids, cleanup }` (`src/targets/launch.ts:16-23`). MCP paths are relative to `webdriverio/mcp` at `982d6e7`. Released in 10.3.0 (#16464); see the header for the unshipped parts.
 
 ### S2 — Emit action events from `AgentSession` (`onAction` option or an emitter)
 
 **Problem:** A recorder that wants one step per agent action cannot observe actions run through `AgentSession`; `history` holds only steps that record code, without duration, page change or errors.
 **Proposal:** A public subscription, `createAgentSession(browser, { onAction })` or `agent.on('action', …)`, fired once per dispatched action, including failed actions and actions that record no code. Event shape (names open): `phase` (`'before' | 'after'`), `id` (same on both phases), `action`, `args`, `startedAt` (epoch ms); `after` adds `durationMs`, `code`, `changes`, `page`, and `error` (`{ code, message }`).
-**Evidence:** `@wdio/session` 10.2.0 (tag `v10.2.0`): `AgentSessionOptions` (`src/agent.ts:28-64`) has no callback and `AgentSession` exposes only the `history` getter (`src/agent.ts:228`); `HistoryEntry` (`src/types.ts:169-180`) carries `n`, `time`, `kind`, `code`, `action`, `args`, `path` only. `dispatch` already reads `trace` and calls `before`/`after` (`src/session.ts:325-327`, `:414`), but that hook is internal, not a public option. Prototype ready; PR to follow.
+**Evidence:** `@wdio/session` 10.2.0 (tag `v10.2.0`): `AgentSessionOptions` (`src/agent.ts:28-64`) has no callback and `AgentSession` exposes only the `history` getter (`src/agent.ts:228`); `HistoryEntry` (`src/types.ts:169-180`) carries `n`, `time`, `kind`, `code`, `action`, `args`, `path` only. `dispatch` already reads `trace` and calls `before`/`after` (`src/session.ts:325-327`, `:414`), but that hook is internal, not a public option. Released in 10.3.0 (#16466).
 
 ### S3 — Add Digital.ai as a cloud provider
 
@@ -67,6 +73,42 @@ Default and naming drifts to decide:
 **Problem:** The agent's `frame` action returns WebdriverIO code with a TypeScript non-null assertion; generated code runs as JavaScript, so any script that switches frames fails to parse.
 **Proposal:** Emit valid JavaScript with no type assertions, or add an output option (for example `'js' | 'ts'`) so a JavaScript consumer gets JavaScript.
 **Evidence:** `@wdio/session` 10.2.0 (tag `v10.2.0`): `pageExpression` appends `!` in both the `.filter(...)[index]!` and `.find(...)!` forms (`src/actions/contexts.ts:172-173`), and frame declarations build on that variable (`declareHeld`, `:341-366`). Measured (Node 24.22.1, webdriverio 10.2.0, headless Chrome 149): `SyntaxError: Unexpected token '!'`.
+
+### S7 — Start and stop tunnels for Sauce Labs, TestMu and TestingBot in `launch`
+
+**Problem:** For `tunnel: true`, `launch` starts only the BrowserStack Local tunnel. For the other three providers it adds a plan note asking the caller to start the tunnel first (`src/targets/cloud.ts:398`), and `startCloudTunnel` returns a no-op for any tunnel package other than `browserstack-local` (`src/targets/cloud.ts:466`).
+**Proposal:** Start and stop the sauce-connect, TestMu/LambdaTest and TestingBot tunnels inside `launch`, with the same lifecycle as the BrowserStack tunnel. Motivation: MCP's v5 `start_session` goes through `launch`, so these providers would otherwise need MCP-side tunnel code.
+**Evidence:** `@wdio/session` 10.3.0 (tag `v10.3.0`, paths under `packages/wdio-session/`): `src/targets/cloud.ts:398` (plan note instead of a start); `src/targets/cloud.ts:466` (no-op for non-BrowserStack tunnel packages).
+
+### S8 — BrowserStack Local tunnel starts with `force: true` and never reuses a running tunnel
+
+**Problem:** `startCloudTunnel` starts the tunnel with `force: true` (`src/targets/cloud.ts:476`). The browserstack-local README says `force` kills other running Browserstack Local instances. Nothing reuses a tunnel that is already running. Inferred, not reproduced: that a concurrent session's tunnel is killed when a second session starts.
+**Proposal:** Reuse a running tunnel with the same `localIdentifier` instead of starting another, and pass `force` only when the caller asks for it.
+**Evidence:** `@wdio/session` 10.3.0 (tag `v10.3.0`, paths under `packages/wdio-session/`): `src/targets/cloud.ts:476` (`force: true, onlyAutomate: true`); browserstack-local README, "Force Start" section.
+
+### S9 — Electron cannot start from `electronRootDir` or capability service options alone
+
+**Problem:** `electronPlan` requires an app path (`src/targets/electron.ts:54`), and the session is started with `rootDir: plan.cwd` (`src/targets/electron.ts:146`). An Electron session therefore cannot start from `electronRootDir` or the service options in capabilities alone.
+**Proposal:** When no app path is given, start the Electron session from `electronRootDir` or the capability service options, and pass that directory as `rootDir`.
+**Evidence:** `@wdio/session` 10.3.0 (tag `v10.3.0`, paths under `packages/wdio-session/`): `src/targets/electron.ts:54`; `src/targets/electron.ts:146`.
+
+### S10 — Mobile plan rejects an app or package given only in `--capabilities`
+
+**Problem:** The Android and iOS app checks (`src/targets/mobile.ts:105`, `:112`) run before `--capabilities` is merged (`src/targets/index.ts:114`), so an app or package given only via `--capabilities` (including `appium:options`) is rejected with a usage error. A mobile plan with no app, no `--package` / `--bundle-id` and no `--browser` is rejected by the same check, and that stays by design. `noReset` with one of those flags already works.
+**Proposal:** Run the app check on the merged capabilities: a top-level `browserName`, or an app, `appPackage` (Android) or `bundleId` (iOS), also inside `appium:options`, is enough. The rejection applies only when none applies. With `--provider`, an existing local file in `appium:app` from `--capabilities` is now rejected, since it must be uploaded first. `sauce-storage:` is now treated as remote by `isRemoteApp`; v10.3.0 fails with "App not found" for `--app sauce-storage:…` with `--provider` (without a provider it is accepted, and a `--capabilities` value never reaches the upload step). `--app` now goes through `isRemoteApp`, so `tb:` is accepted too; v10.3.0's `appPath` (`src/targets/mobile.ts:36`) has no `tb:` and fails with "App not found".
+**Evidence:** `@wdio/session` 10.3.0 (tag `v10.3.0`, paths under `packages/wdio-session/`): `src/targets/mobile.ts:105`, `:112` (app checks); `src/targets/index.ts:114` (capability merge); `src/targets/cloud.ts:231` (`isRemoteApp`) and `:402` (upload check that throws `App not found`).
+
+### S11 — Cloud Safari is rejected on a non-macOS host
+
+**Problem:** `browserPlan` throws `Safari sessions require macOS.` for any Safari target on a non-macOS host (`src/targets/browser.ts:46`). That check runs before the cloud provider is applied (`src/targets/index.ts:74`), so a cloud Safari plan from a Linux or Windows host is rejected.
+**Proposal:** Apply the macOS check to local plans only.
+**Evidence:** `@wdio/session` 10.3.0 (tag `v10.3.0`, paths under `packages/wdio-session/`): `src/targets/browser.ts:46`; `src/targets/index.ts:74`.
+
+### S12 — Mark the result of an attached cloud session, and resolve cloud hub and auth without `buildPlan`
+
+**Problem:** A caller attaching to an existing cloud session cannot mark its result through @wdio/session. `markResult` is declared only on the object `launch()` returns (`src/targets/launch.ts:33`, `:216`), and `markCloudResult` needs an `OpenPlan` (`src/targets/cloud.ts:433`). The hub URL and auth come only from `provider.hub` inside `applyCloudProvider` (`src/targets/cloud.ts:376`, `:417`), which `buildPlan` calls. That call also uploads a local app file and resolves the tunnel package; it does not start the tunnel (`src/targets/cloud.ts:391`, `:407`, `:464`). Motivation: MCP's `attach_session` needs both for cloud sessions.
+**Proposal:** (a) Let `markResult` run for an attached cloud session. (b) Export a way to get a cloud provider's hub URL and auth without `buildPlan`'s side effects (app upload, tunnel package resolution).
+**Evidence:** `@wdio/session` 10.3.0 (tag `v10.3.0`, paths under `packages/wdio-session/`): `src/launch.ts:4-7` exports `buildPlan`, `launch` and types only; `applyCloudProvider` (`src/targets/cloud.ts:376`) and `markCloudResult` (`src/targets/cloud.ts:433`) are not re-exported from any wdio-session module.
 
 ### D1 — Standalone: `setupForDevtools()` cannot select trace mode
 
@@ -100,6 +142,8 @@ Default and naming drifts to decide:
 
 ### D6 — Published `.d.ts` files import `../packages/*/src`, which is not in the tarball
 
+**Do not file:** fixed by webdriverio/devtools#597 (merged 2026-11-26); the `setupForDevtools` typing is unverified on 11.5.0.
+
 **Problem:** The declaration files in the published `@wdio/devtools-service` reference workspace source paths that are not shipped. TypeScript consumers get unresolved-module errors, and with `skipLibCheck` the option types degrade so that `mode` is not a known property of `ServiceOptions`.
 **Proposal:** Self-contained declarations (bundled, or the referenced packages published and imported by name); a consumer type-check of the packed tarball in CI without `skipLibCheck`; `ServiceOptions.mode` and the other documented options visible to consumers; `setupForDevtools` typed so the README call shape compiles.
 **Evidence:** `@wdio/devtools-service` 11.2.0 from npm, TypeScript 6.0.3, `module`/`moduleResolution: NodeNext`, `strict` (2026-11-14, one machine): `dist/types.d.ts` lines 1-4 import `'../packages/shared/src/index.ts'` and `'../packages/elements/src/index.ts'`, other `dist/*.d.ts` import `'../packages/core/src/index.ts'`, and `node_modules/@wdio/devtools-service/packages` does not exist (`error TS2307: Cannot find module '../packages/elements/src/index.ts'`). `setupForDevtools(opts: Options.WebdriverIO)` also rejects `{ capabilities }`, because `@wdio/types` 10.2.0 has no `capabilities` property on that type; a control without devtools-service shows the same error.
@@ -108,7 +152,7 @@ Default and naming drifts to decide:
 
 **Problem:** Trace steps are derived from WebDriver commands. An agent driving the browser through `@wdio/session` performs one logical action (click a ref, fill a field) as several commands, so the trace shows command rows, not the action, its arguments or its generated code.
 **Proposal:** A documented call on the service (or its handle) that accepts a before/after action event and records it as one step, with the WebDriver commands issued in between nested under it; the step keeps the action name, arguments, generated code and error in `trace.trace` and `transcript.md`; snapshot and screenshot capture tied to action boundaries; a versioned event shape agreed with `@wdio/session`. The same call must accept steps from a caller that is not `@wdio/session` (for example MCP's `execute_script` or `mock` tools, which call WebdriverIO directly), so those calls keep a step of their own.
-**Evidence:** `@wdio/devtools-service` 11.2.0 (source `5c7d21a6`): the standalone entry wires only `beforeCommand`/`afterCommand` (`packages/service/src/standalone.ts:52-82`); exported trace actions are built from the command log (`buildActionEvents`, `packages/trace/src/trace-action-events.ts:386`). No API in `packages/*/src` accepts externally produced action events; `@wdio/session` 10.2.0 does not emit them yet (see the action events issue in `webdriverio/webdriverio`).
+**Evidence:** `@wdio/devtools-service` 11.2.0 (source `5c7d21a6`): the standalone entry wires only `beforeCommand`/`afterCommand` (`packages/service/src/standalone.ts:52-82`); exported trace actions are built from the command log (`buildActionEvents`, `packages/trace/src/trace-action-events.ts:386`). No API in `packages/*/src` accepts externally produced action events; `@wdio/session` 10.3.0 emits them via `onAction` (webdriverio/webdriverio#16466).
 
 ### D8 — Clarify support for classic (non-BiDi) sessions in trace mode
 
@@ -129,6 +173,8 @@ Default and naming drifts to decide:
 **Evidence:** Upstream `main` `4ef7adc33`, Chrome headless: `remote({ capabilities: { browserName: 'chrome' }, afterCommand: () => {} })` rejects. The defaults declare these hooks as `[]` (`packages/wdio-config/src/constants.ts:68-69`), so `validateConfig` expects an object. Not checked: other hooks in the `remote()` options type.
 
 ### W3 — Failed `remote()` session creation leaks the auto-started chromedriver
+
+**Do not file:** open PR webdriverio/webdriverio#16715 fixes it.
 
 **Problem:** When `remote()` starts chromedriver itself and `POST /session` fails, the chromedriver process keeps running after `remote()` rejects. The caller has no browser object, so it has no `wdio:driverPID` to kill.
 **Proposal:** Stop the driver process that `remote()` started when session creation fails.

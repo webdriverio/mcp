@@ -20,7 +20,7 @@ v5 is a coordinated release. It ships only when every upstream change it depends
 
 - The `trace` parameter: format, location and player change.
 - `start_session` input moves to target, config or provider.
-- Launch defaults and names that differ between MCP and `@wdio/session`. Each is decided in upstream issue S1; see the parity matrix.
+- Launch defaults and names that differ between MCP and `@wdio/session`. The defaults and names are what `@wdio/session` 10.3.0 shipped (S1, `@experimental`); MCP-side differences are tracked in `docs/architecture/provider-parity-matrix.md`.
 
 ## Gates, in dependency order
 
@@ -57,10 +57,10 @@ See the [v5 plan](docs/architecture/v5-proposal.md), "Open decisions".
 
 | Item | Status |
 | --- | --- |
-| B1. In-process launch API with hook injection (S1) and the action-event schema (S2) | in review: webdriverio/webdriverio#16464 (S1), #16466 (S2); adoption still depends on decision 1 |
-| B2. `@wdio/session` release with `@wdio/session/launch` and the Digital.ai provider (S3) | not started; blocked on B1 |
-| B3. Devtools accepts session action events (D7) | blocked on decision 2 and B1 |
-| B4. Devtools release that meets the trace acceptance criteria (upstream issues D1-D6, D8) | blocked on devtools |
+| B1. In-process launch API with hook injection (S1) and the action-event schema (S2) | S2 released and S1 partly released in `@wdio/session` 10.3.0 (`/launch` is `@experimental`); adoption still depends on decision 1 |
+| B2. `@wdio/session` release with `@wdio/session/launch` and the Digital.ai provider (S3) | partly met by 10.3.0: `/launch` shipped; S3 (Digital.ai) not yet in a release, and Digital.ai stays outside the launch path only if S3 misses the gating release; S1 tunnel and Electron leftovers, plus the mobile-plan, cloud-Safari and attach result-marking and hub/auth gaps, unshipped (drafted as S7-S12) |
+| B3. Devtools accepts session action events (D7) | blocked on decision 2 |
+| B4. Devtools release that meets the trace acceptance criteria (upstream issues D1-D5, D8) | blocked on devtools |
 
 ## MCP v5 changes
 
@@ -68,15 +68,15 @@ Detail: the [v5 plan](docs/architecture/v5-proposal.md), section "v5".
 
 | Change | Status |
 | --- | --- |
-| `start_session` through session's plan, launch and agent; delete `src/providers/` except attach and external | blocked on B2 |
+| `start_session` through session's plan, launch and agent; delete `src/providers/` except attach and external | blocked on decision 1; Digital.ai also on S3 |
 | Trace through devtools from action events; delete `src/trace/` | blocked on Chain A, B3, B4 |
 | Reduce the code generator to what session cannot generate | blocked on S5 for the full reduction |
-| Launch and configuration design ([session configuration proposal](docs/architecture/session-configuration-proposal.md)) | folds into upstream S1 (`@wdio/session` launch); no MCP-side work of its own |
+| Launch and configuration design ([session configuration proposal](docs/architecture/session-configuration-proposal.md)) | S1 partly shipped in 10.3.0, without changing launch defaults; the remaining default and name differences are tracked in the parity matrix |
 | Pin policy: exact pins | decided; revisit when the agent contract is declared stable |
 
 ## Upstream defects, not blocking
 
-S4 (`exec` code and arguments), S6 (TypeScript in generated frame code), W1-W3 (webdriverio). See the [upstream issue list](docs/architecture/v5-upstream-issues-to-file.md).
+S4 (`exec` code and arguments), S6 (TypeScript in generated frame code), W1 and W2 (webdriverio; W3 has an open fix in webdriverio/webdriverio#16715). See the [upstream issue list](docs/architecture/v5-upstream-issues-to-file.md).
 
 ## After v5
 
