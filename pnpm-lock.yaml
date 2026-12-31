@@ -29,16 +29,16 @@ importers:
         version: 2.6.0
       '@wdio/electron-service':
         specifier: 11.0.0
-        version: 11.0.0(@wdio/logger@10.2.0)(@wdio/types@10.2.0)(acorn@8.16.0)(proxy-agent@8.0.3)(tsx@4.23.15)(webdriverio@10.2.0(proxy-agent@8.0.3)(puppeteer-core@26.0.0(proxy-agent@8.0.3)(yauzl@3.4.0))(yauzl@3.4.0))(yauzl@3.4.0)
+        version: 11.0.0(@wdio/logger@10.3.0)(@wdio/types@10.3.0)(acorn@8.16.0)(proxy-agent@8.0.3)(tsx@4.23.15)(webdriverio@10.3.0(proxy-agent@8.0.3)(puppeteer-core@26.0.0(proxy-agent@8.0.3)(yauzl@3.4.0))(yauzl@3.4.0))(yauzl@3.4.0)
       '@wdio/elements':
         specifier: ^1.3.0
-        version: 1.3.0(@wdio/snapshot@10.2.0(proxy-agent@8.0.3)(webdriverio@10.2.0(proxy-agent@8.0.3)(puppeteer-core@26.0.0(proxy-agent@8.0.3)(yauzl@3.4.0))(yauzl@3.4.0))(yauzl@3.4.0))(webdriverio@10.2.0(proxy-agent@8.0.3)(puppeteer-core@26.0.0(proxy-agent@8.0.3)(yauzl@3.4.0))(yauzl@3.4.0))
+        version: 1.3.0(@wdio/snapshot@10.3.0(proxy-agent@8.0.3)(webdriverio@10.3.0(proxy-agent@8.0.3)(puppeteer-core@26.0.0(proxy-agent@8.0.3)(yauzl@3.4.0))(yauzl@3.4.0))(yauzl@3.4.0))(webdriverio@10.3.0(proxy-agent@8.0.3)(puppeteer-core@26.0.0(proxy-agent@8.0.3)(yauzl@3.4.0))(yauzl@3.4.0))
       '@wdio/protocols':
-        specifier: 10.2.0
-        version: 10.2.0
+        specifier: 10.3.0
+        version: 10.3.0
       '@wdio/session':
-        specifier: 10.2.0
-        version: 10.2.0(@wdio/electron-service@11.0.0(@wdio/logger@10.2.0)(@wdio/types@10.2.0)(acorn@8.16.0)(proxy-agent@8.0.3)(tsx@4.23.15)(webdriverio@10.2.0(proxy-agent@8.0.3)(puppeteer-core@26.0.0(proxy-agent@8.0.3)(yauzl@3.4.0))(yauzl@3.4.0))(yauzl@3.4.0))(proxy-agent@8.0.3)(tsx@4.23.15)(webdriverio@10.2.0(proxy-agent@8.0.3)(puppeteer-core@26.0.0(proxy-agent@8.0.3)(yauzl@3.4.0))(yauzl@3.4.0))(yauzl@3.4.0)
+        specifier: 10.3.0
+        version: 10.3.0(@wdio/electron-service@11.0.0(@wdio/logger@10.3.0)(@wdio/types@10.3.0)(acorn@8.16.0)(proxy-agent@8.0.3)(tsx@4.23.15)(webdriverio@10.3.0(proxy-agent@8.0.3)(puppeteer-core@26.0.0(proxy-agent@8.0.3)(yauzl@3.4.0))(yauzl@3.4.0))(yauzl@3.4.0))(proxy-agent@8.0.3)(tsx@4.23.15)(webdriverio@10.3.0(proxy-agent@8.0.3)(puppeteer-core@26.0.0(proxy-agent@8.0.3)(yauzl@3.4.0))(yauzl@3.4.0))(yauzl@3.4.0)
       acorn:
         specifier: ^8.16.0
         version: 8.16.0
@@ -58,8 +58,8 @@ importers:
         specifier: ^1.1.18
         version: 1.2.0
       webdriverio:
-        specifier: 10.2.0
-        version: 10.2.0(proxy-agent@8.0.3)(puppeteer-core@26.0.0(proxy-agent@8.0.3)(yauzl@3.4.0))(yauzl@3.4.0)
+        specifier: 10.3.0
+        version: 10.3.0(proxy-agent@8.0.3)(puppeteer-core@26.0.0(proxy-agent@8.0.3)(yauzl@3.4.0))(yauzl@3.4.0)
       yazl:
         specifier: ^3.3.1
         version: 3.3.1
@@ -86,8 +86,8 @@ importers:
         specifier: ^0.1.3
         version: 0.1.3(@typescript-eslint/eslint-plugin@8.74.0(@typescript-eslint/parser@8.74.0(eslint@10.15.0(jiti@2.7.0))(typescript@6.0.3))(eslint@10.15.0(jiti@2.7.0))(typescript@6.0.3))(eslint@10.15.0(jiti@2.7.0))(typescript@6.0.3)
       '@wdio/types':
-        specifier: 10.2.0
-        version: 10.2.0
+        specifier: 10.3.0
+        version: 10.3.0
       eslint:
         specifier: ^10.15.0
         version: 10.15.0(jiti@2.7.0)
@@ -704,6 +704,9 @@ packages:
   '@isaacs/nonrecursive-glob-match@1.1.0':
     resolution: {integrity: sha512-GPm/Dbvk5RLmhRnxXIa7nTpK0xtl4E0wj0MslsuNiJ1FIROU+2+9lgUC/dgF7Ey4QCWhfEsgxilMRMCdHPfDfw==}
 
+  '@isaacs/nonrecursive-glob-match@1.1.14':
+    resolution: {integrity: sha512-eqjzNmPw1AyLqUOgS+CPLPCYk05vmZ1yXZeUg+Mv0Fg2YTCtPWVT87/Mf9Ybmhdvp4MSpUQofsme45w6pj+p9Q==}
+
   '@jridgewell/gen-mapping@0.3.13':
     resolution: {integrity: sha512-2kkt/7niJ6MgEPxF0bYdQ6etZaA+fQvDcLKckhy1yIQOzaoKjBBjSj63/aLVjYE3qhRt5dvM+uUyfCg6UKCBbA==}
 
@@ -1199,9 +1202,6 @@ packages:
   '@types/sinonjs__fake-timers@15.0.1':
     resolution: {integrity: sha512-Ko2tjWJq8oozHzHV+reuvS5KYIRAokHnGbDwGh/J64LntgpbuylF74ipEL24HCyRjf9FOlBiBHWBR1RlVKsI1w==}
 
-  '@types/split2@4.2.3':
-    resolution: {integrity: sha512-59OXIlfUsi2k++H6CHgUQKEb2HKRokUA39HY1i1dS8/AIcqVjtAAFdf8u+HxTWK/4FUHMJQlKSZ4I6irCBJ1Zw==}
-
   '@types/whatwg-mimetype@3.0.2':
     resolution: {integrity: sha512-c2AKvDT8ToxLIOUlN51gTiHXflsfIFisS4pO7pDPoKouJCESkhZnEy623gwP9laCy5lnLDAw1vAzu2vM2YLOrA==}
 
@@ -1328,12 +1328,12 @@ packages:
   '@vitest/spy@5.1.1':
     resolution: {integrity: sha512-6K8C6alQG1/Yc8/ZI22iJS7JEsxPdVzqtqDq+/xM4Z0mGVykemMVjLhqMy/q6/IHYG3kKD8hKSwRen/ZdyI9vQ==}
 
-  '@wdio/config@10.2.0':
-    resolution: {integrity: sha512-dCsMVpgmyL8fLRQVcxVyYXBG/pgtJeY897+LUxU/Vw+JvJOV2iTycHn5xUD5EehbNsstfxgJwkLCVunhJcbXdg==}
+  '@wdio/config@10.3.0':
+    resolution: {integrity: sha512-OBAzkfHDv9yOtzvm+oSFVLBVxYBBDeRe0/Gjn1n/grBK5dO++R0aqTYZKfbgLbR8D+X1zx8mBYe25oOUPALI6Q==}
     engines: {node: '>=22.23.4 <23 || >=24.22.1 <25 || >=26.12.1'}
 
-  '@wdio/display-server@10.2.0':
-    resolution: {integrity: sha512-Y6o6T5Fafo9i2gv4BeCoNLLcJrlL4LsK+/GicWzuATMclFlmA4DxGFUCQSAH33NWaTL1aoJ6qQZ6kMqIGCEnKQ==}
+  '@wdio/display-server@10.3.0':
+    resolution: {integrity: sha512-r2SR+MZsjT14wvEoAxLXA86BCYPypx6BwJbMv+TYhIW5VhucWg3rX2UDIUyp+X18oQ87bUS9QKXfustVp47pdg==}
     engines: {node: '>=22.23.4 <23 || >=24.22.1 <25 || >=26.12.1'}
 
   '@wdio/electron-service@11.0.0':
@@ -1363,8 +1363,8 @@ packages:
   '@wdio/eslint@0.1.3':
     resolution: {integrity: sha512-4NErobvTiuUXZnXCsB5e1lBZq5699hL4UW6q8lZcRWghcMEc7LHhcNeaEyt1DzdkLMcuA0OBLwbNRcXSjQRNig==}
 
-  '@wdio/logger@10.2.0':
-    resolution: {integrity: sha512-C7qpFSA+Zuu/6xbx+ALoEeOiyIWlD02/Llb8ufjypCOpe9rAy77JgAHeQlKYWg7aitRQRt7aG2oeix0mNhTk5A==}
+  '@wdio/logger@10.3.0':
+    resolution: {integrity: sha512-BBXWCtmSSpHCs9BJ8mDt+6GnolQ0nZjgWb8DceXLNHpYIA5kZFBRV06rsAD0FP+Ue11I9Cjp/ePuifQSR06Eow==}
     engines: {node: '>=22.23.4 <23 || >=24.22.1 <25 || >=26.12.1'}
 
   '@wdio/native-cdp-bridge@2.0.0':
@@ -1406,16 +1406,16 @@ packages:
       webdriverio:
         optional: true
 
-  '@wdio/protocols@10.2.0':
-    resolution: {integrity: sha512-HuSsvpv7hV8hbhFdlMraz7c+Bpu9O4FiKg2XdztZupj59wx0c7n7YPnZRGEY5yW3/wRt9PfqWkBI0EO81Y+Zqw==}
+  '@wdio/protocols@10.3.0':
+    resolution: {integrity: sha512-/fRxVpYC+xrdcO3Is7G/7DIzfLDminxdkyP8lyhM+Jb9yES4fzlc+/p+Z5sjFzbubCeOWBJl14adPiymVesHTQ==}
     engines: {node: '>=22.23.4 <23 || >=24.22.1 <25 || >=26.12.1'}
 
-  '@wdio/repl@10.2.0':
-    resolution: {integrity: sha512-bVx6C9c1LgAzOyWevg796NwghExw28oPLp0NlfYGc0gErxO8wtpvLJGwCYLXQ/V372b2en5H4OZ05QXoGmXOWw==}
+  '@wdio/repl@10.3.0':
+    resolution: {integrity: sha512-UBDm004y6ahUPwYJkJHvmQuwY9bPOIS3QVsMhsDV+/DFDpLP6a+KVwihnsf/hD3R3o4rZ5U44PGWI83p8Qlq4w==}
     engines: {node: '>=22.23.4 <23 || >=24.22.1 <25 || >=26.12.1'}
 
-  '@wdio/session@10.2.0':
-    resolution: {integrity: sha512-bI3JTbSTxuUpvl0toJ6x4LYiEi6onlvNw/hkZYPe7X6TB1iP+mxhvOwDTcH4Y9Dh8J4mdohkZoDPn4fMfhkHoQ==}
+  '@wdio/session@10.3.0':
+    resolution: {integrity: sha512-czZTWVcChh3y4qQViqxCoDDmkUN2PTDAG5PrPgOQS1yVhVhKtiGw6Eh2yho2VFAunLY+zg4PJlbflkJ3VVS77Q==}
     engines: {node: '>=22.23.4 <23 || >=24.22.1 <25 || >=26.12.1'}
     hasBin: true
     peerDependencies:
@@ -1437,18 +1437,18 @@ packages:
       tsx:
         optional: true
 
-  '@wdio/snapshot@10.2.0':
-    resolution: {integrity: sha512-h582ogFJZZ1hvqPha05efQ9uf7BGDD9bArFaxGY3OB9slMF5fbmkkoIw/Xo4U0HBzZ6xA7JTpD76Nq0LH6QfNg==}
+  '@wdio/snapshot@10.3.0':
+    resolution: {integrity: sha512-pfAJnY91kKwPTllKlRWDqTbx6vcY/FEG1P/00ZUzy28HAzs9l70rlmP8pvu1Iy4iZWLLo2rSsdOCSLMsh1UhsA==}
     engines: {node: '>=22.23.4 <23 || >=24.22.1 <25 || >=26.12.1'}
     peerDependencies:
       webdriverio: ^10.0.0
 
-  '@wdio/types@10.2.0':
-    resolution: {integrity: sha512-a9qwqHzf0t2ctrXs+qUEhobH/VK0PmeoErCBWdN6DRxhTP8YiXQco4wjTj1z7H4k5xwZYxMT0KC0QzN/e4B73Q==}
+  '@wdio/types@10.3.0':
+    resolution: {integrity: sha512-P6V5+MDl38XPwHC3Lh5mMksf4nQEc/t3lf9D79AFE7KoO/I+IT56/qpbYFO9Mva0gVtoogk56H4S5CXJXKBj8w==}
     engines: {node: '>=22.23.4 <23 || >=24.22.1 <25 || >=26.12.1'}
 
-  '@wdio/utils@10.2.0':
-    resolution: {integrity: sha512-C4ok/WatCBV3gHmIYGjj4Aa43tQTD53eTFs3okpKxuc1wmFy/1zDFOYLDjeTq4xSFygoRBI+ZMyc9LBEiok3ng==}
+  '@wdio/utils@10.3.0':
+    resolution: {integrity: sha512-V2CadqjeaYaaicjZw4jU4pSxYpbJKlvkhkgSGj01RTKne23fI51ZeSTYebP45JtSqqVJth8bGyaDs5UYEiDJFA==}
     engines: {node: '>=22.23.4 <23 || >=24.22.1 <25 || >=26.12.1'}
 
   '@xmldom/xmldom@0.9.12':
@@ -1611,6 +1611,10 @@ packages:
 
   brace-expansion@5.1.0:
     resolution: {integrity: sha512-aa11Dv491GKnYqxaul3aRJ0szew7yMJMfZPnqD44NjGrZXoj62l41OEDDpdpC4eE2P88vBFfLuSyRhpG91NUvg==}
+    engines: {node: 20 || >=22}
+
+  brace-expansion@5.1.6:
+    resolution: {integrity: sha512-5lEFQ+l0ycwynRkc7f9Cny32Pe2tmBvE2G7qtlXR+bFo270j9N0v5pUDuJQDzbzFPwVjEEijs70FMeAnv4bsSw==}
     engines: {node: 20 || >=22}
 
   braces@3.0.3:
@@ -1914,15 +1918,15 @@ packages:
     resolution: {integrity: sha512-G7Cqgaelq68XHJNGlZ7lrNQyhZGsFqpwtGFexqUv4IQdjKoSYF7ipZ9UuTJZUSQXFj/XaoBLuEVIVqr8EJngEQ==}
     engines: {node: ^12.20.0 || ^14.13.1 || >=16.0.0}
 
-  decamelize@7.0.0:
-    resolution: {integrity: sha512-uT/0KzZIx9u4b5vW3HLWtSYwjLTuY2QFVY3xNmfXXUmTqnfgzfT8DEA2gY93go5sXEjnbqP66KcURdVxm0rDXA==}
-    engines: {node: '>=22'}
-
   deep-is@0.1.4:
     resolution: {integrity: sha512-oIPzksmTg4/MriiaYGO+okXDT7ztn/w3Eptv/+gSIdMdKsJo0u4CfYNFJPy+4SKMuCqGw2wxnA+URMg3t8a/bQ==}
 
   deepmerge-ts@8.0.2:
     resolution: {integrity: sha512-uqbvqLUMrc6p0MO+WBRtTxY55hmyh94WRwI5a++PZe54X+bfVh59FSN7uWCBCW1CCVjzjnrwzfI8zidE2obMMw==}
+    engines: {node: '>=16.9.0'}
+
+  deepmerge-ts@9.0.0:
+    resolution: {integrity: sha512-7BQ3Z4lRn/RnUaMYFEr8o8kwpebOwNM/LApISRI8KQSlQ+ofj7oUh0jp4gYOC1sLI/Oy3b9vgAoJ4CeabWtpWQ==}
     engines: {node: '>=16.9.0'}
 
   default-browser-id@5.0.1:
@@ -2355,6 +2359,10 @@ packages:
     resolution: {integrity: sha512-OwXjVP2svY5EyLY75Vek96C8qK43gqrt4xsZ+qSILdnaEiJPXkd62mcfUSNx/TQErQRdu5uM5kF67sfONragKw==}
     engines: {node: 18 || 20 || >=22}
 
+  glob@15.0.20:
+    resolution: {integrity: sha512-zbhDoU5polLwHCs+HMtGxj9JmcOtIu/hZu1nJ2l5HPpG/63m5/RN+hxbbrkQ482YYTgcOLiU0XL8tTuHACVrzQ==}
+    engines: {node: 20 || >=22}
+
   globals@16.5.0:
     resolution: {integrity: sha512-c/c15i26VrJ4IRt5Z89DnIzCGDn9EcebibhAOjw5ibqEHsE1wLUgkPn9RDmNcUKyU87GeaL633nyJ+pplFR2ZQ==}
     engines: {node: '>=18'}
@@ -2362,9 +2370,6 @@ packages:
   gopd@1.2.0:
     resolution: {integrity: sha512-ZUKRh6/kUFoAiTAtTYPZJ3hw9wNxx+BIBOijnlG9PnrJsCcSjs1wyyD6vJpaYtgnzDrKYRSqf3OO6Rfa93xsRg==}
     engines: {node: '>= 0.4'}
-
-  grapheme-splitter@1.0.4:
-    resolution: {integrity: sha512-bzh50DW9kTPM00T8y4o8vQg89Di9oLJVLW/KaOGIXJWP/iqCN6WKYkbNOF04vFLJhwcpYUh9ydh/+5vpOqV4YQ==}
 
   happy-dom@21.0.4:
     resolution: {integrity: sha512-tFm+GaLBgo6o0awHnvHaNoraVo27qJ+2tZEtZ+cIa08hXbeitrxAJajLI05hsUy/2/YTKcUjQYzHe5mCcraLBw==}
@@ -2526,10 +2531,6 @@ packages:
   is-number@7.0.0:
     resolution: {integrity: sha512-41Cifkg6e8TylSpdtTpeLVMqvSBEVzTttHvERD741+pnZ8ANv0004MRL43QKPDlK9cGvNp6NZWZUBlbGXYxxng==}
     engines: {node: '>=0.12.0'}
-
-  is-plain-obj@4.1.0:
-    resolution: {integrity: sha512-+Pgi+vMuUNkJyExiMBt5IlFoMyKnr5zhJ4Uspz58WOhBF5QoIZkFyNHIbBAtHwzVAgk5RtndVNsDRN61/mmDqg==}
-    engines: {node: '>=12'}
 
   is-running@2.1.0:
     resolution: {integrity: sha512-mjJd3PujZMl7j+D395WTIO5tU5RIDBfVSRtRR4VOJou3H66E38UjbjvDGh3slJzPuolsb+yQFqwHNNdyp5jg3w==}
@@ -2731,6 +2732,10 @@ packages:
     resolution: {integrity: sha512-vpLQEs+VLCr1nU0BXS07maYoFwlDAH0gngQuuttxIwutDFEMHq2blX+8vpgxDdK3J1PwjCJiep77OitTZ4Ll1A==}
     engines: {node: 18 || 20 || >=22}
 
+  minimatch@11.0.31:
+    resolution: {integrity: sha512-0VVQGntbs5RFfnaw6ANgBB/l2Vxwxah4TK+yhXnTkpSpnQiBksd+msHqiZj3qhn3iTwZpFWTXZPfnOQCMTtcfA==}
+    engines: {node: 20 || >=22}
+
   minimatch@11.0.9:
     resolution: {integrity: sha512-KCFkfyjqerNlSstjlhIGNXIKZGA/6O4V4RlhZ+Dsr621SPPw0mzlypE9D9ZOoPiVefHID+j7/XuMMlqfD/F60Q==}
     engines: {node: 20 || >=22}
@@ -2923,6 +2928,10 @@ packages:
   path-scurry@3.0.0:
     resolution: {integrity: sha512-1pTbQqH1wIwMi/eleQ5leFTTCkzFsPcgXNjwOA8YGGW/W4/kHT3dssE7Z6NH+zuqNLOzOB0uaD61yl7cAcVhgg==}
     engines: {node: 18 || 20 || >=22}
+
+  path-scurry@4.1.8:
+    resolution: {integrity: sha512-Mv6fY5Eyc8PaF4BzBYbAWaTzpcF8nEzFF9O6hRVuiPI7TdJg5HYVtqgkilP8HbGAHpfHzI5jtlaB8GDKFMAr3Q==}
+    engines: {node: 20 || >=22}
 
   pathe@2.0.3:
     resolution: {integrity: sha512-WUjGcAqP1gQacoQe+OBJsFA7Ld4DyXuUIjZ5cc75cLHvJ7dtNsTugphxIADwspS+AraAUePCKrSVtPLFj/F88w==}
@@ -3278,10 +3287,6 @@ packages:
 
   spacetrim@0.11.59:
     resolution: {integrity: sha512-lLYsktklSRKprreOm7NXReW8YiX2VBjbgmXYEziOoGf/qsJqAEACaDvoTtUOycwjpaSh+bT8eu0KrJn7UNxiCg==}
-
-  split2@4.2.0:
-    resolution: {integrity: sha512-UcjcJOWknrNkF6PLX83qcHM6KHgVKNkV62Y8a5uYDVv9ydGQVwAHMKqHdJje1VTWpljG0WYpCDhrCdAOYH4TWg==}
-    engines: {node: '>= 10.x'}
 
   split@1.0.1:
     resolution: {integrity: sha512-mTyOoPbrivtXnwnIxZRFYRrPNtEFKlpB2fvjSnCQUiAA6qAZzqwna5envK4uk6OIeP17CsdF3rSBGYVBsU0Tkg==}
@@ -3640,12 +3645,12 @@ packages:
   webdriver-bidi-protocol@1.0.2:
     resolution: {integrity: sha512-nghazPI+J5RrLZ+qb6vMjC6l1/tnwqr2muVEax4Ufd6eIdcjeqNnhLsAxTG9s+7Zf4umgf0DrEwDC8CoU91nAA==}
 
-  webdriver@10.2.0:
-    resolution: {integrity: sha512-RV2+j+CAgJgJb59QliIqMik2DmP4l9dW38tDSmzWdilonCAxM5fKZAydpBt6CNlToG0jqpZ9nL3Mo6YnQh/xqw==}
+  webdriver@10.3.0:
+    resolution: {integrity: sha512-WGepZcxSEGYOCM8Zx5Yfmmb7d0VBh443wqClrMso2O+fmQ+BKjzbdIL2h8ngtPurvS6uhLFghAqIkbojjljeQA==}
     engines: {node: '>=22.23.4 <23 || >=24.22.1 <25 || >=26.12.1'}
 
-  webdriverio@10.2.0:
-    resolution: {integrity: sha512-efmXasjo/+tWN+C5HCqsaPIJDJLH7smua1aeizL/DoEDg7f4YYVLgD9Zhav9DYrrouag9C04Mmj6bo6a2KA3hA==}
+  webdriverio@10.3.0:
+    resolution: {integrity: sha512-uegfCFXdu2wbef6Yi7dWYV8yX/NfhomP6l2RzjzBFCcDQAqJKWZ/4JmTpKYUhG6cQd7SNE8vlylUeM7kFa+Oww==}
     engines: {node: '>=22.23.4 <23 || >=24.22.1 <25 || >=26.12.1'}
     peerDependencies:
       puppeteer-core: '>=24 <26'
@@ -4199,6 +4204,8 @@ snapshots:
 
   '@isaacs/nonrecursive-glob-match@1.1.0': {}
 
+  '@isaacs/nonrecursive-glob-match@1.1.14': {}
+
   '@jridgewell/gen-mapping@0.3.13':
     dependencies:
       '@jridgewell/sourcemap-codec': 1.6.0
@@ -4586,10 +4593,6 @@ snapshots:
 
   '@types/sinonjs__fake-timers@15.0.1': {}
 
-  '@types/split2@4.2.3':
-    dependencies:
-      '@types/node': 22.20.5
-
   '@types/whatwg-mimetype@3.0.2': {}
 
   '@types/ws@8.18.2':
@@ -4761,34 +4764,33 @@ snapshots:
 
   '@vitest/spy@5.1.1': {}
 
-  '@wdio/config@10.2.0(proxy-agent@8.0.3)(yauzl@3.4.0)':
+  '@wdio/config@10.3.0(proxy-agent@8.0.3)(yauzl@3.4.0)':
     dependencies:
-      '@wdio/logger': 10.2.0
-      '@wdio/types': 10.2.0
-      '@wdio/utils': 10.2.0(proxy-agent@8.0.3)(yauzl@3.4.0)
-      deepmerge-ts: 8.0.2
-      glob: 14.0.6
+      '@wdio/logger': 10.3.0
+      '@wdio/types': 10.3.0
+      '@wdio/utils': 10.3.0(proxy-agent@8.0.3)(yauzl@3.4.0)
+      deepmerge-ts: 9.0.0
+      glob: 15.0.20
       import-meta-resolve: 4.2.0
       jiti: 2.7.0
     transitivePeerDependencies:
       - proxy-agent
-      - supports-color
       - yauzl
 
-  '@wdio/display-server@10.2.0':
+  '@wdio/display-server@10.3.0':
     dependencies:
-      '@wdio/logger': 10.2.0
-      '@wdio/types': 10.2.0
+      '@wdio/logger': 10.3.0
+      '@wdio/types': 10.3.0
 
-  '@wdio/electron-service@11.0.0(@wdio/logger@10.2.0)(@wdio/types@10.2.0)(acorn@8.16.0)(proxy-agent@8.0.3)(tsx@4.23.15)(webdriverio@10.2.0(proxy-agent@8.0.3)(puppeteer-core@26.0.0(proxy-agent@8.0.3)(yauzl@3.4.0))(yauzl@3.4.0))(yauzl@3.4.0)':
+  '@wdio/electron-service@11.0.0(@wdio/logger@10.3.0)(@wdio/types@10.3.0)(acorn@8.16.0)(proxy-agent@8.0.3)(tsx@4.23.15)(webdriverio@10.3.0(proxy-agent@8.0.3)(puppeteer-core@26.0.0(proxy-agent@8.0.3)(yauzl@3.4.0))(yauzl@3.4.0))(yauzl@3.4.0)':
     dependencies:
       '@babel/parser': 8.1.9
       '@electron/fuses': 2.1.3
-      '@wdio/native-cdp-bridge': 2.0.0(@wdio/logger@10.2.0)(@wdio/types@10.2.0)(tsx@4.23.15)(webdriverio@10.2.0(proxy-agent@8.0.3)(puppeteer-core@26.0.0(proxy-agent@8.0.3)(yauzl@3.4.0))(yauzl@3.4.0))
-      '@wdio/native-core': 2.0.0(@wdio/logger@10.2.0)(@wdio/types@10.2.0)(tsx@4.23.15)(webdriverio@10.2.0(proxy-agent@8.0.3)(puppeteer-core@26.0.0(proxy-agent@8.0.3)(yauzl@3.4.0))(yauzl@3.4.0))
+      '@wdio/native-cdp-bridge': 2.0.0(@wdio/logger@10.3.0)(@wdio/types@10.3.0)(tsx@4.23.15)(webdriverio@10.3.0(proxy-agent@8.0.3)(puppeteer-core@26.0.0(proxy-agent@8.0.3)(yauzl@3.4.0))(yauzl@3.4.0))
+      '@wdio/native-core': 2.0.0(@wdio/logger@10.3.0)(@wdio/types@10.3.0)(tsx@4.23.15)(webdriverio@10.3.0(proxy-agent@8.0.3)(puppeteer-core@26.0.0(proxy-agent@8.0.3)(yauzl@3.4.0))(yauzl@3.4.0))
       '@wdio/native-spy': 2.0.0
-      '@wdio/native-types': 3.0.0(@wdio/types@10.2.0)(webdriverio@10.2.0(proxy-agent@8.0.3)(puppeteer-core@26.0.0(proxy-agent@8.0.3)(yauzl@3.4.0))(yauzl@3.4.0))
-      '@wdio/native-utils': 3.0.0(@wdio/logger@10.2.0)(@wdio/types@10.2.0)(tsx@4.23.15)(webdriverio@10.2.0(proxy-agent@8.0.3)(puppeteer-core@26.0.0(proxy-agent@8.0.3)(yauzl@3.4.0))(yauzl@3.4.0))
+      '@wdio/native-types': 3.0.0(@wdio/types@10.3.0)(webdriverio@10.3.0(proxy-agent@8.0.3)(puppeteer-core@26.0.0(proxy-agent@8.0.3)(yauzl@3.4.0))(yauzl@3.4.0))
+      '@wdio/native-utils': 3.0.0(@wdio/logger@10.3.0)(@wdio/types@10.3.0)(tsx@4.23.15)(webdriverio@10.3.0(proxy-agent@8.0.3)(puppeteer-core@26.0.0(proxy-agent@8.0.3)(yauzl@3.4.0))(yauzl@3.4.0))
       compare-versions: 6.1.1
       debug: 4.4.3
       deepmerge-ts: 8.0.2
@@ -4800,8 +4802,8 @@ snapshots:
       recast: 0.24.7(acorn@8.16.0)
       yaml: 2.9.1
     optionalDependencies:
-      '@wdio/types': 10.2.0
-      webdriverio: 10.2.0(proxy-agent@8.0.3)(puppeteer-core@26.0.0(proxy-agent@8.0.3)(yauzl@3.4.0))(yauzl@3.4.0)
+      '@wdio/types': 10.3.0
+      webdriverio: 10.3.0(proxy-agent@8.0.3)(puppeteer-core@26.0.0(proxy-agent@8.0.3)(yauzl@3.4.0))(yauzl@3.4.0)
     transitivePeerDependencies:
       - '@wdio/logger'
       - acorn
@@ -4812,13 +4814,13 @@ snapshots:
       - utf-8-validate
       - yauzl
 
-  '@wdio/elements@1.3.0(@wdio/snapshot@10.2.0(proxy-agent@8.0.3)(webdriverio@10.2.0(proxy-agent@8.0.3)(puppeteer-core@26.0.0(proxy-agent@8.0.3)(yauzl@3.4.0))(yauzl@3.4.0))(yauzl@3.4.0))(webdriverio@10.2.0(proxy-agent@8.0.3)(puppeteer-core@26.0.0(proxy-agent@8.0.3)(yauzl@3.4.0))(yauzl@3.4.0))':
+  '@wdio/elements@1.3.0(@wdio/snapshot@10.3.0(proxy-agent@8.0.3)(webdriverio@10.3.0(proxy-agent@8.0.3)(puppeteer-core@26.0.0(proxy-agent@8.0.3)(yauzl@3.4.0))(yauzl@3.4.0))(yauzl@3.4.0))(webdriverio@10.3.0(proxy-agent@8.0.3)(puppeteer-core@26.0.0(proxy-agent@8.0.3)(yauzl@3.4.0))(yauzl@3.4.0))':
     dependencies:
       '@xmldom/xmldom': 0.9.12
-      webdriverio: 10.2.0(proxy-agent@8.0.3)(puppeteer-core@26.0.0(proxy-agent@8.0.3)(yauzl@3.4.0))(yauzl@3.4.0)
+      webdriverio: 10.3.0(proxy-agent@8.0.3)(puppeteer-core@26.0.0(proxy-agent@8.0.3)(yauzl@3.4.0))(yauzl@3.4.0)
       xpath: 0.0.36
     optionalDependencies:
-      '@wdio/snapshot': 10.2.0(proxy-agent@8.0.3)(webdriverio@10.2.0(proxy-agent@8.0.3)(puppeteer-core@26.0.0(proxy-agent@8.0.3)(yauzl@3.4.0))(yauzl@3.4.0))(yauzl@3.4.0)
+      '@wdio/snapshot': 10.3.0(proxy-agent@8.0.3)(webdriverio@10.3.0(proxy-agent@8.0.3)(puppeteer-core@26.0.0(proxy-agent@8.0.3)(yauzl@3.4.0))(yauzl@3.4.0))(yauzl@3.4.0)
 
   '@wdio/eslint@0.1.3(@typescript-eslint/eslint-plugin@8.74.0(@typescript-eslint/parser@8.74.0(eslint@10.15.0(jiti@2.7.0))(typescript@6.0.3))(eslint@10.15.0(jiti@2.7.0))(typescript@6.0.3))(eslint@10.15.0(jiti@2.7.0))(typescript@6.0.3)':
     dependencies:
@@ -4837,17 +4839,16 @@ snapshots:
       - supports-color
       - typescript
 
-  '@wdio/logger@10.2.0':
+  '@wdio/logger@10.3.0':
     dependencies:
       chalk: 6.0.1
       loglevel: 1.9.2
       loglevel-plugin-prefix: 0.8.4
       safe-regex2: 5.1.2
-      strip-ansi: 7.2.0
 
-  '@wdio/native-cdp-bridge@2.0.0(@wdio/logger@10.2.0)(@wdio/types@10.2.0)(tsx@4.23.15)(webdriverio@10.2.0(proxy-agent@8.0.3)(puppeteer-core@26.0.0(proxy-agent@8.0.3)(yauzl@3.4.0))(yauzl@3.4.0))':
+  '@wdio/native-cdp-bridge@2.0.0(@wdio/logger@10.3.0)(@wdio/types@10.3.0)(tsx@4.23.15)(webdriverio@10.3.0(proxy-agent@8.0.3)(puppeteer-core@26.0.0(proxy-agent@8.0.3)(yauzl@3.4.0))(yauzl@3.4.0))':
     dependencies:
-      '@wdio/native-utils': 3.0.0(@wdio/logger@10.2.0)(@wdio/types@10.2.0)(tsx@4.23.15)(webdriverio@10.2.0(proxy-agent@8.0.3)(puppeteer-core@26.0.0(proxy-agent@8.0.3)(yauzl@3.4.0))(yauzl@3.4.0))
+      '@wdio/native-utils': 3.0.0(@wdio/logger@10.3.0)(@wdio/types@10.3.0)(tsx@4.23.15)(webdriverio@10.3.0(proxy-agent@8.0.3)(puppeteer-core@26.0.0(proxy-agent@8.0.3)(yauzl@3.4.0))(yauzl@3.4.0))
       wait-port: 1.1.0
       ws: 8.23.1
     transitivePeerDependencies:
@@ -4859,10 +4860,10 @@ snapshots:
       - utf-8-validate
       - webdriverio
 
-  '@wdio/native-core@2.0.0(@wdio/logger@10.2.0)(@wdio/types@10.2.0)(tsx@4.23.15)(webdriverio@10.2.0(proxy-agent@8.0.3)(puppeteer-core@26.0.0(proxy-agent@8.0.3)(yauzl@3.4.0))(yauzl@3.4.0))':
+  '@wdio/native-core@2.0.0(@wdio/logger@10.3.0)(@wdio/types@10.3.0)(tsx@4.23.15)(webdriverio@10.3.0(proxy-agent@8.0.3)(puppeteer-core@26.0.0(proxy-agent@8.0.3)(yauzl@3.4.0))(yauzl@3.4.0))':
     dependencies:
-      '@wdio/native-types': 3.0.0(@wdio/types@10.2.0)(webdriverio@10.2.0(proxy-agent@8.0.3)(puppeteer-core@26.0.0(proxy-agent@8.0.3)(yauzl@3.4.0))(yauzl@3.4.0))
-      '@wdio/native-utils': 3.0.0(@wdio/logger@10.2.0)(@wdio/types@10.2.0)(tsx@4.23.15)(webdriverio@10.2.0(proxy-agent@8.0.3)(puppeteer-core@26.0.0(proxy-agent@8.0.3)(yauzl@3.4.0))(yauzl@3.4.0))
+      '@wdio/native-types': 3.0.0(@wdio/types@10.3.0)(webdriverio@10.3.0(proxy-agent@8.0.3)(puppeteer-core@26.0.0(proxy-agent@8.0.3)(yauzl@3.4.0))(yauzl@3.4.0))
+      '@wdio/native-utils': 3.0.0(@wdio/logger@10.3.0)(@wdio/types@10.3.0)(tsx@4.23.15)(webdriverio@10.3.0(proxy-agent@8.0.3)(puppeteer-core@26.0.0(proxy-agent@8.0.3)(yauzl@3.4.0))(yauzl@3.4.0))
       debug: 4.4.3
       get-port: 7.2.0
       tslib: 2.9.1
@@ -4875,16 +4876,16 @@ snapshots:
 
   '@wdio/native-spy@2.0.0': {}
 
-  '@wdio/native-types@3.0.0(@wdio/types@10.2.0)(webdriverio@10.2.0(proxy-agent@8.0.3)(puppeteer-core@26.0.0(proxy-agent@8.0.3)(yauzl@3.4.0))(yauzl@3.4.0))':
+  '@wdio/native-types@3.0.0(@wdio/types@10.3.0)(webdriverio@10.3.0(proxy-agent@8.0.3)(puppeteer-core@26.0.0(proxy-agent@8.0.3)(yauzl@3.4.0))(yauzl@3.4.0))':
     dependencies:
       '@wdio/native-spy': 2.0.0
     optionalDependencies:
-      '@wdio/types': 10.2.0
-      webdriverio: 10.2.0(proxy-agent@8.0.3)(puppeteer-core@26.0.0(proxy-agent@8.0.3)(yauzl@3.4.0))(yauzl@3.4.0)
+      '@wdio/types': 10.3.0
+      webdriverio: 10.3.0(proxy-agent@8.0.3)(puppeteer-core@26.0.0(proxy-agent@8.0.3)(yauzl@3.4.0))(yauzl@3.4.0)
 
-  '@wdio/native-utils@3.0.0(@wdio/logger@10.2.0)(@wdio/types@10.2.0)(tsx@4.23.15)(webdriverio@10.2.0(proxy-agent@8.0.3)(puppeteer-core@26.0.0(proxy-agent@8.0.3)(yauzl@3.4.0))(yauzl@3.4.0))':
+  '@wdio/native-utils@3.0.0(@wdio/logger@10.3.0)(@wdio/types@10.3.0)(tsx@4.23.15)(webdriverio@10.3.0(proxy-agent@8.0.3)(puppeteer-core@26.0.0(proxy-agent@8.0.3)(yauzl@3.4.0))(yauzl@3.4.0))':
     dependencies:
-      '@wdio/native-types': 3.0.0(@wdio/types@10.2.0)(webdriverio@10.2.0(proxy-agent@8.0.3)(puppeteer-core@26.0.0(proxy-agent@8.0.3)(yauzl@3.4.0))(yauzl@3.4.0))
+      '@wdio/native-types': 3.0.0(@wdio/types@10.3.0)(webdriverio@10.3.0(proxy-agent@8.0.3)(puppeteer-core@26.0.0(proxy-agent@8.0.3)(yauzl@3.4.0))(yauzl@3.4.0))
       debug: 4.4.3
       esbuild: 0.28.2
       find-up-simple: 1.0.1
@@ -4892,78 +4893,71 @@ snapshots:
       smol-toml: 1.9.1
       yaml: 2.9.1
     optionalDependencies:
-      '@wdio/logger': 10.2.0
+      '@wdio/logger': 10.3.0
       tsx: 4.23.15
-      webdriverio: 10.2.0(proxy-agent@8.0.3)(puppeteer-core@26.0.0(proxy-agent@8.0.3)(yauzl@3.4.0))(yauzl@3.4.0)
+      webdriverio: 10.3.0(proxy-agent@8.0.3)(puppeteer-core@26.0.0(proxy-agent@8.0.3)(yauzl@3.4.0))(yauzl@3.4.0)
     transitivePeerDependencies:
       - '@wdio/types'
       - supports-color
 
-  '@wdio/protocols@10.2.0': {}
+  '@wdio/protocols@10.3.0': {}
 
-  '@wdio/repl@10.2.0':
+  '@wdio/repl@10.3.0':
     dependencies:
       '@types/node': 22.20.5
 
-  '@wdio/session@10.2.0(@wdio/electron-service@11.0.0(@wdio/logger@10.2.0)(@wdio/types@10.2.0)(acorn@8.16.0)(proxy-agent@8.0.3)(tsx@4.23.15)(webdriverio@10.2.0(proxy-agent@8.0.3)(puppeteer-core@26.0.0(proxy-agent@8.0.3)(yauzl@3.4.0))(yauzl@3.4.0))(yauzl@3.4.0))(proxy-agent@8.0.3)(tsx@4.23.15)(webdriverio@10.2.0(proxy-agent@8.0.3)(puppeteer-core@26.0.0(proxy-agent@8.0.3)(yauzl@3.4.0))(yauzl@3.4.0))(yauzl@3.4.0)':
+  '@wdio/session@10.3.0(@wdio/electron-service@11.0.0(@wdio/logger@10.3.0)(@wdio/types@10.3.0)(acorn@8.16.0)(proxy-agent@8.0.3)(tsx@4.23.15)(webdriverio@10.3.0(proxy-agent@8.0.3)(puppeteer-core@26.0.0(proxy-agent@8.0.3)(yauzl@3.4.0))(yauzl@3.4.0))(yauzl@3.4.0))(proxy-agent@8.0.3)(tsx@4.23.15)(webdriverio@10.3.0(proxy-agent@8.0.3)(puppeteer-core@26.0.0(proxy-agent@8.0.3)(yauzl@3.4.0))(yauzl@3.4.0))(yauzl@3.4.0)':
     dependencies:
       '@types/node': 22.20.5
-      '@wdio/config': 10.2.0(proxy-agent@8.0.3)(yauzl@3.4.0)
-      '@wdio/display-server': 10.2.0
-      '@wdio/logger': 10.2.0
-      '@wdio/snapshot': 10.2.0(proxy-agent@8.0.3)(webdriverio@10.2.0(proxy-agent@8.0.3)(puppeteer-core@26.0.0(proxy-agent@8.0.3)(yauzl@3.4.0))(yauzl@3.4.0))(yauzl@3.4.0)
-      '@wdio/types': 10.2.0
-      '@wdio/utils': 10.2.0(proxy-agent@8.0.3)(yauzl@3.4.0)
+      '@wdio/config': 10.3.0(proxy-agent@8.0.3)(yauzl@3.4.0)
+      '@wdio/display-server': 10.3.0
+      '@wdio/logger': 10.3.0
+      '@wdio/snapshot': 10.3.0(proxy-agent@8.0.3)(webdriverio@10.3.0(proxy-agent@8.0.3)(puppeteer-core@26.0.0(proxy-agent@8.0.3)(yauzl@3.4.0))(yauzl@3.4.0))(yauzl@3.4.0)
+      '@wdio/types': 10.3.0
+      '@wdio/utils': 10.3.0(proxy-agent@8.0.3)(yauzl@3.4.0)
       acorn: 8.16.0
       get-port: 7.2.0
       image-size: 2.0.4
       picomatch: 4.0.7
-      semver: 7.8.5
-      webdriverio: 10.2.0(proxy-agent@8.0.3)(puppeteer-core@26.0.0(proxy-agent@8.0.3)(yauzl@3.4.0))(yauzl@3.4.0)
+      semver: 7.8.6
+      webdriverio: 10.3.0(proxy-agent@8.0.3)(puppeteer-core@26.0.0(proxy-agent@8.0.3)(yauzl@3.4.0))(yauzl@3.4.0)
       yargs: 18.2.0
     optionalDependencies:
-      '@wdio/electron-service': 11.0.0(@wdio/logger@10.2.0)(@wdio/types@10.2.0)(acorn@8.16.0)(proxy-agent@8.0.3)(tsx@4.23.15)(webdriverio@10.2.0(proxy-agent@8.0.3)(puppeteer-core@26.0.0(proxy-agent@8.0.3)(yauzl@3.4.0))(yauzl@3.4.0))(yauzl@3.4.0)
+      '@wdio/electron-service': 11.0.0(@wdio/logger@10.3.0)(@wdio/types@10.3.0)(acorn@8.16.0)(proxy-agent@8.0.3)(tsx@4.23.15)(webdriverio@10.3.0(proxy-agent@8.0.3)(puppeteer-core@26.0.0(proxy-agent@8.0.3)(yauzl@3.4.0))(yauzl@3.4.0))(yauzl@3.4.0)
       tsx: 4.23.15
     transitivePeerDependencies:
       - proxy-agent
-      - supports-color
       - yauzl
 
-  '@wdio/snapshot@10.2.0(proxy-agent@8.0.3)(webdriverio@10.2.0(proxy-agent@8.0.3)(puppeteer-core@26.0.0(proxy-agent@8.0.3)(yauzl@3.4.0))(yauzl@3.4.0))(yauzl@3.4.0)':
+  '@wdio/snapshot@10.3.0(proxy-agent@8.0.3)(webdriverio@10.3.0(proxy-agent@8.0.3)(puppeteer-core@26.0.0(proxy-agent@8.0.3)(yauzl@3.4.0))(yauzl@3.4.0))(yauzl@3.4.0)':
     dependencies:
-      '@wdio/utils': 10.2.0(proxy-agent@8.0.3)(yauzl@3.4.0)
-      webdriverio: 10.2.0(proxy-agent@8.0.3)(puppeteer-core@26.0.0(proxy-agent@8.0.3)(yauzl@3.4.0))(yauzl@3.4.0)
+      '@wdio/utils': 10.3.0(proxy-agent@8.0.3)(yauzl@3.4.0)
+      webdriverio: 10.3.0(proxy-agent@8.0.3)(puppeteer-core@26.0.0(proxy-agent@8.0.3)(yauzl@3.4.0))(yauzl@3.4.0)
     transitivePeerDependencies:
       - proxy-agent
-      - supports-color
       - yauzl
 
-  '@wdio/types@10.2.0':
+  '@wdio/types@10.3.0':
     dependencies:
       '@types/node': 22.20.5
 
-  '@wdio/utils@10.2.0(proxy-agent@8.0.3)(yauzl@3.4.0)':
+  '@wdio/utils@10.3.0(proxy-agent@8.0.3)(yauzl@3.4.0)':
     dependencies:
       '@puppeteer/browsers': 3.3.1(proxy-agent@8.0.3)(yauzl@3.4.0)
-      '@types/split2': 4.2.3
-      '@wdio/logger': 10.2.0
-      '@wdio/types': 10.2.0
+      '@wdio/logger': 10.3.0
+      '@wdio/types': 10.3.0
       aria-query: 5.3.2
-      decamelize: 7.0.0
-      deepmerge-ts: 8.0.2
-      edgedriver: 8.0.0(@wdio/logger@10.2.0)
-      electron-to-chromium: 1.5.464
-      geckodriver: 8.0.0(@wdio/logger@10.2.0)
+      deepmerge-ts: 9.0.0
+      edgedriver: 8.0.0(@wdio/logger@10.3.0)
+      electron-to-chromium: 1.5.516
+      geckodriver: 8.0.0(@wdio/logger@10.3.0)
       get-port: 7.2.0
       import-meta-resolve: 4.2.0
       locate-app: 2.5.0
       mitt: 3.0.1
       safaridriver: 3.0.0
-      split2: 4.2.0
-      wait-port: 1.1.0
     transitivePeerDependencies:
       - proxy-agent
-      - supports-color
       - yauzl
 
   '@xmldom/xmldom@0.9.12': {}
@@ -5106,6 +5100,10 @@ snapshots:
   boolbase@1.0.0: {}
 
   brace-expansion@5.1.0:
+    dependencies:
+      balanced-match: 4.0.4
+
+  brace-expansion@5.1.6:
     dependencies:
       balanced-match: 4.0.4
 
@@ -5458,11 +5456,11 @@ snapshots:
 
   decamelize@6.0.1: {}
 
-  decamelize@7.0.0: {}
-
   deep-is@0.1.4: {}
 
   deepmerge-ts@8.0.2: {}
+
+  deepmerge-ts@9.0.0: {}
 
   default-browser-id@5.0.1: {}
 
@@ -5527,9 +5525,9 @@ snapshots:
       es-errors: 1.3.0
       gopd: 1.2.0
 
-  edgedriver@8.0.0(@wdio/logger@10.2.0):
+  edgedriver@8.0.0(@wdio/logger@10.3.0):
     dependencies:
-      '@wdio/logger': 10.2.0
+      '@wdio/logger': 10.3.0
       '@zip.js/zip.js': 2.23.0
       decamelize: 6.0.1
       undici: 8.13.1
@@ -5865,9 +5863,9 @@ snapshots:
 
   function-timeout@1.0.2: {}
 
-  geckodriver@8.0.0(@wdio/logger@10.2.0):
+  geckodriver@8.0.0(@wdio/logger@10.3.0):
     dependencies:
-      '@wdio/logger': 10.2.0
+      '@wdio/logger': 10.3.0
       '@zip.js/zip.js': 2.23.0
       decamelize: 6.0.1
       modern-tar: 0.8.7
@@ -5938,11 +5936,14 @@ snapshots:
       minipass: 7.1.3
       path-scurry: 3.0.0
 
+  glob@15.0.20:
+    dependencies:
+      minimatch: 11.0.31
+      path-scurry: 4.1.8
+
   globals@16.5.0: {}
 
   gopd@1.2.0: {}
-
-  grapheme-splitter@1.0.4: {}
 
   happy-dom@21.0.4:
     dependencies:
@@ -6090,8 +6091,6 @@ snapshots:
   is-interactive@2.0.0: {}
 
   is-number@7.0.0: {}
-
-  is-plain-obj@4.1.0: {}
 
   is-running@2.1.0: {}
 
@@ -6258,6 +6257,11 @@ snapshots:
   minimatch@10.2.6:
     dependencies:
       brace-expansion: 5.1.0
+
+  minimatch@11.0.31:
+    dependencies:
+      '@isaacs/nonrecursive-glob-match': 1.1.14
+      brace-expansion: 5.1.6
 
   minimatch@11.0.9:
     dependencies:
@@ -6463,6 +6467,8 @@ snapshots:
     dependencies:
       lru-cache: 11.5.3
       minipass: 7.1.3
+
+  path-scurry@4.1.8: {}
 
   pathe@2.0.3: {}
 
@@ -6907,8 +6913,6 @@ snapshots:
 
   spacetrim@0.11.59: {}
 
-  split2@4.2.0: {}
-
   split@1.0.1:
     dependencies:
       through: 2.3.8
@@ -7227,16 +7231,16 @@ snapshots:
 
   webdriver-bidi-protocol@1.0.2: {}
 
-  webdriver@10.2.0(proxy-agent@8.0.3)(yauzl@3.4.0):
+  webdriver@10.3.0(proxy-agent@8.0.3)(yauzl@3.4.0):
     dependencies:
       '@types/node': 22.20.5
       '@types/ws': 8.18.2
-      '@wdio/config': 10.2.0(proxy-agent@8.0.3)(yauzl@3.4.0)
-      '@wdio/logger': 10.2.0
-      '@wdio/protocols': 10.2.0
-      '@wdio/types': 10.2.0
-      '@wdio/utils': 10.2.0(proxy-agent@8.0.3)(yauzl@3.4.0)
-      deepmerge-ts: 8.0.2
+      '@wdio/config': 10.3.0(proxy-agent@8.0.3)(yauzl@3.4.0)
+      '@wdio/logger': 10.3.0
+      '@wdio/protocols': 10.3.0
+      '@wdio/types': 10.3.0
+      '@wdio/utils': 10.3.0(proxy-agent@8.0.3)(yauzl@3.4.0)
+      deepmerge-ts: 9.0.0
       https-proxy-agent: 9.1.0
       undici: 8.13.1
       ws: 8.23.1
@@ -7248,31 +7252,29 @@ snapshots:
       - utf-8-validate
       - yauzl
 
-  webdriverio@10.2.0(proxy-agent@8.0.3)(puppeteer-core@26.0.0(proxy-agent@8.0.3)(yauzl@3.4.0))(yauzl@3.4.0):
+  webdriverio@10.3.0(proxy-agent@8.0.3)(puppeteer-core@26.0.0(proxy-agent@8.0.3)(yauzl@3.4.0))(yauzl@3.4.0):
     dependencies:
       '@types/node': 22.20.5
       '@types/sinonjs__fake-timers': 15.0.1
-      '@wdio/config': 10.2.0(proxy-agent@8.0.3)(yauzl@3.4.0)
-      '@wdio/logger': 10.2.0
-      '@wdio/protocols': 10.2.0
-      '@wdio/repl': 10.2.0
-      '@wdio/types': 10.2.0
-      '@wdio/utils': 10.2.0(proxy-agent@8.0.3)(yauzl@3.4.0)
+      '@wdio/config': 10.3.0(proxy-agent@8.0.3)(yauzl@3.4.0)
+      '@wdio/logger': 10.3.0
+      '@wdio/protocols': 10.3.0
+      '@wdio/repl': 10.3.0
+      '@wdio/types': 10.3.0
+      '@wdio/utils': 10.3.0(proxy-agent@8.0.3)(yauzl@3.4.0)
       archiver: 8.0.0
       aria-query: 5.3.2
       cheerio: 1.2.0
       css-shorthand-properties: 1.1.2
       css-value: 0.0.1
-      grapheme-splitter: 1.0.4
       htmlfy: 0.8.1
-      is-plain-obj: 4.1.0
       jszip: 3.10.2
       lodash.clonedeep: 4.5.0
       query-selector-shadow-dom: 1.0.1
       rgb2hex: 0.2.5
       serialize-error: 13.0.2
       urlpattern-polyfill: 10.1.0
-      webdriver: 10.2.0(proxy-agent@8.0.3)(yauzl@3.4.0)
+      webdriver: 10.3.0(proxy-agent@8.0.3)(yauzl@3.4.0)
     optionalDependencies:
       puppeteer-core: 26.0.0(proxy-agent@8.0.3)(yauzl@3.4.0)
     transitivePeerDependencies:

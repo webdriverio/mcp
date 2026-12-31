@@ -49,7 +49,7 @@ The interaction layer is already shared: v4 routes snapshots, refs and actions t
 | `@wdio/snapshot` | Page-tree collection, refs, selector candidates, native XML parsing, text output, diffs | — |
 | `@wdio/elements` | The JSON element format (ranked locators per element), kept for compatibility, then deprecated | `@wdio/snapshot` — since 1.3.0 an optional peer dependency, `^10.2.0` (devtools #429; `packages/elements/package.json:54`, `:58-59`) |
 | devtools | Capture, trace format, player, dashboard, framework adapters (WebdriverIO, Selenium, Nightwatch, Python) | `@wdio/snapshot` |
-| `@wdio/session` | Launch (targets, cloud, config files, tunnels), page model, actions, code export, daemon; **emits** action events *(not implemented: the agent has no `onAction` or emitter, only the pull-style `history` getter at `packages/wdio-session/src/agent.ts:228`; Chain B step 1)* | `@wdio/snapshot` |
+| `@wdio/session` | Launch (targets, cloud, config files, tunnels), page model, actions, code export, daemon; **emits** action events *(`onAction`, released in 10.3.0, webdriverio/webdriverio#16466; Chain B step 1)* | `@wdio/snapshot` |
 | `@wdio/mcp` | Transport, toolsets, tool descriptions, resources, docs search, multiple sessions for sub-agents | session, devtools-service |
 
 Anything a non-MCP consumer could use lives below MCP. MCP composes those packages and shapes tools.
@@ -90,7 +90,7 @@ Work MCP can do now, without waiting on other repos. It shrinks v5 to integratio
      today does not close them.
    - Session has no cloud result marking and no pass/fail notion at close, for any provider (rows 11a–11f).
    - Session starts and stops a tunnel for BrowserStack only; for Sauce Labs, TestMu and TestingBot it sets the
-     capability and the user must start the tunnel (rows 10b–10e).
+     capability and the user must start the tunnel (rows 10b–10e). Open PRs: webdriverio/webdriverio#16778 (start and stop), webdriverio/webdriverio#16777 (BrowserStack reuse).
    - Session cannot attach to an existing session by id (row 7a). This needs no session change: on real Chrome,
      webdriverio `attach()` followed by `createAgentSession` gave a working snapshot (2026-11-15; with caps-only attach
      `isBidi` was false, and BiDi-dependent features were not checked), so MCP's `attach_session` keeps
@@ -105,7 +105,7 @@ Work MCP can do now, without waiting on other repos. It shrinks v5 to integratio
    - named and routable sessions (`src/session/routing.ts`).
    - Tunnels: the `tunnel` parameter (`src/tools/session.tool.ts:84`) is the only contract. The legacy
      `browserstackLocal`/`saucelabsLocal`/`testmuLocal` aliases were removed by #182 (`982d6e7`).
-5. **Drafted, not filed: `v5-upstream-issue-drafts.md`.** The paste-ready version is `v5-upstream-issues-to-file.md`: 17 issues, 9 in `webdriverio/webdriverio` (S1–S6, W1–W3) and 8 in `webdriverio/devtools` (D1–D8). **File the
+5. **Drafted, not filed: `v5-upstream-issue-drafts.md`.** The paste-ready version is `v5-upstream-issues-to-file.md`: 12 issues to file, 5 in `webdriverio/webdriverio` (S3, S5, S6, W1, W2; S4 filed, open PR webdriverio/webdriverio#16779; S7–S12 have open PRs webdriverio/webdriverio#16778, webdriverio/webdriverio#16777, webdriverio/webdriverio#16780, webdriverio/webdriverio#16781, webdriverio/webdriverio#16782, webdriverio/webdriverio#16783; S1 partly and S2 fully released in 10.3.0) and 7 in `webdriverio/devtools` (D1–D5, D7, D8). **File the
    devtools contract as issues**, so they become release criteria instead of v5 surprises. Behaviour measured with
    `@wdio/devtools-service` 11.2.0 in `devtools-trace-probe-results.md` (one machine, each probe run once):
    - a supported way to select trace mode. `setupForDevtools()` constructs the service without options
@@ -148,7 +148,7 @@ Work MCP can do now, without waiting on other repos. It shrinks v5 to integratio
      page, and session has no in-page script action to route it to. Session's `exec` is a different capability: WebdriverIO
      code in Node with `browser`, `$` and refs in scope, variables kept between calls (`src/actions/specs.ts:182-187`).
      It takes a code string and no script arguments, and its result has no `code`, only a history entry
-     (`src/actions/exec.ts:96-155`; `src/session.ts:405-415` appends that entry and strips it from the result). MCP has
+     (`src/actions/exec.ts:96-155`; `src/session.ts:405-415` appends that entry and strips it from the result). Open PR webdriverio/webdriverio#16779 adds both. MCP has
      no tool for it; `run-code-proposal.md` proposes one, `run_code`, next to `execute_script`. The mock
      tools — session's `mock` keeps its own registry in the session store (`src/actions/network.ts:114-118`), so routing
      only creation would leave two mock stores. `scroll` — session's uses `browser.scroll`, a wheel action
@@ -190,7 +190,7 @@ Work MCP can do now, without waiting on other repos. It shrinks v5 to integratio
 | Remove the `./snapshot` and `./trace` exports and the `wdio-show-trace` bin | In `package.json` `exports` and `bin` | Done: removed in v5 |
 | Trace via devtools recording session action events, one step per agent action; delete `src/trace/` | `src/trace/` holds recorder, state, tool-mapping, types, zip-writer | Chain A + B, devtools release |
 | **User-visible break:** the `trace` parameter's contract (Playwright-compatible zip in `.trace/`, vibium player) changes | Promised in `src/tools/session.tool.ts` `trace` descriptions | — |
-| Delete `src/providers/` except what `attach_session` and `provider: 'external'` need (Digital.ai only if the S3 port slips out of the gating release); `start_session` takes `target \| config \| provider` and hands it to session's plan builder | MCP's own provider table (5 cloud providers + local + external). `provider-parity-matrix.md` shows 49 of 56 behaviours partial or absent in session 10.2.0, so this row depends on more than a `./launch` export | `@wdio/session/launch` that closes the matrix gaps (issue drafts S1, S3) |
+| Delete `src/providers/` except what `attach_session` and `provider: 'external'` need (Digital.ai only if the S3 port slips out of the gating release); `start_session` takes `target \| config \| provider` and hands it to session's plan builder | MCP's own provider table (5 cloud providers + local + external). `provider-parity-matrix.md` shows 49 of 56 behaviours partial or absent in session 10.2.0, so this row depends on more than a `./launch` export | `@wdio/session/launch` (released in 10.3.0, `@experimental`) that closes the matrix gaps (S1 leftovers in open PRs webdriverio/webdriverio#16777, webdriverio/webdriverio#16778, webdriverio/webdriverio#16780; issue draft S3) |
 | Reduce `src/recording/code-generator.ts` (710 lines) to what session cannot generate; per-action code comes from the agent | Session returns code per action. Its only whole-file exporter (`run('export')`; `generateSpec`, `packages/wdio-session/src/export/spec.ts:244`, not exported from the package root) writes a `describe`/`it` spec on `@wdio/globals`, with no `remote()`, capabilities, cloud, Appium, Electron, attach or teardown. So it cannot replace the generator entirely. MCP keeps: the launch preamble for every runtime (`:156-286`) and teardown (`:709`); cloud hub, tunnel and status code (`:382-394`, `:457-707`); the Electron header (`:427-445`); the attach file shape (`:40-120`, `:447-455`); the session-transition sentinel (`:137-140`); the `$`/`$$` shim (`:134`, `:413-415`); and the per-step cases for coordinate gestures (`:301-312`), Electron (`:318-322`, `:357-368`), mocks (`:323-356`) and web extensions (`:369-376`) | A session code exporter with a launch preamble (issue draft S5); until then MCP keeps the reduced generator |
 
 **Decided (2026-11-15): one launch path for session-backed targets.** v5 `start_session` goes `buildPlan` → `launch` → `createAgentSession`, with no fallback to the v4 launch code. MCP becomes a protocol layer without its own launch logic. MCP keeps these outside that path: `attach_session` (calls webdriverio `attach()`, see the attach finding above), `provider: 'external'` (`src/providers/external.provider.ts`), and Digital.ai (`src/providers/cloud/digitalai.provider.ts`) only if the S3 port slips out of the gating session release. Chain B step 2 puts that port inside the gate, so no Digital.ai exception is expected at release. The code generator's launch preamble is generation, not launch; see the code-generator row above.
@@ -220,13 +220,13 @@ is answered).
 
 1. **Done in 10.2.0** (webdriverio #16344). `@wdio/snapshot` and `@wdio/session` list `webdriverio` under
    `peerDependencies` as `^10.0.0` (`packages/wdio-snapshot/package.json:43-44`, `packages/wdio-session/package.json:80`,
-   `:86`); the `workspace:*` entry is now a `devDependency` in both. Still true: session's `./launch` is not exported,
-   and the planner `buildPlan` is internal (`packages/wdio-session/src/targets/index.ts:39`).
+   `:86`); the `workspace:*` entry is now a `devDependency` in both. At 10.2.0 session's `./launch` was not exported,
+   and the planner `buildPlan` was internal (`packages/wdio-session/src/targets/index.ts:39`); 10.3.0 exports `@wdio/session/launch` (@experimental, webdriverio/webdriverio#16464).
 2. **Done.** devtools #429 (snapshot-backed `@wdio/elements`) is merged and released as `@wdio/elements` 1.3.0.
 3. Open. Feasibility check of `collectScript()`, then devtools captures trace snapshots with it.
 4. Open. devtools deletes `core/locators` and `element-scripts`.
 
-**Chain B — engine (critical path), S1 and S2 in review upstream (webdriverio/webdriverio#16464, #16466); S3 not started:**
+**Chain B — engine (critical path), S1 partly and S2 fully released in @wdio/session 10.3.0 (webdriverio/webdriverio#16464, #16466; `./launch` is @experimental); S3 not started:**
 
 1. Design session's `launch` API (against the parity matrix, including hook/service injection) and the action-event
    schema.
@@ -260,7 +260,7 @@ After #429, `packages/core/src/action-snapshot.ts` on devtools `main` still impo
 | Package | Version MCP v5 pins | Gate |
 | --- | --- | --- |
 | `@wdio/snapshot` | 10.2.0 | peerDependency change published — met |
-| `@wdio/session` | TBD | own webdriverio dependency fixed — met in 10.2.0; `./launch` + action events published — still missing |
+| `@wdio/session` | TBD | own webdriverio dependency fixed — met in 10.2.0; `./launch` + action events released in 10.3.0 (launch is @experimental) |
 | `@wdio/devtools-service` | TBD | accepts session events; acceptance criteria met — 11.2.0 does not meet them (`devtools-trace-probe-results.md`), though it peers on webdriverio 10 |
 | `@wdio/elements` | not a direct dependency | transitive through devtools-service only |
 
@@ -295,7 +295,7 @@ The devtools release MCP v5 adopts must not regress these, relative to MCP's cur
   (`packages/service/src/standalone.ts:46`), and the service defaults to `mode: 'live'`
   (`packages/service/src/index.ts:254`). Confirmed by measurement on 11.2.0: no trace is written, with or without
   `wdio:devtoolsOptions.mode` (probes P1b, P2).
-- **`@wdio/session/launch` does not exist.** Unchanged at 10.2.0: `wdio-session` exports `.`, `./cli`, `./daemon`,
+- **`@wdio/session/launch` is @experimental from 10.3.0.** At 10.2.0 it did not exist: `wdio-session` exported `.`, `./cli`, `./daemon`,
   `./agent` and `./package.json` (`packages/wdio-session/package.json:10-30`).
 - **The snapshot peerDependency affects MCP — resolved in 10.2.0.** The published exact pin would have pulled a second
   `webdriverio` next to MCP's own once devtools-service is in MCP's tree. With the peer range in place, the probe
