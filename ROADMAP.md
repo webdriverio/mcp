@@ -58,7 +58,7 @@ See the [v5 plan](docs/architecture/v5-proposal.md), "Open decisions".
 | Item | Status |
 | --- | --- |
 | B1. In-process launch API with hook injection (S1) and the action-event schema (S2) | S2 released and S1 partly released in `@wdio/session` 10.3.0 (`/launch` is `@experimental`); adoption still depends on decision 1 |
-| B2. `@wdio/session` release with `@wdio/session/launch` and the Digital.ai provider (S3) | partly met by 10.3.0: `/launch` shipped; S3 (Digital.ai) not yet in a release, and Digital.ai stays outside the launch path only if S3 misses the gating release; S1 tunnel and Electron leftovers, plus the mobile-plan, cloud-Safari and attach result-marking and hub/auth gaps, unshipped (drafted as S7-S12) |
+| B2. `@wdio/session` release with `@wdio/session/launch` and the Digital.ai provider (S3) | partly met by 10.3.0: `/launch` shipped; S3 (Digital.ai) not yet in a release, and Digital.ai stays outside the launch path only if S3 misses the gating release; S1 tunnel and Electron leftovers, plus the mobile-plan, cloud-Safari and attach result-marking and hub/auth gaps, unshipped (open PRs: S7 webdriverio/webdriverio#16778, S8 webdriverio/webdriverio#16777, S9 webdriverio/webdriverio#16780, S10 webdriverio/webdriverio#16781, S11 webdriverio/webdriverio#16782, S12 webdriverio/webdriverio#16783) |
 | B3. Devtools accepts session action events (D7) | blocked on decision 2 |
 | B4. Devtools release that meets the trace acceptance criteria (upstream issues D1-D5, D8) | blocked on devtools |
 
@@ -76,7 +76,7 @@ Detail: the [v5 plan](docs/architecture/v5-proposal.md), section "v5".
 
 ## Upstream defects, not blocking
 
-S4 (`exec` code and arguments), S6 (TypeScript in generated frame code), W1 and W2 (webdriverio; W3 has an open fix in webdriverio/webdriverio#16715). See the [upstream issue list](docs/architecture/v5-upstream-issues-to-file.md).
+S4 (`exec` code and arguments; open PR webdriverio/webdriverio#16779), S6 (TypeScript in generated frame code), W1 and W2 (webdriverio; W3 has an open fix in webdriverio/webdriverio#16715). See the [upstream issue list](docs/architecture/v5-upstream-issues-to-file.md).
 
 ## After v5
 

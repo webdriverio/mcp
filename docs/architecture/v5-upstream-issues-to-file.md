@@ -1,21 +1,21 @@
 # `@wdio/mcp` v5 — upstream issues to file
 
-Status: S4 filed as webdriverio/webdriverio#16493 (open, no PR yet). S1 shipped in part in @wdio/session 10.3.0 (#16464) and S2 shipped (#16466); neither is filed again. The S1 leftovers (Sauce Labs, TestMu and TestingBot tunnels, BrowserStack tunnel reuse, the Electron start) are drafted as S7, S8 and S9. Not filed: W3 (open PR webdriverio/webdriverio#16715 fixes it); D6 (fixed by webdriverio/devtools#597, merged 2026-11-26, issue webdriverio/devtools#596; its `setupForDevtools` typing part may remain, unverified on 11.5.0); and the `tb://` app-ref rejection at `build/launch.js:1218` of @wdio/session 10.3.0 (open PR webdriverio/webdriverio#16621 fixes it). Paste each section's title and body into the repo named in the table. 11 items go to `webdriverio/webdriverio` (S3, S5, S6, S7-S12, W1, W2) and 7 to `webdriverio/devtools` (D1-D5, D7, D8). The `<ID> —` heading prefix is not pasted. Cross-references (for example "see the launch API issue") get real issue numbers back-filled after filing. Labels are suggestions; non-maintainers may not be able to set them.
+Status: S4 filed as webdriverio/webdriverio#16493 (open, with open PR webdriverio/webdriverio#16779). S1 shipped in part in @wdio/session 10.3.0 (#16464) and S2 shipped (#16466); neither is filed again. The S1 leftovers (Sauce Labs, TestMu and TestingBot tunnels, BrowserStack tunnel reuse, the Electron start) were drafted as S7, S8 and S9. S7-S12 are not filed as issues, because they have open PRs (S7 webdriverio/webdriverio#16778, S8 webdriverio/webdriverio#16777, S9 webdriverio/webdriverio#16780, S10 webdriverio/webdriverio#16781, S11 webdriverio/webdriverio#16782, S12 webdriverio/webdriverio#16783). Not filed: W3 (open PR webdriverio/webdriverio#16715 fixes it); D6 (fixed by webdriverio/devtools#597, merged 2026-11-26, issue webdriverio/devtools#596; its `setupForDevtools` typing part may remain, unverified on 11.5.0); and the `tb://` app-ref rejection at `build/launch.js:1218` of @wdio/session 10.3.0 (open PR webdriverio/webdriverio#16621 fixes it). Paste each section's title and body into the repo named in the table. 5 items go to `webdriverio/webdriverio` (S3, S5, S6, W1, W2) and 7 to `webdriverio/devtools` (D1-D5, D7, D8). The `<ID> —` heading prefix is not pasted. Cross-references (for example "see the launch API issue") get real issue numbers back-filled after filing. Labels are suggestions; non-maintainers may not be able to set them.
 
 | ID | Title | Repo | Label |
 | --- | --- | --- | --- |
 | S1 | Export an in-process launch API (`@wdio/session/launch`) with hook injection (partly released in 10.3.0) | `webdriverio/webdriverio` | `Enhancement` |
 | S2 | Emit action events from `AgentSession` (`onAction` option or an emitter) (released in 10.3.0) | `webdriverio/webdriverio` | `Enhancement` |
 | S3 | Add Digital.ai as a cloud provider | `webdriverio/webdriverio` | `Enhancement` |
-| S4 | `exec` action: return `code` in the result and accept arguments (filed as webdriverio/webdriverio#16493, open, no PR yet) | `webdriverio/webdriverio` | `Enhancement` |
+| S4 | `exec` action: return `code` in the result and accept arguments (filed as webdriverio/webdriverio#16493, open PR webdriverio/webdriverio#16779) | `webdriverio/webdriverio` | `Enhancement` |
 | S5 | Public exporter for a standalone script with a launch preamble | `webdriverio/webdriverio` | `Enhancement` |
 | S6 | Agent-generated frame code is TypeScript, not JavaScript | `webdriverio/webdriverio` | `Bug 🐛` |
-| S7 | Start and stop tunnels for Sauce Labs, TestMu and TestingBot in `launch` | `webdriverio/webdriverio` | `Enhancement` |
-| S8 | BrowserStack Local tunnel starts with `force: true` and never reuses a running tunnel | `webdriverio/webdriverio` | `Bug 🐛` |
-| S9 | Electron cannot start from `electronRootDir` or capability service options alone | `webdriverio/webdriverio` | `Enhancement` |
-| S10 | Mobile plan rejects an app or package given only in `--capabilities` | `webdriverio/webdriverio` | `Bug 🐛` |
-| S11 | Cloud Safari is rejected on a non-macOS host | `webdriverio/webdriverio` | `Bug 🐛` |
-| S12 | Mark the result of an attached cloud session, and resolve cloud hub and auth without `buildPlan` | `webdriverio/webdriverio` | `Enhancement` |
+| S7 | Start and stop tunnels for Sauce Labs, TestMu and TestingBot in `launch` (do not file: open PR webdriverio/webdriverio#16778) | `webdriverio/webdriverio` | `Enhancement` |
+| S8 | BrowserStack Local tunnel starts with `force: true` and never reuses a running tunnel (do not file: open PR webdriverio/webdriverio#16777) | `webdriverio/webdriverio` | `Bug 🐛` |
+| S9 | Electron cannot start from `electronRootDir` or capability service options alone (do not file: open PR webdriverio/webdriverio#16780) | `webdriverio/webdriverio` | `Enhancement` |
+| S10 | Mobile plan rejects an app or package given only in `--capabilities` (do not file: open PR webdriverio/webdriverio#16781) | `webdriverio/webdriverio` | `Bug 🐛` |
+| S11 | Cloud Safari is rejected on a non-macOS host (do not file: open PR webdriverio/webdriverio#16782) | `webdriverio/webdriverio` | `Bug 🐛` |
+| S12 | Mark the result of an attached cloud session, and resolve cloud hub and auth without `buildPlan` (do not file: open PR webdriverio/webdriverio#16783) | `webdriverio/webdriverio` | `Enhancement` |
 | D1 | Standalone: `setupForDevtools()` cannot select trace mode | `webdriverio/devtools` | `bug` |
 | D2 | Trace mode writes "DevTools trace saved to …" to stdout | `webdriverio/devtools` | `bug` |
 | D3 | Console and stream patching is process-wide and never restored | `webdriverio/devtools` | `bug` |
@@ -33,7 +33,7 @@ Status: S4 filed as webdriverio/webdriverio#16493 (open, no PR yet). S1 shipped 
 ### S1 — Export an in-process launch API (`@wdio/session/launch`) with hook injection
 
 **Problem:** `@wdio/session` can plan and start a browser for a target, a `wdio.conf` or a cloud provider, but only its CLI and daemon can reach that code; an in-process caller must keep its own copy of the target and provider logic.
-**Proposal:** Export `buildPlan` and `launch` from `@wdio/session/launch`; `launch` accepts caller hooks/services and extra `remote()` options; make the daemon-only setup (viewport, headless user agent, initial navigation, driver process-group kill, bounded `deleteSession`, close-all, replace ordering) available in-process; add per-close detach, cloud result marking at close, and tunnel start/stop with generated names and reuse for Sauce Labs, TestMu and TestingBot. Optional: a fail-fast wait for `debuggerAddress` (polls `/json/version` for up to 10 s; about 150-200 ms per attach; not race-proofing). 10.3.0 did not ship tunnel start/stop for Sauce Labs, TestMu or TestingBot, BrowserStack tunnel reuse, or the Electron start from `electronRootDir` or capability service options alone.
+**Proposal:** Export `buildPlan` and `launch` from `@wdio/session/launch`; `launch` accepts caller hooks/services and extra `remote()` options; make the daemon-only setup (viewport, headless user agent, initial navigation, driver process-group kill, bounded `deleteSession`, close-all, replace ordering) available in-process; add per-close detach, cloud result marking at close, and tunnel start/stop with generated names and reuse for Sauce Labs, TestMu and TestingBot. Optional: a fail-fast wait for `debuggerAddress` (polls `/json/version` for up to 10 s; about 150-200 ms per attach; not race-proofing). 10.3.0 did not ship tunnel start/stop for Sauce Labs, TestMu or TestingBot, BrowserStack tunnel reuse, or the Electron start from `electronRootDir` or capability service options alone. Open PRs: webdriverio/webdriverio#16778 (tunnels), webdriverio/webdriverio#16777 (BrowserStack reuse), webdriverio/webdriverio#16780 (Electron).
 Default and naming drifts to decide:
 - Naming: session uses `LT_USERNAME`, `LT_ACCESS_KEY` and `LT:Options` (`src/targets/cloud.ts:98-100`); MCP uses `TESTMU_USERNAME`, `TESTMU_ACCESS_KEY` and `lt:options` (`src/providers/cloud/testmu.provider.ts:19-20`, `:48`).
 - Sauce Labs default region: session uses `us-west-1` (`src/targets/cloud.ts:141`); MCP uses `eu-central-1` (`src/providers/cloud/saucelabs.provider.ts:15`, `:138`).
@@ -58,6 +58,8 @@ Default and naming drifts to decide:
 
 ### S4 — `exec` action: return `code` in the result and accept arguments
 
+**Filed:** webdriverio/webdriverio#16493; open PR webdriverio/webdriverio#16779.
+
 **Problem:** Other agent actions return the WebdriverIO code they ran in `AgentActionResult.code`; `exec` records its code in history but does not return it, so callers building a script from action results must special-case `exec`. `exec` also takes only source text, so values must be serialised into the code string.
 **Proposal:** `exec` sets `code` on its result to the text it records (absent when nothing is recorded, e.g. `history: false` or read-only code); accept an optional `args` array the code can read (JSON values at minimum); recorded and returned code runs standalone when `args` are passed (inlined or declared); `agent.run('exec', …)` accepts the input `exec` reads (today its typed arguments are the CLI's `e` and `file`, while `exec` reads `code`, so a typed call runs empty code); `run`/`runAction` accept a timeout that reaches `exec`'s `$timeout`.
 **Evidence:** `@wdio/session` 10.2.0 (tag `v10.2.0`): `exec` returns `{ text, data, files, history }` (`src/actions/exec.ts:150-155`); `dispatch` appends `outcome.history` then removes it from the returned object (`src/session.ts:405-415`); `AgentActionResult.code` is optional (`src/agent/types.ts:62`); the spec declares `e`, `file` and `history` (`src/actions/specs.ts:188-191`), `exec` reads `args.code` (`src/actions/exec.ts:97`) and only the CLI maps one to the other (`src/cli/command.ts:260-283`); the agent dispatches without `opts.timeout` (`src/agent.ts:131-132`), so `$timeout` is unset (`src/session.ts:324`) and `exec` has no time bound (`src/actions/exec.ts:72-75`).
@@ -76,11 +78,15 @@ Default and naming drifts to decide:
 
 ### S7 — Start and stop tunnels for Sauce Labs, TestMu and TestingBot in `launch`
 
+**Do not file:** open PR webdriverio/webdriverio#16778.
+
 **Problem:** For `tunnel: true`, `launch` starts only the BrowserStack Local tunnel. For the other three providers it adds a plan note asking the caller to start the tunnel first (`src/targets/cloud.ts:398`), and `startCloudTunnel` returns a no-op for any tunnel package other than `browserstack-local` (`src/targets/cloud.ts:466`).
 **Proposal:** Start and stop the sauce-connect, TestMu/LambdaTest and TestingBot tunnels inside `launch`, with the same lifecycle as the BrowserStack tunnel. Motivation: MCP's v5 `start_session` goes through `launch`, so these providers would otherwise need MCP-side tunnel code.
 **Evidence:** `@wdio/session` 10.3.0 (tag `v10.3.0`, paths under `packages/wdio-session/`): `src/targets/cloud.ts:398` (plan note instead of a start); `src/targets/cloud.ts:466` (no-op for non-BrowserStack tunnel packages).
 
 ### S8 — BrowserStack Local tunnel starts with `force: true` and never reuses a running tunnel
+
+**Do not file:** open PR webdriverio/webdriverio#16777.
 
 **Problem:** `startCloudTunnel` starts the tunnel with `force: true` (`src/targets/cloud.ts:476`). The browserstack-local README says `force` kills other running Browserstack Local instances. Nothing reuses a tunnel that is already running. Inferred, not reproduced: that a concurrent session's tunnel is killed when a second session starts.
 **Proposal:** Reuse a running tunnel with the same `localIdentifier` instead of starting another, and pass `force` only when the caller asks for it.
@@ -88,11 +94,15 @@ Default and naming drifts to decide:
 
 ### S9 — Electron cannot start from `electronRootDir` or capability service options alone
 
+**Do not file:** open PR webdriverio/webdriverio#16780.
+
 **Problem:** `electronPlan` requires an app path (`src/targets/electron.ts:54`), and the session is started with `rootDir: plan.cwd` (`src/targets/electron.ts:146`). An Electron session therefore cannot start from `electronRootDir` or the service options in capabilities alone.
 **Proposal:** When no app path is given, start the Electron session from `electronRootDir` or the capability service options, and pass that directory as `rootDir`.
 **Evidence:** `@wdio/session` 10.3.0 (tag `v10.3.0`, paths under `packages/wdio-session/`): `src/targets/electron.ts:54`; `src/targets/electron.ts:146`.
 
 ### S10 — Mobile plan rejects an app or package given only in `--capabilities`
+
+**Do not file:** open PR webdriverio/webdriverio#16781.
 
 **Problem:** The Android and iOS app checks (`src/targets/mobile.ts:105`, `:112`) run before `--capabilities` is merged (`src/targets/index.ts:114`), so an app or package given only via `--capabilities` (including `appium:options`) is rejected with a usage error. A mobile plan with no app, no `--package` / `--bundle-id` and no `--browser` is rejected by the same check, and that stays by design. `noReset` with one of those flags already works.
 **Proposal:** Run the app check on the merged capabilities: a top-level `browserName`, or an app, `appPackage` (Android) or `bundleId` (iOS), also inside `appium:options`, is enough. The rejection applies only when none applies. With `--provider`, an existing local file in `appium:app` from `--capabilities` is now rejected, since it must be uploaded first. `sauce-storage:` is now treated as remote by `isRemoteApp`; v10.3.0 fails with "App not found" for `--app sauce-storage:…` with `--provider` (without a provider it is accepted, and a `--capabilities` value never reaches the upload step). `--app` now goes through `isRemoteApp`, so `tb:` is accepted too; v10.3.0's `appPath` (`src/targets/mobile.ts:36`) has no `tb:` and fails with "App not found".
@@ -100,11 +110,15 @@ Default and naming drifts to decide:
 
 ### S11 — Cloud Safari is rejected on a non-macOS host
 
+**Do not file:** open PR webdriverio/webdriverio#16782.
+
 **Problem:** `browserPlan` throws `Safari sessions require macOS.` for any Safari target on a non-macOS host (`src/targets/browser.ts:46`). That check runs before the cloud provider is applied (`src/targets/index.ts:74`), so a cloud Safari plan from a Linux or Windows host is rejected.
 **Proposal:** Apply the macOS check to local plans only.
 **Evidence:** `@wdio/session` 10.3.0 (tag `v10.3.0`, paths under `packages/wdio-session/`): `src/targets/browser.ts:46`; `src/targets/index.ts:74`.
 
 ### S12 — Mark the result of an attached cloud session, and resolve cloud hub and auth without `buildPlan`
+
+**Do not file:** open PR webdriverio/webdriverio#16783.
 
 **Problem:** A caller attaching to an existing cloud session cannot mark its result through @wdio/session. `markResult` is declared only on the object `launch()` returns (`src/targets/launch.ts:33`, `:216`), and `markCloudResult` needs an `OpenPlan` (`src/targets/cloud.ts:433`). The hub URL and auth come only from `provider.hub` inside `applyCloudProvider` (`src/targets/cloud.ts:376`, `:417`), which `buildPlan` calls. That call also uploads a local app file and resolves the tunnel package; it does not start the tunnel (`src/targets/cloud.ts:391`, `:407`, `:464`). Motivation: MCP's `attach_session` needs both for cloud sessions.
 **Proposal:** (a) Let `markResult` run for an attached cloud session. (b) Export a way to get a cloud provider's hub URL and auth without `buildPlan`'s side effects (app upload, tunnel package resolution).
