@@ -179,8 +179,8 @@ describe('recording the code the agent ran', () => {
 });
 
 describe('recording execute_script', () => {
-  const pageEl = { isExisting: vi.fn(async () => true) };
-  const fakeBrowser = { execute: vi.fn(async () => 1), $: vi.fn(async (sel: string) => (sel === '#btn' ? pageEl : { isExisting: async () => false })) };
+  const pageEl = { elementId: 'el-btn' };
+  const fakeBrowser = { execute: vi.fn(async () => 1), $: vi.fn(async (sel: string) => (sel === '#btn' ? pageEl : { error: new Error(`not found: ${sel}`) })) };
 
   beforeEach(() => {
     getState().browsers.set('s1', fakeBrowser as unknown as WebdriverIO.Browser);
@@ -188,20 +188,22 @@ describe('recording execute_script', () => {
     fakeBrowser.$.mockClear();
   });
 
-  it('records the wrapped body and an element-resolved selector arg as await browser.$', async () => {
+  it('records the wrapped body and an explicit { selector } arg as await browser.$, keeping plain strings as strings', async () => {
     const script = 'const r = await fetch("/a"); return r.status';
-    await record('execute_script', executeScriptTool, { script, args: ['#btn', 'plain', 3] });
-    expect(fakeBrowser.execute).toHaveBeenCalledWith(`return (async () => {\n${script}\n})()`, pageEl, 'plain', 3);
+    await record('execute_script', executeScriptTool, { script, args: [{ selector: '#btn' }, '#btn', 'plain', 3] });
+    expect(fakeBrowser.$).toHaveBeenCalledTimes(1);
+    expect(fakeBrowser.$).toHaveBeenCalledWith('#btn');
+    expect(fakeBrowser.execute).toHaveBeenCalledWith(`return (async () => {\n${script}\n})()`, pageEl, '#btn', 'plain', 3);
     expect(history.steps[0].code).toEqual([
-      "await browser.execute('return (async () => {\\n" + script + "\\n})()', await browser.$('#btn'), \"plain\", 3);",
+      "await browser.execute('return (async () => {\\n" + script + "\\n})()', await browser.$('#btn'), \"#btn\", \"plain\", 3);",
     ]);
     expect(generateCode(history)).toContain(history.steps[0].code![0]);
   });
 
-  it('records mobile scripts and args unchanged, without resolving selectors', async () => {
+  it('records mobile scripts and args unchanged, without resolving { selector } objects', async () => {
     getState().browsers.set('s1', fakeBrowser as unknown as WebdriverIO.Browser);
-    await record('execute_script', executeScriptTool, { script: 'mobile: noop', args: ['#btn'] });
+    await record('execute_script', executeScriptTool, { script: 'mobile: noop', args: [{ selector: '#btn' }, '#btn'] });
     expect(fakeBrowser.$).not.toHaveBeenCalled();
-    expect(history.steps[0].code).toEqual(['await browser.execute(\'mobile: noop\', "#btn");']);
+    expect(history.steps[0].code).toEqual(['await browser.execute(\'mobile: noop\', {\n    "selector": "#btn"\n  }, "#btn");']);
   });
 });
