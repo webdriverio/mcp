@@ -1,5 +1,13 @@
 # Changelog
 
+## [4.4.2](https://github.com/webdriverio/mcp/compare/v4.4.1...v4.4.2) (2027-01-01)
+
+### Bug Fixes
+
+* **local-appium:** pass browserName and disable auto-detach for mobile browsers ([#252](https://github.com/webdriverio/mcp/issues/252)) ([5b039f4](https://github.com/webdriverio/mcp/commit/5b039f4fe33fb2e318053ae118870fe92c58011d))
+* **resources:** keep cloud access keys out of tool and resource output ([#267](https://github.com/webdriverio/mcp/issues/267)) ([581c2bc](https://github.com/webdriverio/mcp/commit/581c2bcff5b5552b65658fab491630d74a8a5a8a))
+* **tools:** keep WebdriverIO's default drag duration in drag_and_drop ([#262](https://github.com/webdriverio/mcp/issues/262)) ([825971e](https://github.com/webdriverio/mcp/commit/825971e1c8d2cc126e0080daa9fe56210a0d9b5b))
+
 ## [4.4.1](https://github.com/webdriverio/mcp/compare/v4.4.0...v4.4.1) (2026-12-26)
 
 ### Bug Fixes

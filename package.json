@@ -6,7 +6,7 @@
     "type": "git",
     "url": "git://github.com/webdriverio/mcp.git"
   },
-  "version": "4.4.1",
+  "version": "4.4.2",
   "description": "WebdriverIO MCP server: automate browsers, Electron desktop apps and iOS/Android apps via Appium",
   "keywords": [
     "mcp",
