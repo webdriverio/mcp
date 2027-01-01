@@ -1,5 +1,6 @@
 import type { SessionProvider, ConnectionConfig } from './types';
 import type { NetworkLogsMode } from '../session/state';
+import { ACTION_TIMEOUT_MS } from '../session/agent';
 
 const BIDI_RESPONSE_TIMEOUT_MS = 30_000;
 // Aborts hung classic commands natively and never replays a timed-out command; longer than the 30s action/BiDi timeouts.
@@ -109,6 +110,8 @@ export class LocalBrowserProvider implements SessionProvider {
       'ms:edgeOptions': this.mergeCapabilityOptions(capabilities['ms:edgeOptions'], userCapabilities['ms:edgeOptions']),
       'ms:loggingPrefs': this.mergeCapabilityOptions(capabilities['ms:loggingPrefs'], userCapabilities['ms:loggingPrefs']),
       'moz:firefoxOptions': this.mergeCapabilityOptions(capabilities['moz:firefoxOptions'], userCapabilities['moz:firefoxOptions']),
+      // Chromedriver holds every command on a page whose navigation never completes (a popup Chrome blocks) until this expires.
+      timeouts: this.mergeCapabilityOptions({ pageLoad: ACTION_TIMEOUT_MS }, userCapabilities.timeouts),
     };
 
     for (const [key, value] of Object.entries(mergedCapabilities)) {
@@ -152,6 +155,12 @@ export async function matchHeadedUserAgent(browser: WebdriverIO.Browser): Promis
   const current = await browser.execute(() => navigator.userAgent);
   if (typeof current !== 'string' || !current.includes(HEADLESS_TOKEN)) return;
   await browser.emulationSetUserAgentOverride({ userAgent: current.replace(HEADLESS_TOKEN, 'Chrome/') });
+}
+
+/** A visible Linux window needs an X or Wayland display; without one the browser fails with an opaque driver error. */
+export function assertDisplayAvailable(headless: boolean, env: NodeJS.ProcessEnv, platform: NodeJS.Platform): void {
+  if (headless || platform !== 'linux' || env.DISPLAY || env.WAYLAND_DISPLAY) return;
+  throw new Error('No display: DISPLAY and WAYLAND_DISPLAY are unset, so a visible browser cannot open. Start with headless: true, or set DISPLAY.');
 }
 
 export const localBrowserProvider = new LocalBrowserProvider();

@@ -1,5 +1,5 @@
 import { attach, remote } from 'webdriverio';
-import type { ToolCallback, CallToolResult } from '@modelcontextprotocol/server';
+import type { ServerContext, ToolCallback, CallToolResult } from '@modelcontextprotocol/server';
 import type { ToolDefinition } from '../types/tool';
 import { z } from 'zod';
 import type { NetworkLogsMode, SessionMetadata } from '../session/state';
@@ -10,14 +10,15 @@ import { activeSessionId, assertNameAvailable, resolveSession, runInSessionQueue
 import { withRecording } from '../recording/step-recorder';
 import { getProvider } from '../providers/registry';
 import { hasAppCapability } from '../config/appium.config';
-import { matchHeadedUserAgent, tracksDriverTree } from '../providers/local-browser.provider';
+import { assertDisplayAvailable, matchHeadedUserAgent, tracksDriverTree } from '../providers/local-browser.provider';
 import { coerceBoolean } from '../utils/zod-helpers';
+import { reportProgress } from '../utils/progress';
 import { startTrace, recordInitialNavigation } from '../trace/recorder.js';
 import { cleanupSessionRuntime, getElectronService } from '../electron/runtime.js';
 import { SessionError } from '@wdio/session/agent';
 import { pageReport, agentFor, withActionTimeout, errorResult } from '../session/agent';
 
-const TRACE_V5_NOTE = ' Format, location and player change in v5.';
+const TRACE_V5_NOTE = ' Format, location, player change in v5.';
 
 const platformEnum = z.enum(['browser', 'electron', 'ios', 'android']);
 const attachPlatformEnum = z.enum(['browser', 'ios', 'android']);
@@ -28,27 +29,27 @@ const uriScheme = z.string().regex(/^[A-Za-z][A-Za-z0-9+.-]*$/, 'Must be a URI s
 
 export const startSessionToolDefinition: ToolDefinition = {
   name: 'start_session',
-  description: 'Starts a browser, Electron app or mobile app session (closes the active one unless onExisting: "keep"). Browsers run headless at 1280x800 by default; pass navigationUrl to open a page right away. attach: true connects to a running Chrome via CDP.',
+  description: 'Starts a browser, Electron or mobile session. Browsers run headless at 1280x800 by default; attach: true connects to a running Chrome via CDP.',
   annotations: { title: 'Start Session', destructiveHint: false },
   sessionless: true,
   inputSchema: {
-    name: z.string().min(1).optional().describe('Name for this session, unique among live sessions. Target it from other tools with session: <name>.'),
-    onExisting: z.enum(['close', 'keep']).optional().default('close').describe('close (default) replaces the active session. keep is an explicit opt-in to run this session alongside the existing ones; the new session is NOT made the default when one exists, so target it with session: <name>.'),
-    provider: z.enum(['local', 'browserstack', 'saucelabs', 'testmu', 'testingbot', 'digitalai', 'external']).optional().default('local').describe('Default local. Cloud providers read credentials from env. external: a W3C WebDriver endpoint (webdriverConfig).'),
+    name: z.string().min(1).optional().describe('Unique name for this live session; target it with session: <name>.'),
+    onExisting: z.enum(['close', 'keep']).optional().default('close').describe('close (default) replaces the active session. keep runs alongside it, not made the default; target it with session: <name>.'),
+    provider: z.enum(['local', 'browserstack', 'saucelabs', 'testmu', 'testingbot', 'digitalai', 'external']).optional().default('local').describe('Default local; cloud providers read credentials from env; external connects to a W3C WebDriver endpoint in webdriverConfig.'),
     platform: platformEnum,
     browser: browserEnum.optional().describe('Required for platform browser'),
     browserVersion: z.string().optional().describe('Cloud only'),
     electronRootDir: z.string().min(1).optional().describe('Electron: project root for Builder/Forge discovery'),
-    electronDeeplinkScheme: uriScheme.optional().describe('Electron: URI scheme (no ":") allowed for trigger_electron_deeplink'),
-    os: z.string().optional().describe('Cloud browser OS, provider-native, passed as-is: BrowserStack "OS X"/"Windows", Sauce Labs and TestMu "macOS"/"Windows", TestingBot "SEQUOIA"/"WIN11"'),
-    osVersion: z.string().optional().describe('Cloud browser OS version, provider-native: BrowserStack and TestMu "Sequoia", Sauce Labs "15", Windows "11"; omit for TestingBot'),
+    electronDeeplinkScheme: uriScheme.optional().describe('Electron: URI scheme without ":", for trigger_electron_deeplink.'),
+    os: z.string().optional().describe('Cloud browser OS, provider-native, as-is: BrowserStack "OS X"/"Windows", Sauce/TestMu "macOS"/"Windows", TestingBot "SEQUOIA"/"WIN11".'),
+    osVersion: z.string().optional().describe('Cloud OS version, provider-native: BrowserStack/TestMu "Sequoia", Sauce "15", Windows "11"; omit for TestingBot.'),
     app: z.string().optional().describe('Cloud app URL from upload_app (bs://, storage:filename=, lt://, tb://, cloud:<name>)'),
     reporting: z.object({
       project: z.string().optional(),
       build: z.string().optional(),
       session: z.string().optional(),
     }).optional().describe('Cloud reporting labels'),
-    headless: coerceBoolean.optional().default(true),
+    headless: coerceBoolean.optional().default(true).describe('false: visible; needs display'),
     windowWidth: z.number().min(400).max(3840).optional().default(1280),
     windowHeight: z.number().min(400).max(2160).optional().default(800),
     deviceName: z.string().optional().describe('Mobile: device, emulator or simulator name (required)'),
@@ -64,7 +65,7 @@ export const startSessionToolDefinition: ToolDefinition = {
     noReset: coerceBoolean.optional(),
     fullReset: coerceBoolean.optional(),
     newCommandTimeout: z.number().min(0).optional().default(300).describe('Appium, seconds'),
-    trace: coerceBoolean.optional().default(false).describe('Save a Playwright-compatible trace zip to .trace/ on close_session' + TRACE_V5_NOTE),
+    trace: coerceBoolean.optional().default(false).describe('Playwright-compatible trace zip saved to .trace/ on close_session.' + TRACE_V5_NOTE),
     attach: coerceBoolean.optional().default(false).describe('Attach to a running Chrome (attachConfig, default localhost:9222)'),
     attachConfig: z.object({
       port: z.number().optional().default(9222),
@@ -83,11 +84,11 @@ export const startSessionToolDefinition: ToolDefinition = {
       protocol: z.string().optional(),
     }).optional().describe('Local Appium server'),
     region: z.enum(['us-west-1', 'eu-central-1', 'apac-southeast-1']).optional().default('eu-central-1').describe('Sauce Labs only'),
-    tunnel: z.union([z.literal('external'), coerceBoolean]).optional().default(false).describe('Cloud: true starts a tunnel, "external" uses a running one'),
+    tunnel: z.union([z.literal('external'), coerceBoolean]).optional().default(false).describe('Cloud: true starts a tunnel; "external" uses a running one.'),
     tunnelName: z.string().optional(),
     navigationUrl: z.string().optional().describe('URL to open after starting'),
-    networkLogs: networkLogsEnum.optional().describe('Local Chromium performance log capture (default from WDIO_MCP_NETWORK_LOGS or "none")'),
-    capabilities: z.record(z.string(), z.unknown()).optional().describe('Extra capabilities to merge, e.g. "wdio:electronServiceOptions"'),
+    networkLogs: networkLogsEnum.optional().describe('Local Chromium perf-log capture; default from WDIO_MCP_NETWORK_LOGS, else "none".'),
+    capabilities: z.record(z.string(), z.unknown()).optional().describe('Capabilities to merge, e.g. "wdio:electronServiceOptions".'),
   },
 };
 
@@ -282,7 +283,7 @@ async function waitForCDP(host: string, port: number, timeoutMs = 10000): Promis
   throw new Error(`Chrome did not expose CDP on ${host}:${port} within ${timeoutMs}ms`);
 }
 
-async function startBrowserSession(args: StartSessionArgs, defaultNetworkLogs: NetworkLogsMode = 'none'): Promise<CallToolResult> {
+async function startBrowserSession(args: StartSessionArgs, defaultNetworkLogs: NetworkLogsMode = 'none', ctx?: ServerContext): Promise<CallToolResult> {
   const {
     browser = 'chrome',
     headless = true,
@@ -302,8 +303,10 @@ async function startBrowserSession(args: StartSessionArgs, defaultNetworkLogs: N
 
   const headlessSupported = browser !== 'safari';
   const effectiveHeadless = headless && headlessSupported;
+  const providerName = args.provider ?? 'local';
+  if (providerName === 'local') assertDisplayAvailable(effectiveHeadless, process.env, process.platform);
 
-  const provider = getProvider(args.provider ?? 'local', 'browser');
+  const provider = getProvider(providerName, 'browser');
   const connectionConfig = provider.getConnectionConfig(args as Record<string, unknown>);
 
   // MUST compute tunnelName BEFORE buildCapabilities so it is available in the capabilities
@@ -321,13 +324,15 @@ async function startBrowserSession(args: StartSessionArgs, defaultNetworkLogs: N
     networkLogs,
   });
 
+  if (tunnelEnabled) await reportProgress(ctx, 1, 'Starting tunnel');
   const tunnelHandle = tunnelEnabled
     ? await provider.startTunnel?.({ ...args as Record<string, unknown>, tunnelName })
     : undefined;
 
+  await reportProgress(ctx, 2, 'Creating WebDriver session');
   const wdioBrowser = await remote({ ...connectionConfig, capabilities: mergedCapabilities });
   let userAgentNote = '';
-  if (effectiveHeadless && (args.provider ?? 'local') === 'local' && (browser === 'chrome' || browser === 'edge')) {
+  if (effectiveHeadless && providerName === 'local' && (browser === 'chrome' || browser === 'edge')) {
     try {
       await matchHeadedUserAgent(wdioBrowser);
     } catch (e) {
@@ -339,12 +344,12 @@ async function startBrowserSession(args: StartSessionArgs, defaultNetworkLogs: N
   const { sessionId } = wdioBrowser;
   const shouldAutoDetach = provider.shouldAutoDetach(args as Record<string, unknown>);
 
-  const isLocalChrome = (args.provider ?? 'local') === 'local' && tracksDriverTree(browser);
+  const isLocalChrome = providerName === 'local' && tracksDriverTree(browser);
   const sessionMetadata: SessionMetadata = {
     type: 'browser',
     capabilities: mergedCapabilities,
     isAttached: shouldAutoDetach,
-    provider: args.provider ?? 'local',
+    provider: providerName,
     region: args.region,
     tunnelName,
     tunnelHandle,
@@ -353,6 +358,7 @@ async function startBrowserSession(args: StartSessionArgs, defaultNetworkLogs: N
     networkLogs,
   };
 
+  await reportProgress(ctx, 3, 'Registering session');
   const { sizeNote, page, navigationTimedOut } = (await registerOrDispose(sessionId, () => registerSession(sessionId, wdioBrowser, sessionMetadata, {
     sessionId,
     type: 'browser',
@@ -397,8 +403,7 @@ async function startBrowserSession(args: StartSessionArgs, defaultNetworkLogs: N
   const headlessNote = headless && !headlessSupported
     ? '\nNote: Safari does not support headless mode. Started in headed mode.'
     : '';
-  const effectiveProvider = args.provider ?? 'local';
-  const networkLogsSupported = effectiveProvider === 'local' && (browser === 'chrome' || browser === 'edge');
+  const networkLogsSupported = providerName === 'local' && (browser === 'chrome' || browser === 'edge');
   const networkLogsNote = networkLogs !== 'none' && !networkLogsSupported
     ? '\nNote: networkLogs is only supported for local Chrome and Edge sessions and has no effect for this session.'
     : '';
@@ -424,7 +429,7 @@ async function startBrowserSession(args: StartSessionArgs, defaultNetworkLogs: N
   };
 }
 
-async function startElectronSession(args: StartSessionArgs): Promise<CallToolResult> {
+async function startElectronSession(args: StartSessionArgs, ctx?: ServerContext): Promise<CallToolResult> {
   if ((args.provider ?? 'local') !== 'local') {
     return { isError: true, content: [{ type: 'text', text: 'Error starting session: Electron sessions currently support provider "local" only.' }] };
   }
@@ -469,7 +474,8 @@ async function startElectronSession(args: StartSessionArgs): Promise<CallToolRes
   // recording and replay rather than retaining that runtime-only mutation.
   const recordedCapabilities = structuredClone(capabilities);
 
-  const browser = await startWdioSession([capabilities as never], args.electronRootDir ? { rootDir: args.electronRootDir } : undefined);
+  await reportProgress(ctx, 1, 'Creating WebDriver session');
+  const browser = await startWdioSession(capabilities as never, args.electronRootDir ? { rootDir: args.electronRootDir } : undefined);
   const sessionId = browser.sessionId;
   const metadata: SessionMetadata = {
     type: 'browser', runtime: 'electron', capabilities: recordedCapabilities, isAttached: false,
@@ -477,6 +483,7 @@ async function startElectronSession(args: StartSessionArgs): Promise<CallToolRes
     driverRoots: captureDriverRoots((browser.capabilities as Record<string, unknown>)['wdio:driverPID'] as number | undefined),
     ...(args.electronDeeplinkScheme ? { electronDeeplinkScheme: args.electronDeeplinkScheme } : {}),
   };
+  await reportProgress(ctx, 2, 'Registering session');
   await registerOrDispose(sessionId, () => registerSession(sessionId, browser, metadata, {
     sessionId, type: 'browser', runtime: 'electron', startedAt: new Date().toISOString(), capabilities: recordedCapabilities, steps: [],
   }, { keep: args.onExisting === 'keep', name: args.name }), [
@@ -501,7 +508,7 @@ async function startElectronSession(args: StartSessionArgs): Promise<CallToolRes
   ].filter(Boolean).join('\n') }] };
 }
 
-async function startMobileSession(args: StartSessionArgs): Promise<CallToolResult> {
+async function startMobileSession(args: StartSessionArgs, ctx?: ServerContext): Promise<CallToolResult> {
   const { platform, appPath, app, deviceName, noReset } = args;
 
   // Mobile browser/emulator mode (e.g. Chrome on Android emulator) — no app required
@@ -525,10 +532,12 @@ async function startMobileSession(args: StartSessionArgs): Promise<CallToolResul
 
   const mergedCapabilities = provider.buildCapabilities({ ...args as Record<string, unknown>, tunnelName });
 
+  if (tunnelEnabled) await reportProgress(ctx, 1, 'Starting tunnel');
   const tunnelHandle = tunnelEnabled
     ? await provider.startTunnel?.({ ...args as Record<string, unknown>, tunnelName })
     : undefined;
 
+  await reportProgress(ctx, 2, 'Creating WebDriver session');
   const browser = await remote({ ...serverConfig, capabilities: mergedCapabilities });
 
   const { sessionId } = browser;
@@ -546,6 +555,7 @@ async function startMobileSession(args: StartSessionArgs): Promise<CallToolResul
     trace: args.trace ?? false,
   };
 
+  await reportProgress(ctx, 3, 'Registering session');
   await registerOrDispose(sessionId, () => registerSession(sessionId, browser, metadata, {
     sessionId,
     type: sessionType,
@@ -736,7 +746,7 @@ export function parseNetworkLogsMode(value: string | undefined): NetworkLogsMode
 }
 
 export function createStartSessionTool(defaultNetworkLogs: NetworkLogsMode = 'none'): ToolCallback {
-  return async (args: StartSessionArgs): Promise<CallToolResult> => {
+  return async (args: StartSessionArgs, ctx?: ServerContext): Promise<CallToolResult> => {
     try {
       if (args.provider === 'external' && args.platform !== 'browser') {
         return {
@@ -747,16 +757,16 @@ export function createStartSessionTool(defaultNetworkLogs: NetworkLogsMode = 'no
 
       assertNameAvailable(args.name, replacedSessionId(args));
 
-      if (args.platform === 'electron') return await startElectronSession(args);
+      if (args.platform === 'electron') return await startElectronSession(args, ctx);
       if (args.platform === 'browser') {
         if (args.attach) {
           return await attachBrowserSession(args);
         }
-        return await startBrowserSession(args, defaultNetworkLogs);
+        return await startBrowserSession(args, defaultNetworkLogs, ctx);
       }
-      return await startMobileSession(args);
+      return await startMobileSession(args, ctx);
     } catch (e) {
-      return errorResult(e, 'Error starting session');
+      return errorResult(e, 'Error starting session', { ended: false });
     }
   };
 }
@@ -775,7 +785,7 @@ export const attachSessionTool: ToolCallback = async (args: AttachSessionArgs): 
     assertNameAvailable(name, replacedSessionId(args));
     return await attachExistingSession({ ...args, sessionId, platform });
   } catch (e) {
-    return errorResult(e, 'Error attaching to session');
+    return errorResult(e, 'Error attaching to session', { ended: false });
   }
 };
 

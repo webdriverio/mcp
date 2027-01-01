@@ -3,6 +3,8 @@ import type { ToolCallback } from '@modelcontextprotocol/server';
 import type { ToolResult } from '../types/tool';
 import { getBrowser, getState } from '../session/state.js';
 import { activeSessionId } from '../session/context.js';
+import { cancelledBeforeRunResult } from '../utils/cancel.js';
+import { redactRecordedParams } from '../recording/redact-params.js';
 import { createTraceSession, getMonotonicMs, getTraceSession } from './state.js';
 import { formatActionTitle, mapToolToTraceAction } from './tool-mapping.js';
 import type { TraceSession } from './types.js';
@@ -91,6 +93,9 @@ export function withTrace(toolName: string, callback: ToolCallback): ToolCallbac
       await new Promise<void>((r) => setTimeout(r, 50));
     }
 
+    const recorded = await redactRecordedParams(toolName, params as Record<string, unknown>);
+    if (extra?.mcpReq?.signal?.aborted) return cancelledBeforeRunResult();
+
     const callId = `call@${++traceSession.callCounter}`;
     const startTime = getMonotonicMs(traceSession);
 
@@ -101,8 +106,8 @@ export function withTrace(toolName: string, callback: ToolCallback): ToolCallbac
       class: action.class,
       method: action.method,
       pageId: traceSession.pageId,
-      params: params as Record<string, unknown>,
-      title: formatActionTitle(action, params as Record<string, unknown>),
+      params: recorded,
+      title: formatActionTitle(action, recorded),
     });
 
     let result: ToolResult;

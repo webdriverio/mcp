@@ -3,14 +3,21 @@ import type { RecordedStep, SessionHistory } from '../types/recording';
 import { normalizeBrowserMethod, respondParams } from '../utils/browser-mock';
 import { isSelectorArg } from '../utils/selector-arg';
 import { hoistRunCodeSteps } from './run-code-hoist';
+import { RUN_CODE_OMITTED } from './redact-params';
+import { scriptBody } from './script-body';
 
 /** Escape backslashes, single quotes, and line breaks so generated JS string literals are valid. */
-function escapeStr(value: unknown): string {
+export function escapeStr(value: unknown): string {
   return String(value)
     .replace(/\\/g, '\\\\')
     .replace(/'/g, "\\'")
     .replace(/\r/g, '\\r')
     .replace(/\n/g, '\\n');
+}
+
+/** A `fromEnv` value is typed from the server environment, so the generated code never holds it. */
+function typedValue(params: Record<string, unknown>): string {
+  return params.fromEnv ? `process.env.${String(params.fromEnv)}` : `'${escapeStr(params.value)}'`;
 }
 
 /** Every line gets its own `// `, so a multiline error cannot end the comment early and leave code behind. */
@@ -24,7 +31,7 @@ function formatParams(params: Record<string, unknown>): string {
     .join(' ');
 }
 
-function indentJson(value: unknown): string {
+export function indentJson(value: unknown): string {
   return JSON.stringify(value, null, 2)
     .split('\n')
     .map((line, i) => (i > 0 ? `  ${line}` : line))
@@ -40,6 +47,10 @@ function getElectronDeeplinkScheme(history: SessionHistory): string | undefined 
   const startStep = history.steps.find(step => step.tool === 'start_session' && step.params.platform === 'electron');
   const scheme = startStep?.params.electronDeeplinkScheme;
   return typeof scheme === 'string' ? scheme.toLowerCase() : undefined;
+}
+
+export function executeScriptCode(body: string, argExprs: string[]): string {
+  return `await browser.execute('${escapeStr(body)}'${argExprs.map(arg => `, ${arg}`).join('')});`;
 }
 
 const MOCK_TOOLS = new Set(['mock', 'get_mock_calls', 'manage_mock']);
@@ -284,7 +295,7 @@ function generateStep(step: RecordedStep, history: SessionHistory, hasDeviceRese
 
       if (platform === 'electron') {
         const rootDir = p.electronRootDir;
-        return `browser = await startWdioSession([${indentJson(history.capabilities)}]${rootDir ? `, { rootDir: ${JSON.stringify(rootDir)} }` : ''});`;
+        return `browser = await startWdioSession(${indentJson(history.capabilities)}${rootDir ? `, { rootDir: ${JSON.stringify(rootDir)} }` : ''});`;
       }
       if (platform === 'browser') {
         const nav = p.navigationUrl ? `\nawait browser.url('${escapeStr(p.navigationUrl)}');` : '';
@@ -309,7 +320,7 @@ function generateStep(step: RecordedStep, history: SessionHistory, hasDeviceRese
       return `await browser.$('${escapeStr(p.selector)}').click();`;
     case 'set_value':
       if (isSnapshotRef(p.selector)) return unreplayableRef(step);
-      return `await browser.$('${escapeStr(p.selector)}').setValue('${escapeStr(p.value)}');`;
+      return `await browser.$('${escapeStr(p.selector)}').setValue(${typedValue(p)});`;
     case 'switch_tab':
       if (p.handle) {
         if (history.steps.some(s => s.tool === 'attach_session')) {
@@ -369,7 +380,6 @@ function generateStep(step: RecordedStep, history: SessionHistory, hasDeviceRese
     case 'execute_script': {
       const script = String(p.script ?? '');
       const isMobile = script.startsWith('mobile:');
-      const scriptCode = `'${escapeStr(script)}'`;
       const rawArgs = Array.isArray(p.args) ? p.args : [];
       if (!isMobile && rawArgs.some((arg) => isSelectorArg(arg) && isSnapshotRef(arg.selector))) {
         return unreplayableRef(step);
@@ -380,8 +390,7 @@ function generateStep(step: RecordedStep, history: SessionHistory, hasDeviceRese
         }
         return arg === undefined ? 'undefined' : indentJson(arg);
       });
-      const scriptArgs = formattedArgs.length ? `, ${formattedArgs.join(', ')}` : '';
-      return `await browser.execute(${scriptCode}${scriptArgs});`;
+      return executeScriptCode(scriptBody(script), formattedArgs);
     }
     case 'execute_electron_script': {
       const script = JSON.stringify(p.script);
@@ -444,7 +453,9 @@ function generateStep(step: RecordedStep, history: SessionHistory, hasDeviceRese
     }
     // code that only read the page records no code of its own
     case 'run_code':
-      return '// run_code: read only, nothing to replay';
+      return p.code === RUN_CODE_OMITTED
+        ? '// run_code: code omitted, it contains a remembered secret'
+        : '// run_code: read only, nothing to replay';
     default:
       return `// [unknown tool] ${step.tool}`;
   }

@@ -27,6 +27,13 @@ describe('truncateSnapshot', () => {
     expect(Number(total)).toBe(text.length);
   });
 
+  it('names the given next step in the note', () => {
+    const result = truncateSnapshot(lines(1000), 'return less from the script.');
+    expect(result.length).toBeLessThanOrEqual(SNAPSHOT_MAX_CHARS);
+    expect(result).toMatch(/\. Next: return less from the script\.$/);
+    expect(result).not.toContain('snapshot find');
+  });
+
   it('hard-cuts over-cap text without newlines and keeps the total within the cap', () => {
     const text = 'y'.repeat(SNAPSHOT_MAX_CHARS * 2);
     const result = truncateSnapshot(text);

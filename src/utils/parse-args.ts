@@ -1,3 +1,8 @@
+import { z } from 'zod';
+
+export const runCodeConfirmSchema = z.enum(['always', 'session', 'off']);
+export type RunCodeConfirm = z.infer<typeof runCodeConfirmSchema>;
+
 export interface ParsedArgs {
   http: boolean;
   port: number;
@@ -5,8 +10,11 @@ export interface ParsedArgs {
   allowedOrigins: string[];
   /** list `run_code`, which runs WebdriverIO code in this process: `--allow-code` or `WDIO_MCP_RUN_CODE=1` */
   allowCode: boolean;
+  /** `WDIO_MCP_RUN_CODE_CONFIRM`: whether each run_code call asks the user to approve its code first */
+  runCodeConfirm: RunCodeConfirm;
   /** addresses the HTTP server listens on: both loopbacks unless `--host` names one */
   hosts: string[];
+  allTools: boolean;
 }
 
 function parseList(argv: string[], flag: string): string[] | null {
@@ -37,10 +45,14 @@ export function parseArgs(argv: string[], env: NodeJS.ProcessEnv = process.env):
   const allowedOrigins = parseList(argv, '--allowedOrigins') ?? [];
 
   const allowCode = argv.includes('--allow-code') || ['1', 'true'].includes(env.WDIO_MCP_RUN_CODE?.toLowerCase() ?? '');
+  const confirm = runCodeConfirmSchema.safeParse(env.WDIO_MCP_RUN_CODE_CONFIRM || 'always');
+  if (!confirm.success) throw new Error('WDIO_MCP_RUN_CODE_CONFIRM must be always, session or off');
   const hostIdx = argv.indexOf('--host');
   const host = hostIdx === -1 ? undefined : argv[hostIdx + 1];
   if (hostIdx !== -1 && (!host || host.startsWith('--'))) throw new Error('--host requires an address');
   const hosts = host ? [host] : ['127.0.0.1', '::1'];
 
-  return { http, port, allowedHosts, allowedOrigins, allowCode, hosts };
+  const allTools = argv.includes('--all-tools');
+
+  return { http, port, allowedHosts, allowedOrigins, allowCode, runCodeConfirm: confirm.data, hosts, allTools };
 }

@@ -19,7 +19,6 @@ v5 is a coordinated release. It ships only when every upstream change it depends
 ## Breaking changes to announce
 
 - The `trace` parameter: format, location and player change.
-- The `./snapshot` and `./trace` exports and the `wdio-show-trace` bin are removed, after the v4 deprecation window.
 - `start_session` input moves to target, config or provider.
 - Launch defaults and names that differ between MCP and `@wdio/session`. Each is decided in upstream issue S1; see the parity matrix.
 
@@ -63,13 +62,6 @@ See the [v5 plan](docs/architecture/v5-proposal.md), "Open decisions".
 | B3. Devtools accepts session action events (D7) | blocked on decision 2 and B1 |
 | B4. Devtools release that meets the trace acceptance criteria (upstream issues D1-D6, D8) | blocked on devtools |
 
-### MCP-side gates
-
-| Item | Status |
-| --- | --- |
-| v4.x with the deprecations published, window elapsed | deprecations merged to `main` in #195; not yet released (latest is 4.1.0, which predates them) |
-| Collector comparison on a mobile app and an Electron app | blocked on a device run; no owner |
-
 ## MCP v5 changes
 
 Detail: the [v5 plan](docs/architecture/v5-proposal.md), section "v5".
@@ -78,8 +70,6 @@ Detail: the [v5 plan](docs/architecture/v5-proposal.md), section "v5".
 | --- | --- |
 | `start_session` through session's plan, launch and agent; delete `src/providers/` except attach and external | blocked on B2 |
 | Trace through devtools from action events; delete `src/trace/` | blocked on Chain A, B3, B4 |
-| Delete `src/scripts/` and `src/locators/` | blocked on the collector comparison |
-| Remove `./snapshot`, `./trace`, `wdio-show-trace` | blocked on the deprecation window |
 | Reduce the code generator to what session cannot generate | blocked on S5 for the full reduction |
 | Launch and configuration design ([session configuration proposal](docs/architecture/session-configuration-proposal.md)) | folds into upstream S1 (`@wdio/session` launch); no MCP-side work of its own |
 | Pin policy: exact pins | decided; revisit when the agent contract is declared stable |
@@ -93,6 +83,5 @@ S4 (`exec` code and arguments), S6 (TypeScript in generated frame code), W1-W3 (
 Depends on open decision 4.
 
 - [Interaction sequencing](docs/architecture/interaction-sequencing-proposal.md): stale draft; re-scope against the agent first.
-- [`run_code`](docs/architecture/run-code-proposal.md): WebdriverIO code through the agent's `exec`, listed only by user opt-in. In review as #197 (targets feature/v5; #199 was closed unmerged) as the decision 4 experiment; client logging shipped in #198; tracking: #223.
 - Cross-process session registry.
 - Visual regression, file upload/download, assertion helpers.

@@ -1,15 +1,17 @@
 #!/usr/bin/env node
 import type http from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { StdioServerTransport } from '@modelcontextprotocol/server/stdio';
-import { NodeStreamableHTTPServerTransport } from '@modelcontextprotocol/node';
+import { createMcpHandler } from '@modelcontextprotocol/server';
+import { serveStdio } from '@modelcontextprotocol/server/stdio';
+import { toNodeHandler } from '@modelcontextprotocol/node';
 import { parseArgs, type ParsedArgs } from './utils/parse-args';
 import { extractHost, listenOn, sendJsonRpcError, serverUrl } from './utils/http-helpers';
 import { installCrashHandlers } from './utils/crash-handlers';
-import { clientLine, initializeClientInfo } from './utils/client-info';
+import { clientLine, discoverClientInfo, envelopeClientInfo, initializeClientInfo } from './utils/client-info';
 import { closeAllSessions, killAllDriverTrees } from './session/lifecycle';
 import { parseNetworkLogsMode } from './tools/session.tool';
 import { createServer } from './create-server';
+import { gateTools } from './toolsets';
 
 console.log = (...args) => console.error('[LOG]', ...args);
 console.info = (...args) => console.error('[INFO]', ...args);
@@ -28,8 +30,11 @@ async function main() {
     console.error(`Error: ${e instanceof Error ? e.message : String(e)}`);
     process.exit(1);
   }
+  const gated = gateTools(process.env, args.allTools);
+  const buildServer = () => createServer(defaultNetworkLogs, { gated, allowCode: args.allowCode, runCodeConfirm: args.runCodeConfirm });
 
   if (args.http) {
+    const handleMcp = toNodeHandler(createMcpHandler(buildServer));
     const handle: http.RequestListener = (req, res) => {
 
       const host = extractHost(req.headers.host ?? '');
@@ -50,7 +55,8 @@ async function main() {
         res.setHeader('Access-Control-Allow-Origin', wildcard ? '*' : origin);
         if (!wildcard) res.setHeader('Vary', 'Origin');
         res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-        res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Accept, mcp-session-id, mcp-protocol-version');
+        res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Accept, Authorization, mcp-session-id, mcp-protocol-version, mcp-method, mcp-name');
+        res.setHeader('Access-Control-Expose-Headers', 'mcp-session-id');
       }
 
       if (req.method === 'OPTIONS') {
@@ -84,13 +90,9 @@ async function main() {
             return;
           }
           // a server per request never sees both initialize and initialized, so read the client from the request
-          const clientInfo = initializeClientInfo(body);
+          const clientInfo = initializeClientInfo(body) ?? discoverClientInfo(body);
           if (clientInfo) console.info(clientLine(clientInfo));
-          const transport = new NodeStreamableHTTPServerTransport({ sessionIdGenerator: undefined });
-          const server = createServer(defaultNetworkLogs, { allowCode: args.allowCode });
-          res.on('close', () => void server.close());
-          await server.connect(transport);
-          await transport.handleRequest(req, res, body);
+          await handleMcp(req, res, body);
         } catch (e) {
           const code = (e as NodeJS.ErrnoException).code;
           if (code === 'ECONNRESET' || code === 'ECONNABORTED' || (e as Error).message === 'aborted') return;
@@ -114,10 +116,18 @@ async function main() {
     if (args.allowCode) console.warn('run_code is enabled over HTTP: any client that can reach this port can run code in this process.');
 
   } else {
-    const transport = new StdioServerTransport();
-    const server = createServer(defaultNetworkLogs, { detectClient: true, allowCode: args.allowCode });
-    server.server.oninitialized = () => console.info(clientLine(server.server.getClientVersion()));
-    await server.connect(transport);
+    serveStdio(({ era }) => {
+      const server = buildServer();
+      if (era === 'legacy') {
+        server.server.oninitialized = () => console.info(clientLine(server.server.getClientVersion()));
+      } else {
+        server.server.use('server/discover', (request, ctx, next) => {
+          console.info(clientLine(envelopeClientInfo(ctx.mcpReq.envelope)));
+          return next(request, ctx);
+        });
+      }
+      return server;
+    });
     console.error('WebdriverIO MCP Server running on stdio');
     // the client closing stdin is how most of them stop a stdio server
     process.stdin.once('end', shutdown);

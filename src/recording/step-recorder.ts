@@ -4,7 +4,9 @@ import type { ToolCallback } from '@modelcontextprotocol/server';
 import type { RecordedStep, SessionHistory } from '../types/recording';
 import { getState } from '../session/state';
 import { activeSessionId } from '../session/context';
+import { redactRecordedParams } from './redact-params';
 import type { ToolResult } from '../types/tool';
+import { cancelledBeforeRunResult } from '../utils/cancel';
 
 const recordedCode = new AsyncLocalStorage<string[]>();
 
@@ -54,11 +56,13 @@ export function withRecording(toolName: string, callback: ToolCallback): ToolCal
   return async (params, extra) => {
     const start = Date.now();
     const code: string[] = [];
+    const recorded = await redactRecordedParams(toolName, params as Record<string, unknown>);
+    if (extra?.mcpReq?.signal?.aborted) return cancelledBeforeRunResult();
     const result = (await recordedCode.run(code, () => callback(params, extra))) as ToolResult;
     const isError = (result as any).isError === true;
     appendStep(
       toolName,
-      params as Record<string, unknown>,
+      recorded,
       isError ? 'error' : 'ok',
       Date.now() - start,
       isError ? extractErrorText(result) : undefined,

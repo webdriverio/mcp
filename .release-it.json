@@ -7,6 +7,9 @@
     "release": true,
     "releaseName": "v${version}"
   },
+  "hooks": {
+    "after:bump": "pnpm run bundle"
+  },
   "npm": {
     "skipChecks": true,
     "publishArgs": ["--ignore-scripts"]
