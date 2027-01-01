@@ -3,6 +3,12 @@
 A Model Context Protocol (MCP) server that enables AI assistants to interact with web browsers, local Electron applications,
 and mobile applications using WebdriverIO. Automate Chrome, Firefox, Edge, Safari, Electron, iOS, and Android through a unified interface.
 
+> [!TIP]
+> Does your agent have a shell? [`wdio session`](https://webdriver.io/docs/session) is the default way to drive an app from a
+> coding agent. It covers the same browsers, Android, iOS and Electron, and adds Tauri, Dioxus, and native macOS and Windows apps.
+> It also starts Appium for you. Install its skill with `npx wdio session skill --install .`, and use this MCP server when the
+> agent should call tools instead of the shell.
+
 ## Installation
 
 [![mcp MCP server](https://glama.ai/mcp/servers/webdriverio/mcp/badges/score.svg)](https://glama.ai/mcp/servers/webdriverio/mcp)

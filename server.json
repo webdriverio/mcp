@@ -1,7 +1,8 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.webdriverio/mcp",
-  "description": "MCP server with WebdriverIO for browser and mobile app automation (iOS/Android via Appium)",
+  "title": "WebdriverIO",
+  "description": "WebdriverIO MCP server: automate browsers, Electron desktop apps and iOS/Android apps via Appium",
   "repository": {
     "url": "https://github.com/webdriverio/mcp",
     "source": "github"
