@@ -1,4 +1,5 @@
 import type { ResourceDefinition } from '../types/resource';
+import { envRef, localBinaryEnvNote } from '../utils/credentials';
 
 function getLocalBinaryInfo(): {
   downloadUrl: string;
@@ -43,12 +44,13 @@ export const saucelabsLocalBinaryResource: ResourceDefinition = {
   description: 'Sauce Connect Proxy binary download URL and daemon setup instructions for the current platform. Only needed for tunnel: \'external\' — when tunnel: true the SDK auto-manages Sauce Connect for you.',
   handler: async () => {
     const info = getLocalBinaryInfo();
-    const username = process.env.SAUCE_USERNAME ?? '<SAUCE_USERNAME>';
-    const accessKey = process.env.SAUCE_ACCESS_KEY ?? '<SAUCE_ACCESS_KEY>';
+    const username = envRef('SAUCE_USERNAME');
+    const accessKey = envRef('SAUCE_ACCESS_KEY');
     const region = process.env.SAUCE_REGION ?? 'eu-central-1';
 
     const content = {
       requirement: 'ONLY needed for tunnel: \'external\'. Use tunnel: true instead — the SDK starts and stops Sauce Connect automatically. With tunnel: \'external\', you MUST start the daemon manually BEFORE calling start_session, and set tunnelName to match the running tunnel.',
+      environment: localBinaryEnvNote(),
       platform: info.platform,
       arch: info.arch,
       downloadUrl: info.downloadUrl,

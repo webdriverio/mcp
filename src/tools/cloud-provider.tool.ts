@@ -260,7 +260,7 @@ export const listAppsTool: ToolCallback = async (args: ListAppsArgs) => {
       }
       if (apps.length === 0 && errors.length > 0) {
         const message = errors.length === 1 ? errors[0] : `All platform fetches failed:\n${errors.map(e => `  - ${e}`).join('\n')}`;
-        return { isError: true as const, content: [{ type: 'text' as const, text: `Error listing apps: ${message}` }] };
+        return errorResult(new Error(message), 'Error listing apps');
       }
     } else {
       const res = await fetch(url, {
@@ -269,7 +269,7 @@ export const listAppsTool: ToolCallback = async (args: ListAppsArgs) => {
 
       if (!res.ok) {
         const body = await res.text();
-        return { isError: true as const, content: [{ type: 'text' as const, text: `${config.name} API error ${res.status}: ${body}` }] };
+        return errorResult(new Error(`${config.name} API error ${res.status}: ${body}`));
       }
 
       const raw = await res.json();
@@ -335,7 +335,7 @@ export const uploadAppTool: ToolCallback = async (args: UploadAppArgs) => {
 
     if (!res.ok) {
       const body = await res.text();
-      return { isError: true as const, content: [{ type: 'text' as const, text: `Upload failed ${res.status}: ${body}` }] };
+      return errorResult(new Error(`Upload failed ${res.status}: ${body}`));
     }
 
     const raw = await res.json();

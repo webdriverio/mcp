@@ -1,4 +1,5 @@
 import type { ResourceDefinition } from '../types/resource';
+import { envRef, localBinaryEnvNote } from '../utils/credentials';
 
 // TestingBot Tunnel is distributed as a single cross-platform Java JAR (requires Java 11+),
 // not per-platform native binaries like the other providers.
@@ -10,12 +11,13 @@ export const testingbotLocalBinaryResource: ResourceDefinition = {
   uri: 'wdio://testingbot/local-binary',
   description: 'TestingBot Tunnel download URL and daemon setup instructions. The tunnel is a single cross-platform Java JAR (requires Java 11+). MUST be read and followed before using tunnel: "external" in start_session with provider: testingbot.',
   handler: async () => {
-    const key = process.env.TESTINGBOT_KEY ?? '<TESTINGBOT_KEY>';
-    const secret = process.env.TESTINGBOT_SECRET ?? '<TESTINGBOT_SECRET>';
+    const key = envRef('TESTINGBOT_KEY');
+    const secret = envRef('TESTINGBOT_SECRET');
 
     const content = {
       requirement: 'MUST start the TestingBot Tunnel BEFORE calling start_session with tunnel: "external". Without it, all navigation to local/internal URLs will fail. (Use tunnel: true to let the provider auto-start it instead.)',
       runtime: 'Java 11+ (17 LTS recommended) — the tunnel is a single cross-platform JAR, no per-platform binary.',
+      environment: localBinaryEnvNote(),
       downloadUrl: DOWNLOAD_URL,
       setup: [
         `1. Download: curl -O ${DOWNLOAD_URL}`,
