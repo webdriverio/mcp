@@ -1,5 +1,11 @@
 # Changelog
 
+## [4.4.3](https://github.com/webdriverio/mcp/compare/v4.4.2...v4.4.3) (2027-01-02)
+
+### Features
+
+* **snapshot:** add fileOnly option and dispose agent sessions on close ([#184](https://github.com/webdriverio/mcp/issues/184)) ([f1721a7](https://github.com/webdriverio/mcp/commit/f1721a727fa3270299e63589f416772a39635f71))
+
 ## [4.4.2](https://github.com/webdriverio/mcp/compare/v4.4.1...v4.4.2) (2027-01-01)
 
 ### Bug Fixes
