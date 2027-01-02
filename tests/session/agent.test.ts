@@ -3,20 +3,21 @@ import { getState } from '../../src/session/state';
 
 const run = vi.fn();
 const snapshot = vi.fn();
+const dispose = vi.fn().mockResolvedValue(undefined);
 const session = { isWeb: true, abandon: vi.fn() };
 let actions: { name: string }[] = [];
 const ALL_STEPS = ['click', 'fill', 'select', 'check', 'uncheck', 'press'].map((name) => ({ name }));
-const createAgentSession = vi.fn(async (browser: unknown) => ({ browser, run, snapshot, session, get actions() { return actions; } }));
+const createAgentSession = vi.fn(async (browser: unknown) => ({ browser, run, snapshot, dispose, session, get actions() { return actions; } }));
 vi.mock('@wdio/session/agent', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   createAgentSession: (...args: unknown[]) => createAgentSession(...(args as [unknown])),
 }));
 
 const { SessionError } = await import('@wdio/session/agent');
-const { agentFor, errorResult, pageReport, runAction, APP_CHANGES_HINT } = await import('../../src/session/agent');
+const { agentFor, disposeAgent, errorResult, pageReport, runAction, APP_CHANGES_HINT } = await import('../../src/session/agent');
 const { performActionsTool, pressKeyTool, selectOptionTool } = await import('../../src/tools/page-input.tool');
 const { clickTool } = await import('../../src/tools/click.tool');
-const { snapshotTool } = await import('../../src/tools/snapshot.tool');
+const { snapshotTool, snapshotToolDefinition } = await import('../../src/tools/snapshot.tool');
 const { tapElementTool } = await import('../../src/tools/gestures.tool');
 
 type Result = { content: { type: string; text: string }[]; isError?: boolean };
@@ -38,6 +39,7 @@ beforeEach(() => {
   run.mockReset();
   session.abandon.mockReset();
   snapshot.mockReset();
+  dispose.mockReset().mockResolvedValue(undefined);
   createAgentSession.mockClear();
   actions = ALL_STEPS;
   session.isWeb = true;
@@ -72,6 +74,28 @@ describe('agentFor', () => {
 
   it('has none before a session starts', () => {
     expect(agentFor()).toBeUndefined();
+  });
+
+  it('disposeAgent disposes the cached agent, clears the cache, and ignores failures', async () => {
+    startSession('browser');
+    const browser = getState().browsers.get('s1')!;
+    await disposeAgent(browser);
+    expect(dispose).not.toHaveBeenCalled();
+
+    await agentFor();
+    await disposeAgent(browser);
+    expect(dispose).toHaveBeenCalledTimes(1);
+
+    await agentFor();
+    expect(createAgentSession).toHaveBeenCalledTimes(2);
+
+    dispose.mockRejectedValueOnce(new Error('cleanup error'));
+    await expect(disposeAgent(browser)).resolves.toBeUndefined();
+
+    createAgentSession.mockRejectedValueOnce(new Error('init failed'));
+    const failed = agentFor();
+    await expect(disposeAgent(browser)).resolves.toBeUndefined();
+    await expect(failed).rejects.toThrow('init failed');
   });
 });
 
@@ -405,12 +429,31 @@ describe('app tools', () => {
     expect(run).not.toHaveBeenCalled();
   });
 
+  it('snapshot passes fileOnly to agent.snapshot and coerces string booleans', async () => {
+    startSession('browser');
+    snapshot.mockResolvedValue({ text: 'Snapshot: 12 lines, 4 refs, 200 chars → /tmp/wdio-agent-x/snapshots/1.yml', file: '/tmp/wdio-agent-x/snapshots/1.yml', tooBig: false });
+    const result = await call(snapshotTool, { fileOnly: true });
+    expect(snapshot).toHaveBeenCalledWith(expect.objectContaining({ fileOnly: true, maxChars: 12000 }));
+    expect(result.content[0].text).toContain('/tmp/wdio-agent-x/snapshots/1.yml');
+    expect(snapshotToolDefinition.inputSchema.fileOnly.parse('true')).toBe(true);
+    expect(snapshotToolDefinition.inputSchema.fileOnly.parse(undefined)).toBe(false);
+  });
+
   it('snapshot rejects find together with selectors', async () => {
     startSession('browser');
     const result = await call(snapshotTool, { find: 'Docs', selectors: true });
     expect(result.isError).toBe(true);
     expect(result.content[0].text).toBe('find does not support selectors. Use find alone to search the whole page, or selectors without find.');
     expect(run).not.toHaveBeenCalled();
+  });
+
+  it('snapshot rejects find together with fileOnly', async () => {
+    startSession('browser');
+    const result = await call(snapshotTool, { find: 'Docs', fileOnly: true });
+    expect(result.isError).toBe(true);
+    expect(result.content[0].text).toBe('find does not support fileOnly. Use find alone to search the whole page, or fileOnly without find.');
+    expect(run).not.toHaveBeenCalled();
+    expect(snapshot).not.toHaveBeenCalled();
   });
 });
 

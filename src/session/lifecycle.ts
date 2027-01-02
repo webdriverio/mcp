@@ -12,6 +12,7 @@ import { buildTraceZip } from '../trace/zip-writer.js';
 import { cleanupSessionRuntime } from '../electron/runtime.js';
 import { releaseSessionMocks } from '../tools/mock.tool.js';
 import { withTimeout } from '../utils/with-timeout';
+import { disposeAgent } from './agent';
 import { driverTree, killPids, type ProcessIdentity } from './driver-tree';
 
 // A hung driver must not block close_session (it skips the per-session queue and its 90s deadline); state cleanup in the outer finally still runs.
@@ -78,11 +79,15 @@ export function registerSession(
   if (oldSessionId && oldSessionId !== sessionId) {
     handleSessionTransition(sessionId);
   }
+  const replacedBrowser = state.browsers.get(sessionId);
   state.browsers.set(sessionId, browser);
   state.sessionMetadata.set(sessionId, metadata);
   state.sessionHistory.set(sessionId, historyEntry);
   if (!keep || !state.currentSession) state.currentSession = sessionId;
   setContextSession(sessionId);
+  if (replacedBrowser && replacedBrowser !== browser) {
+    void disposeAgent(replacedBrowser);
+  }
 
   // If there was a previous session, terminate it to prevent orphaning
   if (oldSessionId && oldSessionId !== sessionId) {
@@ -93,42 +98,46 @@ export function registerSession(
       // before it starts the next standalone service. Registration itself stays
       // synchronous and orphan cleanup remains non-blocking.
       const closeOld = async () => {
-        if (oldMetadata?.trace) {
-          try {
-            await finalizeTrace(oldSessionId, oldBrowser);
-          } catch (e) {
-            console.error('[WARN] Failed to finalize orphaned session trace:', e);
-          }
-        }
-        if (oldMetadata?.isAttached || oldMetadata?.externallyManaged) {
-          // The dropped browser object is the only handle on its mocks; release them before losing it.
-          await releaseSessionMocks(oldBrowser).catch(() => {});
-        }
-        if (oldMetadata?.provider && !oldMetadata.externallyManaged) {
-          const oldHistory = state.sessionHistory.get(oldSessionId);
-          const provider = getProvider(oldMetadata.provider, oldMetadata.type);
-          await provider.onSessionClose?.(oldSessionId, oldMetadata.type, getSessionResult(oldHistory), oldMetadata.tunnelHandle, oldBrowser, oldMetadata.region).catch((e) => {
-            console.error('[WARN] Failed to run provider onSessionClose:', e);
-          });
-        }
-        if (!oldMetadata?.isAttached && !oldMetadata?.externallyManaged) {
-          const oldTree = driverTree(oldMetadata?.driverRoots);
-          const ended = await cleanupSessionRuntime(oldMetadata?.runtime, oldBrowser).catch(() => false);
-          if (ended) {
-            killPids(oldTree);
-          } else {
+        try {
+          if (oldMetadata?.trace) {
             try {
-              await oldBrowser.deleteSession();
-            } catch {
-              killPids(oldTree);
-              // Continue to tunnel teardown. The state entry is removed below,
-              // so this is the last opportunity to release an auto-managed tunnel.
+              await finalizeTrace(oldSessionId, oldBrowser);
+            } catch (e) {
+              console.error('[WARN] Failed to finalize orphaned session trace:', e);
             }
           }
-        }
-        if (oldMetadata?.provider && oldMetadata?.tunnelHandle && !oldMetadata.externallyManaged) {
-          const provider = getProvider(oldMetadata.provider, oldMetadata.type);
-          await provider.stopTunnel?.(oldMetadata.tunnelHandle).catch(() => {});
+          if (oldMetadata?.isAttached || oldMetadata?.externallyManaged) {
+            // The dropped browser object is the only handle on its mocks; release them before losing it.
+            await releaseSessionMocks(oldBrowser).catch(() => {});
+          }
+          if (oldMetadata?.provider && !oldMetadata.externallyManaged) {
+            const oldHistory = state.sessionHistory.get(oldSessionId);
+            const provider = getProvider(oldMetadata.provider, oldMetadata.type);
+            await provider.onSessionClose?.(oldSessionId, oldMetadata.type, getSessionResult(oldHistory), oldMetadata.tunnelHandle, oldBrowser, oldMetadata.region).catch((e) => {
+              console.error('[WARN] Failed to run provider onSessionClose:', e);
+            });
+          }
+          if (!oldMetadata?.isAttached && !oldMetadata?.externallyManaged) {
+            const oldTree = driverTree(oldMetadata?.driverRoots);
+            const ended = await cleanupSessionRuntime(oldMetadata?.runtime, oldBrowser).catch(() => false);
+            if (ended) {
+              killPids(oldTree);
+            } else {
+              try {
+                await oldBrowser.deleteSession();
+              } catch {
+                killPids(oldTree);
+                // Continue to tunnel teardown. The state entry is removed below,
+                // so this is the last opportunity to release an auto-managed tunnel.
+              }
+            }
+          }
+          if (oldMetadata?.provider && oldMetadata?.tunnelHandle && !oldMetadata.externallyManaged) {
+            const provider = getProvider(oldMetadata.provider, oldMetadata.type);
+            await provider.stopTunnel?.(oldMetadata.tunnelHandle).catch(() => {});
+          }
+        } finally {
+          await disposeAgent(oldBrowser);
         }
       };
       void closeOld().catch((e) => {
@@ -231,6 +240,7 @@ async function closeSessionOnce(sessionId: string, detach: boolean, isAttached: 
       state.currentSession = null;
     }
     notifySessionsChanged();
+    await disposeAgent(browser);
   }
 }
 
