@@ -41,7 +41,11 @@ export async function disposeAgent(browser: WebdriverIO.Browser): Promise<void> 
   agents.delete(browser);
   try {
     const agent = await pending;
-    await agent.dispose();
+    try {
+      agent.session.abandon();
+    } finally {
+      await agent.dispose();
+    }
   } catch {
     // Agent creation failed or cleanup already errored; nothing left to dispose.
   }

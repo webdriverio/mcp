@@ -84,10 +84,17 @@ describe('agentFor', () => {
 
     await agentFor();
     await disposeAgent(browser);
+    expect(session.abandon).toHaveBeenCalledTimes(1);
     expect(dispose).toHaveBeenCalledTimes(1);
+    expect(session.abandon.mock.invocationCallOrder[0]).toBeLessThan(dispose.mock.invocationCallOrder[0]);
+
+    session.abandon.mockImplementationOnce(() => { throw new Error('abandon error'); });
+    await agentFor();
+    await expect(disposeAgent(browser)).resolves.toBeUndefined();
+    expect(dispose).toHaveBeenCalledTimes(2);
 
     await agentFor();
-    expect(createAgentSession).toHaveBeenCalledTimes(2);
+    expect(createAgentSession).toHaveBeenCalledTimes(3);
 
     dispose.mockRejectedValueOnce(new Error('cleanup error'));
     await expect(disposeAgent(browser)).resolves.toBeUndefined();
