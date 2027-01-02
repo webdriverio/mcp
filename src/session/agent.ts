@@ -34,6 +34,23 @@ export function agentFor(): Promise<AgentSession> | undefined {
   return agent;
 }
 
+/** dispose the cached agent session for `browser` and remove its temp artifacts directory */
+export async function disposeAgent(browser: WebdriverIO.Browser): Promise<void> {
+  const pending = agents.get(browser);
+  if (!pending) return;
+  agents.delete(browser);
+  try {
+    const agent = await pending;
+    try {
+      agent.session.abandon();
+    } finally {
+      await agent.dispose();
+    }
+  } catch {
+    // Agent creation failed or cleanup already errored; nothing left to dispose.
+  }
+}
+
 /** longest a single page action may take before the agent gets the turn back */
 export const ACTION_TIMEOUT_MS = 30_000;
 

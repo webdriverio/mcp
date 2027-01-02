@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import type { SessionMetadata } from '../../src/session/state';
 import { getState } from '../../src/session/state';
 import { closeSession, killAllDriverTrees, registerSession } from '../../src/session/lifecycle';
+import { agentFor } from '../../src/session/agent';
 import { runInSessionQueue } from '../../src/session/routing';
 import { driverTree, killPids, type ProcessIdentity } from '../../src/session/driver-tree';
 import type { SessionHistory } from '../../src/types/recording';
@@ -696,5 +697,57 @@ describe('closeSession overlap', () => {
     await Promise.all([closeSession('overlap1', false, false), closeSession('overlap1', false, false)]);
     expect(deleteSession).toHaveBeenCalledTimes(1);
     expect(state.browsers.has('overlap1')).toBe(false);
+  });
+});
+
+describe('agent artifactsDir disposal', () => {
+  const createdDirs: string[] = [];
+  const hist = (id: string): SessionHistory => ({ sessionId: id, type: 'browser', startedAt: new Date().toISOString(), capabilities: {}, steps: [] });
+  const meta = (): SessionMetadata => ({ type: 'browser', capabilities: {}, isAttached: false });
+  const makeAgentBrowser = (overrides: Record<string, unknown> = {}) => makeBrowser({
+    options: {},
+    capabilities: { browserName: 'chrome' },
+    sessionId: 'agent-stub',
+    isBidi: false,
+    isMobile: false,
+    getUrl: vi.fn().mockResolvedValue('about:blank'),
+    getTitle: vi.fn().mockResolvedValue(''),
+    execute: vi.fn().mockResolvedValue(undefined),
+    getWindowHandles: vi.fn().mockResolvedValue(['main']),
+    ...overrides,
+  });
+
+  afterEach(() => {
+    while (createdDirs.length) rmSync(createdDirs.pop()!, { recursive: true, force: true });
+  });
+
+  it.each([
+    ['closes normally', false, false, undefined],
+    ['detaches', true, false, undefined],
+    ['fails deleteSession', false, false, new Error('gone')],
+  ] as const)('removes the temp wdio-agent dir when a session %s', async (_label, detach, isAttached, deleteErr) => {
+    const browser = makeAgentBrowser(deleteErr ? { deleteSession: vi.fn().mockRejectedValue(deleteErr) } : {});
+    registerSession('s-agent', browser, meta(), hist('s-agent'));
+    const agent = (await agentFor())!;
+    const dir = agent.session.artifactsDir;
+    createdDirs.push(dir);
+    expect(existsSync(dir)).toBe(true);
+
+    await (deleteErr ? expect(closeSession('s-agent', detach, isAttached)).rejects.toThrow(deleteErr.message) : closeSession('s-agent', detach, isAttached));
+    expect(existsSync(dir)).toBe(false);
+  });
+
+  it.each([
+    ['another session', 's-new'],
+    ['a new handle for the same sessionId', 's-old'],
+  ] as const)('removes the temp wdio-agent dir when a session is replaced by %s', async (_label, nextId) => {
+    registerSession('s-old', makeAgentBrowser(), meta(), hist('s-old'));
+    const agent = (await agentFor())!;
+    const dir = agent.session.artifactsDir;
+    createdDirs.push(dir);
+    expect(existsSync(dir)).toBe(true);
+
+    registerSession(nextId, makeBrowser(), meta(), hist(nextId));
+    await vi.waitFor(() => expect(existsSync(dir)).toBe(false));
   });
 });
