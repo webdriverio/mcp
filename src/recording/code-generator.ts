@@ -1,6 +1,7 @@
 // src/recording/code-generator.ts
 import type { RecordedStep, SessionHistory } from '../types/recording';
 import { normalizeBrowserMethod, respondParams } from '../utils/browser-mock';
+import { MOBILECLI_AUTOMATION_PROTOCOL } from '../mobilecli/config';
 import { scriptBody } from './script-body';
 
 /** Escape single quotes so generated JS string literals are valid. */
@@ -293,6 +294,7 @@ function generateStep(step: RecordedStep, history: SessionHistory, hasDeviceRese
         hostname: history.appiumConfig?.hostname ?? 'localhost',
         port: history.appiumConfig?.port ?? 4723,
         path: history.appiumConfig?.path ?? '/',
+        ...(p.driver === 'mobilecli' ? { automationProtocol: MOBILECLI_AUTOMATION_PROTOCOL } : {}),
         capabilities: history.capabilities,
       };
       return `const browser = await remote(${indentJson(config)});`;
@@ -443,7 +445,15 @@ function bsStatusUpdateLines(sessionType: 'browser' | 'ios' | 'android'): string
   ];
 }
 
+const MOBILECLI_SELECTOR_NOTE = '// @wdio/mobilecli-driver supports only ~accessibility id, id and class name selectors (webdriverio/webdriverio#16664); android= and xpath selectors in this script will not replay yet.';
+
 export function generateCode(history: SessionHistory): string {
+  const code = generateScript(history);
+  const isMobilecli = history.steps.some(step => step.tool === 'start_session' && step.params.driver === 'mobilecli');
+  return isMobilecli ? `${MOBILECLI_SELECTOR_NOTE}\n${code}` : code;
+}
+
+function generateScript(history: SessionHistory): string {
   const bstackOptions = history.capabilities['bstack:options'] as Record<string, unknown> | undefined;
   const sauceOptions = history.capabilities['sauce:options'] as Record<string, unknown> | undefined;
   const ltOptions = history.capabilities['lt:options'] as Record<string, unknown> | undefined;

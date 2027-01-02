@@ -12,6 +12,20 @@ const START_BROWSER_STEP: RecordedStep = {
   timestamp: '2026-01-01T00:00:00.000Z',
 };
 
+function mobilecliHistory(selector: string): SessionHistory {
+  return {
+    sessionId: 'mobilecli-123',
+    type: 'android',
+    startedAt: '2026-01-01T00:00:00.000Z',
+    capabilities: { platformName: 'Android', 'mobilecli:udid': 'emulator-5554' },
+    appiumConfig: { hostname: 'localhost', port: 12000, path: '/' },
+    steps: [
+      { index: 1, tool: 'start_session', params: { platform: 'android', driver: 'mobilecli' }, status: 'ok', durationMs: 100, timestamp: '2026-01-01T00:00:00.000Z' },
+      { index: 2, tool: 'click_element', params: { selector }, status: 'ok', durationMs: 10, timestamp: '2026-01-01T00:00:00.000Z' },
+    ],
+  };
+}
+
 function makeHistory(steps: Partial<RecordedStep>[]): SessionHistory {
   const extraSteps = steps.map((s, i) => ({
     index: i + 2,
@@ -188,6 +202,22 @@ describe('generateCode - header', () => {
     expect(code).toContain('"hostname": "127.0.0.1"');
     expect(code).toContain('"port": 4723');
     expect(code).toContain('"platformName": "Android"');
+  });
+
+  it('adds the mobilecli automationProtocol to a mobilecli start_session', () => {
+    const code = generateCode(mobilecliHistory('#btn'));
+    expect(code).toContain('"automationProtocol": "@wdio/mobilecli-driver"');
+    expect(code).toContain('"port": 12000');
+  });
+
+  it('prepends the mobilecli selector note to a mobilecli script', () => {
+    expect(generateCode(mobilecliHistory('#btn')).split('\n')[0]).toBe('// @wdio/mobilecli-driver supports only ~accessibility id, id and class name selectors (webdriverio/webdriverio#16664); android= and xpath selectors in this script will not replay yet.');
+  });
+
+  it('omits the mobilecli selector note for a non-mobilecli script', () => {
+    const history = mobilecliHistory('//android.widget.Button');
+    history.steps[0] = { ...history.steps[0], params: { platform: 'android' } };
+    expect(generateCode(history)).not.toContain('@wdio/mobilecli-driver supports only');
   });
 
   it('generates attach_session with attach() and preserves the external session', () => {

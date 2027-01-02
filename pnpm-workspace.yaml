@@ -9,3 +9,13 @@ overrides:
   defu: ^6.1.7
   'vitest>vite': ^7.3.2
   ip-address: ^10.1.1
+  webdriverio: https://pkg.pr.new/webdriverio/webdriverio@01d3ee4
+  webdriver: https://pkg.pr.new/webdriverio/webdriverio/webdriver@01d3ee4
+  '@wdio/session': https://pkg.pr.new/webdriverio/webdriverio/@wdio/session@01d3ee4
+  '@wdio/protocols': https://pkg.pr.new/webdriverio/webdriverio/@wdio/protocols@01d3ee4
+  '@wdio/types': https://pkg.pr.new/webdriverio/webdriverio/@wdio/types@01d3ee4
+  '@wdio/utils': https://pkg.pr.new/webdriverio/webdriverio/@wdio/utils@01d3ee4
+  '@wdio/config': https://pkg.pr.new/webdriverio/webdriverio/@wdio/config@01d3ee4
+  '@wdio/logger': https://pkg.pr.new/webdriverio/webdriverio/@wdio/logger@01d3ee4
+  '@wdio/repl': https://pkg.pr.new/webdriverio/webdriverio/@wdio/repl@01d3ee4
+  '@wdio/snapshot': https://pkg.pr.new/webdriverio/webdriverio/@wdio/snapshot@01d3ee4

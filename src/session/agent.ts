@@ -16,8 +16,12 @@ import { redactCredentials, REDACT_MIN_CHARS } from '../utils/credentials';
  */
 const agents = new WeakMap<WebdriverIO.Browser, Promise<AgentSession>>();
 
-function activeMetadata(): SessionMetadata | undefined {
+export function activeMetadata(): SessionMetadata | undefined {
   return activeSessionId() ? getState().sessionMetadata.get(activeSessionId()) : undefined;
+}
+
+export function isMobilecliSession(): boolean {
+  return activeMetadata()?.driver === 'mobilecli';
 }
 
 /** the agent session of the active session, undefined before one starts */
